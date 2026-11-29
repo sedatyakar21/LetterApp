@@ -74,7 +74,9 @@ public sealed class LetterService(
             letters.Add(letter);
         }
 
-        letter.WriteContent(cmd.Content);
+        // Web editörü biçimli metni gönderir; mobil düz metin (metin aynıysa biçim korunur).
+        if (cmd.ContentFormatted is not null) letter.WriteFormattedContent(cmd.ContentFormatted);
+        else letter.WriteContent(cmd.Content);
         letter.ChangeStyle(new LetterStyle(cmd.Paper, cmd.Envelope, cmd.Font, cmd.Ink, cmd.Size));
         letter.ChooseScent(await ResolveScentAsync(letter.Scent, cmd.ScentId, ct));
         letter.SetPostcards(await ResolvePostcardsAsync(letter.Postcards, cmd.PostcardIds, ct));

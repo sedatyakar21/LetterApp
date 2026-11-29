@@ -48,6 +48,68 @@ class LetterLook {
   }
 }
 
+/// Sitede biçimlendirilmiş mektup metni (kalın / italik / altı çizili / mürekkep rengi).
+/// Sunucu yalnızca <b>, <i>, <u>, <span class="rt-ink-…"> ve "\n" içeren temizlenmiş bir biçim gönderir.
+class RichLetterText extends StatelessWidget {
+  const RichLetterText({super.key, required this.html, required this.style});
+  final String html;
+  final TextStyle style;
+
+  static final _tag = RegExp(r'<(/?)(b|i|u|span)(?:\s+class="rt-ink-(\w+)")?>');
+
+  static String _decode(String s) => s
+      .replaceAllMapped(RegExp(r'&#(\d+);'), (m) => String.fromCharCode(int.parse(m[1]!)))
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&amp;', '&');
+
+  static List<TextSpan> spans(String html) {
+    final out = <TextSpan>[];
+    var bold = 0, italic = 0, underline = 0;
+    final inks = <String>[];
+    var pos = 0;
+    void add(String raw) {
+      if (raw.isEmpty) return;
+      out.add(TextSpan(
+        text: _decode(raw),
+        style: TextStyle(
+          fontWeight: bold > 0 ? FontWeight.bold : null,
+          fontStyle: italic > 0 ? FontStyle.italic : null,
+          decoration: underline > 0 ? TextDecoration.underline : null,
+          color: inks.isNotEmpty ? LetterLook.inkColor(inks.last) : null,
+        ),
+      ));
+    }
+
+    for (final m in _tag.allMatches(html)) {
+      add(html.substring(pos, m.start));
+      pos = m.end;
+      final close = m[1] == '/';
+      final d = close ? -1 : 1;
+      switch (m[2]) {
+        case 'b':
+          bold = (bold + d).clamp(0, 99);
+        case 'i':
+          italic = (italic + d).clamp(0, 99);
+        case 'u':
+          underline = (underline + d).clamp(0, 99);
+        case 'span':
+          if (close) {
+            if (inks.isNotEmpty) inks.removeLast();
+          } else {
+            inks.add(m[3] ?? 'Black');
+          }
+      }
+    }
+    add(html.substring(pos));
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) => Text.rich(TextSpan(style: style, children: spans(html)));
+}
+
 /// Küçük renk örneği (seçim çiplerinde).
 class Swatch extends StatelessWidget {
   const Swatch(this.color, {super.key, this.size = 18});

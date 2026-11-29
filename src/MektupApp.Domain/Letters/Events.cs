@@ -4,6 +4,9 @@ namespace MektupApp.Domain.Letters;
 
 public sealed record LetterPaid(Guid LetterId, Guid CustomerId, decimal Amount) : DomainEvent;
 
+/// <summary>Havale / EFT siparişi oluşturuldu: ödeme bekleniyor (yönetici gelen parayı onaylayacak).</summary>
+public sealed record BankTransferOrderPlaced(Guid LetterId, Guid CustomerId, decimal Amount) : DomainEvent;
+
 public sealed record LetterShipped(
     Guid LetterId,
     Guid CustomerId,

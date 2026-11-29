@@ -29,7 +29,8 @@ public sealed record SaveLetterCommand(
     IReadOnlyList<Guid>? PostcardIds,
     string? RecipientFatherName = null,
     string? RecipientWard = null,
-    TextSize Size = TextSize.Medium);
+    TextSize Size = TextSize.Medium,
+    string? ContentFormatted = null);
 
 /// <summary>
 /// Aynı türdeki (cezaevi / asker) son mektubun alıcı ve gönderen bilgileri: yeni mektup formunu doldurmak için.
@@ -102,6 +103,10 @@ public sealed record LetterDetailsDto(
     public string? RecipientNote { get; init; }
     /// <summary>Basılıp zarfa konan belgeler.</summary>
     public IReadOnlyList<LetterDocumentDto> Documents { get; init; } = [];
+    /// <summary>Biçimli metin (kalın / italik / renk); biçim yoksa null.</summary>
+    public string? FormattedContent { get; init; }
+    /// <summary>Gösterim için güvenli HTML (biçimli metin ya da kodlanmış düz metin).</summary>
+    public string ContentHtml => LetterRichText.ToHtml(FormattedContent, Content);
 
     public static LetterDetailsDto From(Letter l) => new(
         l.Id, l.CustomerId, l.SenderName, AddressDto.From(l.SenderAddress),
@@ -118,6 +123,7 @@ public sealed record LetterDetailsDto(
         RecipientFatherName = l.Recipient.FatherName,
         RecipientWard = l.Recipient.Ward,
         RecipientNote = l.Recipient.Note,
+        FormattedContent = l.FormattedContent,
         Documents = l.Documents.Select(d => new LetterDocumentDto(d.Id, d.OriginalFileName, d.IsPdf, d.PageCount)).ToList()
     };
 }

@@ -594,6 +594,16 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       const SizedBox(height: 4),
       Text('İlk sayfa fiyata dahildir; her ek sayfa ${money(s.prices.extraPage)}.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
+      // Sitede kalın / italik / renk verilmiş mektup: uygulamada metin değişirse bu biçim kalkar (sunucu kuralı).
+      if (widget.letter?.contentFormatted != null) ...[
+        const SizedBox(height: 8),
+        Text(
+          _content.text == widget.letter!.content
+              ? 'Bu mektupta sitede yapılmış biçimlendirme (kalın, italik, renk) var. Metni değiştirirseniz biçimlendirme kaldırılır.'
+              : 'Metni değiştirdiğiniz için sitede yapılan biçimlendirme (kalın, italik, renk) kaydedince kaldırılacak.',
+          style: TextStyle(color: Brand.muted, fontSize: 12, fontStyle: FontStyle.italic),
+        ),
+      ],
     ]);
   }
 

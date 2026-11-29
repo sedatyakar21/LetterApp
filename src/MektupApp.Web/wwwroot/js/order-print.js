@@ -55,29 +55,55 @@
         template.querySelector(".letter-head")?.remove();
         template.classList.remove("first-visible");
 
+        // Metin biçimli olabilir (kalın / italik / renk): bölme karakter konumuna göre yapılır ve her sayfaya
+        // kaynak içeriğin o aralığı biçimiyle birlikte kopyalanır (Range.cloneContents).
+        const source = first.querySelector(".paper-content").cloneNode(true);
+        const full = source.textContent;
+        const nodes = [];
+        for (let walker = document.createTreeWalker(source, NodeFilter.SHOW_TEXT), n, at = 0; (n = walker.nextNode());) {
+            nodes.push({ node: n, start: at });
+            at += n.nodeValue.length;
+        }
+        const point = (offset) => {
+            let i = nodes.length - 1;
+            while (i > 0 && nodes[i].start > offset) i--;
+            return nodes[i] ? [nodes[i].node, Math.min(offset - nodes[i].start, nodes[i].node.nodeValue.length)] : [source, 0];
+        };
+        const slice = (start, end) => {
+            const range = document.createRange();
+            range.setStart(...point(start));
+            range.setEnd(...point(end));
+            return range.cloneContents();
+        };
+        const isSpace = (i) => /\s/.test(full[i] ?? "");
+
         const pages = [first];
         let page = first;
-        let text = page.querySelector(".paper-content").textContent;
+        let start = 0;
+        while (start < full.length && isSpace(start)) start++;
         for (let guard = 0; guard < 200; guard++) {
             const content = page.querySelector(".paper-content");
             const box = page.querySelector(".letter-body");
-            content.textContent = text;
+            content.replaceChildren(slice(start, full.length));
             if (fits(box)) break;
 
             // Sığan en uzun başlangıcı ikili aramayla bul.
-            let lo = 1, hi = text.length;
+            let lo = start + 1, hi = full.length;
             while (lo < hi) {
                 const mid = Math.ceil((lo + hi) / 2);
-                content.textContent = text.slice(0, mid);
+                content.replaceChildren(slice(start, mid));
                 if (fits(box)) lo = mid; else hi = mid - 1;
             }
             // Kelimenin ortasından bölme: son boşluk / satır sonundan kes (çok gerideyse olduğu gibi bırak).
             let cut = lo;
-            const ws = Math.max(text.lastIndexOf(" ", lo), text.lastIndexOf("\n", lo));
-            if (ws > lo * 0.6) cut = ws;
-            content.textContent = text.slice(0, cut).replace(/\s+$/, "");
-            text = text.slice(cut).replace(/^\s+/, "");
-            if (!text) break;
+            const ws = Math.max(full.lastIndexOf(" ", lo), full.lastIndexOf("\n", lo));
+            if (ws > start && ws - start > (lo - start) * 0.6) cut = ws;
+            let end = cut;
+            while (end > start && isSpace(end - 1)) end--;
+            content.replaceChildren(slice(start, end));
+            start = cut;
+            while (start < full.length && isSpace(start)) start++;
+            if (start >= full.length) break;
 
             const next = template.cloneNode(true);
             page.after(next);

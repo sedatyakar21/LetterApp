@@ -59,6 +59,26 @@
             <button class="btn btn-primary btn-sm">Kaydet</button>
         </form>
 
+        @* Yönetici bildirimleri: yeni üyelik / yeni sipariş olunca girilen adreslere e-posta (gönderim geçmişinde görünür). *@
+        <form asp-action="AdminSettings" method="post" class="admin-card p-3 mt-3" id="admin-notifications">
+            <div class="fw-semibold mb-2">📮 Yönetici bildirimleri (e-posta)</div>
+            <label for="adminEmails" class="form-label small mb-1">Bildirimlerin gideceği e-posta adresleri</label>
+            <input type="text" id="adminEmails" name="emails" class="form-control form-control-sm mb-1" value="@s.AdminEmails"
+                   placeholder="info@bimektubum.com, siparis@bimektubum.com" maxlength="500" autocomplete="off" />
+            <div class="form-text mb-2">Birden fazla adresi virgülle ayırın (en fazla 5). Boş bırakılırsa yöneticiye e-posta gönderilmez.</div>
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" role="switch" name="types" value="@((int)NotificationType.AdminNewCustomer)" id="adminNewCustomer"
+                       @(s.AdminTypes.HasFlag(NotificationType.AdminNewCustomer) ? "checked" : "") />
+                <label class="form-check-label" for="adminNewCustomer">Yeni üyelikte</label>
+            </div>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" name="types" value="@((int)NotificationType.AdminNewOrder)" id="adminNewOrder"
+                       @(s.AdminTypes.HasFlag(NotificationType.AdminNewOrder) ? "checked" : "") />
+                <label class="form-check-label" for="adminNewOrder">Sipariş alındığında <span class="text-muted small">(ödenen sipariş; havalede sipariş oluşunca)</span></label>
+            </div>
+            <button class="btn btn-primary btn-sm">Kaydet</button>
+        </form>
+
         @* Şifremi unuttum: yöntemler ayrı ayrı açılıp kapatılır. Kod / bağlantı doğrudan gönderilir, geçmişe yazılmaz. *@
         @{ var pr = Model.PasswordReset; }
         <form asp-action="PasswordReset" method="post" class="admin-card p-3 mt-3" id="password-reset">

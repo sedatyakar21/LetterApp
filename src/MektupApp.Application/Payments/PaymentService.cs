@@ -117,6 +117,7 @@ public sealed class PaymentService(
 
         // Sağlayıcıya gitmeden önce kilitle ve kaydet: bildirim çok hızlı gelse bile kaydı bulabilsin.
         letter.BeginPayment(payment.MerchantOid);
+        if (bankTransfer) letter.PlaceBankTransferOrder(payment.Amount);
         await unitOfWork.SaveChangesAsync(ct);
 
         // Havale / EFT: ödeme formu yok; müşteri banka hesabına gönderir, yönetici gelen parayı onaylar.

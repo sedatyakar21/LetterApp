@@ -389,6 +389,7 @@ class Letter {
         recipientDetail = j['recipientDetail'] as String?,
         recipientAddress = Address.fromJson(j['recipientAddress'] as Map<String, dynamic>),
         content = j['content'] as String,
+        contentFormatted = j['contentFormatted'] as String?,
         paper = j['paper'] as String,
         envelope = j['envelope'] as String,
         font = j['font'] as String,
@@ -436,6 +437,9 @@ class Letter {
 
   /// Yazı boyutu: Small / Medium / Large.
   final String textSize;
+
+  /// Sitede biçimlendirilmiş metin (kalın / italik / renk); biçim yoksa null. Bkz. RichLetterText.
+  final String? contentFormatted;
 
   /// Seçilen koku (yoksa kokusuz).
   final ScentInfo? scent;

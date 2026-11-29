@@ -6,6 +6,148 @@
     const form = $("letterForm");
     const field = (name) => form.elements[name];
 
+    // ---------------- Biçimli mektup editörü ----------------
+    // contenteditable alan; kalın / italik / altı çizili / renk seçili metne uygulanır (tarayıcının execCommand'ı).
+    // Her değişiklikte içerik sunucudaki LetterRichText ile aynı dar biçime çevrilir: <b>, <i>, <u>,
+    // <span class="rt-ink-…"> ve "\n". Düz metin "Content", biçimli metin "ContentFormatted" gizli alanına yazılır.
+    const editor = $("letterEditor");
+    const inkHex = { Black: "#222222", Navy: "#1f3a68", Burgundy: "#7a1f33" };
+    const inkFromColor = (c) => {
+        if (!c) return null;
+        c = c.replace(/\s/g, "").toLowerCase();
+        const m = c.match(/^rgba?\((\d+),(\d+),(\d+)/);
+        if (m) c = "#" + [m[1], m[2], m[3]].map(n => Number(n).toString(16).padStart(2, "0")).join("");
+        if (c === "#222") c = "#222222";
+        return Object.keys(inkHex).find(k => inkHex[k] === c) ?? null;
+    };
+    const encode = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const blockTags = new Set(["DIV", "P", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE"]);
+
+    function serializeEditor() {
+        const runs = [];
+        let text = "";
+        const append = (value, style) => {
+            if (!value) return;
+            const last = runs[runs.length - 1];
+            const same = last && last.b === style.b && last.i === style.i && last.u === style.u && last.ink === style.ink;
+            if (same) last.t += value; else runs.push({ ...style, t: value });
+            text += value;
+        };
+        const walk = (node, style) => {
+            for (const child of node.childNodes) {
+                if (child.nodeType === Node.TEXT_NODE) { append(child.nodeValue.replace(/ /g, " "), style); continue; }
+                if (child.nodeType !== Node.ELEMENT_NODE) continue;
+                const tag = child.tagName;
+                if (tag === "BR") { append("\n", style); continue; }
+                if (blockTags.has(tag) && text && !text.endsWith("\n")) append("\n", style);
+                const s = { ...style };
+                if (tag === "B" || tag === "STRONG") s.b = true;
+                if (tag === "I" || tag === "EM") s.i = true;
+                if (tag === "U" || tag === "INS") s.u = true;
+                if (tag === "FONT") s.ink = inkFromColor(child.getAttribute("color")) ?? s.ink;
+                if (tag === "SPAN" || tag === "FONT") {
+                    const st = child.style;
+                    if (st.fontWeight === "bold" || Number(st.fontWeight) >= 600) s.b = true;
+                    if (st.fontStyle === "italic") s.i = true;
+                    if (st.textDecorationLine?.includes("underline") || st.textDecoration?.includes("underline")) s.u = true;
+                    const cls = [...child.classList].find(c => c.startsWith("rt-ink-"));
+                    s.ink = inkFromColor(st.color) ?? (cls ? cls.slice(7) : s.ink);
+                }
+                walk(child, s);
+            }
+        };
+        walk(editor, { b: false, i: false, u: false, ink: null });
+        // Bloğun sonundaki <br> tarayıcıda boş satır göstermez: metinde de sayılmaz.
+        let leaf = editor;
+        while (leaf.lastChild) leaf = leaf.lastChild;
+        if (leaf.nodeName === "BR" && text.endsWith("\n")) {
+            text = text.slice(0, -1);
+            const last = runs[runs.length - 1];
+            last.t = last.t.slice(0, -1);
+            if (!last.t) runs.pop();
+        }
+        const html = runs.map(r => {
+            let h = encode(r.t);
+            if (r.ink) h = `<span class="rt-ink-${r.ink}">${h}</span>`;
+            if (r.u) h = `<u>${h}</u>`;
+            if (r.i) h = `<i>${h}</i>`;
+            if (r.b) h = `<b>${h}</b>`;
+            return h;
+        }).join("");
+        return { text, html };
+    }
+
+    // Sunucudan gelen (temizlenmiş) biçimli metin editöre: renkler editörün kendi <font> biçimine, satır sonları <br>'ye.
+    function loadEditor(html) {
+        if (!html) { editor.innerHTML = ""; return; }
+        let h = html
+            .replace(/<span class="rt-ink-(\w+)">/g, (m, ink) => `<font color="${inkHex[ink] ?? inkHex.Black}">`)
+            .replace(/<\/span>/g, "</font>")
+            .replace(/\n/g, "<br>");
+        if (html.endsWith("\n")) h += "<br>";
+        editor.innerHTML = h;
+    }
+
+    function syncContent() {
+        const { text, html } = serializeEditor();
+        field("Content").value = text;
+        field("ContentFormatted").value = html;
+        editor.classList.toggle("is-empty", text.length === 0);
+        return { text, html };
+    }
+
+    loadEditor(field("ContentFormatted").value || encode(field("Content").value || ""));
+    try { document.execCommand("styleWithCSS", false, false); } catch { /* eski tarayıcı */ }
+
+    const toolbar = $("editorToolbar");
+    const inEditor = (node) => node && (node === editor || editor.contains(node));
+    // Araç çubuğundaki düğmeler odağı ve seçimi editörden almasın.
+    toolbar.addEventListener("mousedown", (e) => { if (e.target.closest(".editor-btn, .dropdown-item")) e.preventDefault(); });
+
+    function updateToolbar() {
+        const sel = document.getSelection();
+        const active = sel && inEditor(sel.anchorNode);
+        toolbar.querySelectorAll("[data-cmd]").forEach(b => {
+            if (b.dataset.cmd === "removeFormat") return;
+            let on = false;
+            try { on = active && document.queryCommandState(b.dataset.cmd); } catch { /* yok */ }
+            b.classList.toggle("active", !!on);
+            b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        let ink = null;
+        try { if (active) ink = inkFromColor(document.queryCommandValue("foreColor")); } catch { /* yok */ }
+        swapClass($("inkBar"), "ink-dot-", ink ?? enumNames.Ink[field("Ink").value]);
+    }
+
+    toolbar.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => {
+        editor.focus();
+        document.execCommand(b.dataset.cmd, false, null);
+        updateToolbar();
+    }));
+    toolbar.querySelectorAll("[data-ink]").forEach(b => b.addEventListener("click", () => {
+        const ink = b.dataset.ink;
+        const sel = document.getSelection();
+        if (sel && !sel.isCollapsed && inEditor(sel.anchorNode)) {
+            editor.focus();
+            document.execCommand("foreColor", false, inkHex[ink]);
+        } else {
+            // Seçim yoksa tüm mektubun mürekkebi değişir.
+            field("Ink").value = String(enumNames.Ink.indexOf(ink));
+            field("Ink").dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        updateToolbar();
+    }));
+    document.addEventListener("selectionchange", () => { if (inEditor(document.getSelection()?.anchorNode)) updateToolbar(); });
+    editor.addEventListener("keyup", updateToolbar);
+
+    // Yapıştırma ve sürükleme yalnızca düz metin: başka sayfalardan gelen biçim, bağlantı, görsel alınmaz.
+    editor.addEventListener("paste", (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData)?.getData("text/plain") ?? "";
+        document.execCommand("insertText", false, text.replace(/\r\n?/g, "\n"));
+    });
+    editor.addEventListener("drop", (e) => e.preventDefault());
+
     const enumNames = {
         Paper: ["White", "Cream", "Pink", "Blue", "Green"],
         Envelope: ["White", "Kraft", "Red", "Navy", "Pink"],
@@ -99,10 +241,12 @@
     field("RecipientType").addEventListener("change", applyPrefill);
 
     function render() {
-        const content = field("Content").value;
+        const { text: content, html } = syncContent();
         const pages = pageCount(content);
-        $("pvContent").textContent = content || "Mektubunuz burada görünecek…";
+        // html editörden üretildi ve metni kodlanmış (yalnızca b / i / u / span.rt-ink-…).
+        if (content) $("pvContent").innerHTML = html; else $("pvContent").textContent = "Mektubunuz burada görünecek…";
         $("charCount").textContent = content.length.toLocaleString("tr-TR");
+        $("charCount").parentElement.classList.toggle("text-danger", content.length > cfg.maxContentLength);
         $("pageCount").textContent = pages;
         $("estimate").textContent = money(estimate(pages));
 
@@ -114,12 +258,12 @@
         swapClass($("envelopePreview"), "env-color-", enumNames.Envelope[field("Envelope").value]);
 
         // Editörün kendisi de seçilen kâğıt rengi, yazı stili ve mürekkeple görünür.
-        const editor = field("Content");
         swapClass(editor, "paper-", enumNames.Paper[field("Paper").value]);
         swapClass(editor, "font-", enumNames.Font[field("Font").value]);
         swapClass(editor, "ink-", enumNames.Ink[field("Ink").value]);
         swapClass(editor, "tsize-", enumNames.Size[field("Size").value]);
-        swapClass($("inkDot"), "ink-dot-", enumNames.Ink[field("Ink").value]);
+        swapClass(field("Font"), "font-", enumNames.Font[field("Font").value]);
+        updateToolbar();
 
         updateRecipientDetail();
         updatePostcards();
@@ -142,7 +286,7 @@
     function estimateWeight() {
         const w = cfg.weights;
         const docSheets = [...document.querySelectorAll("#documentList li")].reduce((sum, li) => sum + (Number(li.dataset.pages) || 1), 0);
-        const grams = w.envelope + pageCount(field("Content").value) * w.letterSheet + cfg.photoCount * w.photo
+        const grams = w.envelope + pageCount(syncContent().text) * w.letterSheet + cfg.photoCount * w.photo
             + selectedPostcards().length * w.postcard + docSheets * w.documentSheet;
         return Math.ceil(grams - 1e-9);
     }
@@ -210,10 +354,15 @@
     // Adımdaki görünür alanlar: önce tarayıcının "required" kontrolü, sonra jQuery doğrulama (data-val) kuralları.
     function validateStep(n) {
         if (n === 1) {
-            const empty = !field("Content").value.trim();
-            $("contentError").hidden = !empty;
-            if (empty) field("Content").focus();
-            return !empty;
+            const { text } = syncContent();
+            const empty = !text.trim();
+            const tooLong = text.length > cfg.maxContentLength;
+            $("contentError").textContent = tooLong
+                ? `Mektup en fazla ${cfg.maxContentLength.toLocaleString("tr-TR")} karakter olabilir.`
+                : "Devam etmek için önce mektubunuzu yazın.";
+            $("contentError").hidden = !empty && !tooLong;
+            if (empty || tooLong) editor.focus();
+            return !empty && !tooLong;
         }
         const fields = [...stepEls[n - 1].querySelectorAll("input, select, textarea")]
             .filter(el => el.type !== "hidden" && !el.disabled && el.offsetParent !== null);
@@ -256,6 +405,7 @@
 
     async function saveDraft() {
         if (saving) return saving;
+        syncContent();
         draftStatus.className = "small text-muted";
         draftStatus.textContent = "Taslak kaydediliyor…";
         saving = (async () => {
@@ -648,7 +798,7 @@
     };
     $("payBankButton").addEventListener("click", submitOrder($("payBankButton")));
     $("payFreeButton").addEventListener("click", submitOrder($("payFreeButton")));
-    field("Content").addEventListener("input", () => { if (field("Content").value.trim()) $("contentError").hidden = true; });
+    editor.addEventListener("input", () => { if (editor.textContent.trim()) $("contentError").hidden = true; });
 
     // Sunucu doğrulama hatasıyla dönülürse hatalı alanın bulunduğu adım açılır.
     const firstError = form.querySelector(".input-validation-error, .field-validation-error");
@@ -663,7 +813,7 @@
     let dirty = false;
     // Ödeme sekmesindeki alanlar (kupon, puan, yöntem) mektuba kaydedilecek veri değildir.
     form.addEventListener("input", (e) => { if (!e.target.closest("#wizardStep5")) dirty = true; });
-    form.addEventListener("submit", () => dirty = false);
+    form.addEventListener("submit", () => { syncContent(); dirty = false; });
     // Tarayıcı kapatılır / yenilenirse tarayıcının kendi uyarısı çıkar (özel metin gösterilemez).
     // Ödeme sekmesinde uyarı yok: taslak bu sekmeye girerken kaydedilir, burada kaydedilecek veri olmaz.
     window.addEventListener("beforeunload", (e) => { if (dirty && current !== 5) e.preventDefault(); });

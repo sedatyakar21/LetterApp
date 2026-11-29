@@ -99,7 +99,8 @@ public sealed record LetterApiDto(
     string? RecipientWard,
     string? RecipientNote,
     IReadOnlyList<DocumentApiDto> Documents,
-    string TextSize = "Medium");
+    string TextSize = "Medium",
+    string? ContentFormatted = null);
 
 /// <param name="PageCount">Basılacak yaprak sayısı (PDF sayfa sayısı, görsel 1).</param>
 public sealed record DocumentApiDto(Guid Id, string FileName, bool IsPdf, string Url, int PageCount = 1);
@@ -372,7 +373,8 @@ public sealed class MobileLettersController(
             l.Status == LetterStatus.Delivered && review is null, review, pending,
             l.RecipientFatherName, l.RecipientWard, l.RecipientNote,
             l.Documents.Select(d => new DocumentApiDto(d.Id, d.OriginalFileName, d.IsPdf, $"/api/mobile/letters/{l.Id}/documents/{d.Id}", d.PageCount)).ToList(),
-            l.Style.Size.ToString());
+            l.Style.Size.ToString(),
+            l.FormattedContent is null ? null : l.ContentHtml);
     }
 
     /// <summary>Simülasyon formu sitenin kendi sayfasıdır (çerez ister); uygulama onun yerine kendi ekranını gösterir.</summary>

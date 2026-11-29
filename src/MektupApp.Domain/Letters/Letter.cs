@@ -25,7 +25,13 @@ public sealed class Letter : AggregateRoot
     public string SenderName { get; private set; } = string.Empty;
     public PostalAddress SenderAddress { get; private set; } = null!;
     public Recipient Recipient { get; private set; } = null!;
+    /// <summary>Mektubun düz metni (karakter sınırı, sayfa sayısı ve önizlemeler bunun üzerinden).</summary>
     public string Content { get; private set; } = string.Empty;
+    /// <summary>
+    /// Biçimli metin (kalın / italik / altı çizili / renk): <see cref="LetterRichText"/> biçiminde; biçim yoksa null.
+    /// Düz metni <see cref="Content"/> ile birebir aynıdır.
+    /// </summary>
+    public string? FormattedContent { get; private set; }
     public LetterStyle Style { get; private set; } = LetterStyle.Default;
     /// <summary>Seçilen koku (yoksa kokusuz).</summary>
     public LetterScent? Scent { get; private set; }
@@ -104,15 +110,39 @@ public sealed class Letter : AggregateRoot
         Touch();
     }
 
+    /// <summary>
+    /// Düz metin yazar (ör. mobil uygulama). Metin değişmediyse mevcut biçimlendirme korunur; değiştiyse kaldırılır.
+    /// </summary>
     public void WriteContent(string? content)
     {
         EnsureEditable();
         content ??= string.Empty;
+        if (content == Content) return;
         if (content.Length > MaxContentLength)
             throw new DomainException($"Mektup en fazla {MaxContentLength} karakter olabilir.");
         Content = content;
+        FormattedContent = null;
         Touch();
     }
+
+    /// <summary>Biçimli metin yazar (web editörü). İzin verilmeyen her şey <see cref="LetterRichText"/> ile atılır.</summary>
+    public void WriteFormattedContent(string? html)
+    {
+        EnsureEditable();
+        if (html?.Length > LetterRichText.MaxFormattedLength)
+            throw new DomainException("Mektubun biçimlendirmesi çok uzun; biraz sadeleştirip tekrar deneyin.");
+        var result = LetterRichText.Parse(html);
+        if (result.Text.Length > MaxContentLength)
+            throw new DomainException($"Mektup en fazla {MaxContentLength} karakter olabilir.");
+        if (result.Html.Length > LetterRichText.MaxFormattedLength)
+            throw new DomainException("Mektubun biçimlendirmesi çok uzun; biraz sadeleştirip tekrar deneyin.");
+        Content = result.Text;
+        FormattedContent = result.HasFormatting ? result.Html : null;
+        Touch();
+    }
+
+    /// <summary>Sayfada / baskıda gösterilecek güvenli HTML (satır sonları "\n"; pre-wrap ile gösterilir).</summary>
+    public string ContentHtml => LetterRichText.ToHtml(FormattedContent, Content);
 
     public void ChangeStyle(LetterStyle style)
     {
@@ -219,6 +249,13 @@ public sealed class Letter : AggregateRoot
         EnsureReadyForCheckout();
         PaymentReference = Guard.Required(paymentReference, "Ödeme referansı", 100);
         Transition(LetterStatus.AwaitingPayment, "Ödeme sayfasına yönlendirildi.");
+    }
+
+    /// <summary>Ödemesi beklenen havale siparişi oluştu (yöneticiye bildirilir).</summary>
+    public void PlaceBankTransferOrder(decimal amount)
+    {
+        if (Status != LetterStatus.AwaitingPayment) throw new DomainException("Havale siparişi için ödeme başlatılmış olmalıdır.");
+        Raise(new BankTransferOrderPlaced(Id, CustomerId, amount));
     }
 
     /// <summary>Ödeme başarısız oldu, süresi doldu veya müşteri vazgeçti: mektup tekrar düzenlenebilir.</summary>

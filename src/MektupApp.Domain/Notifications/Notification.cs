@@ -20,7 +20,11 @@ public enum NotificationType
     [Display(Name = "Mektup teslim edildi")] LetterDelivered = 8,
     [Display(Name = "Sipariş iptal / iade")] OrderCancelled = 16,
     [Display(Name = "MektupPuan kazanıldı")] PointsEarned = 32,
-    [Display(Name = "Referans puanı kazanıldı")] ReferralPointsEarned = 64
+    [Display(Name = "Referans puanı kazanıldı")] ReferralPointsEarned = 64,
+    /// <summary>Yöneticiye: yeni üye kaydı.</summary>
+    [Display(Name = "Yeni üyelik")] AdminNewCustomer = 128,
+    /// <summary>Yöneticiye: yeni sipariş (ödenen sipariş ya da ödemesi beklenen havale siparişi).</summary>
+    [Display(Name = "Yeni sipariş")] AdminNewOrder = 256
 }
 
 public enum NotificationStatus
@@ -130,17 +134,49 @@ public sealed class NotificationSettings : AggregateRoot
         NotificationType.Welcome | NotificationType.OrderPaid | NotificationType.LetterShipped | NotificationType.LetterDelivered |
         NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned;
 
+    public const NotificationType AdminTypeMask = NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder;
+    public const string DefaultAdminEmails = "info@bimektubum.com";
+    public const int MaxAdminEmails = 5;
+
     private NotificationSettings() { } // EF Core
 
     public NotificationType SmsTypes { get; private set; }
     public NotificationType EmailTypes { get; private set; }
+    /// <summary>Yönetici bildirimlerinin gideceği e-posta adresleri (virgülle ayrılmış; boşsa gönderilmez).</summary>
+    public string? AdminEmails { get; private set; }
+    /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş).</summary>
+    public NotificationType AdminTypes { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
     public static NotificationSettings CreateDefault() =>
-        new() { Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail, UpdatedAt = DateTime.UtcNow };
+        new()
+        {
+            Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail,
+            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask, UpdatedAt = DateTime.UtcNow
+        };
 
     public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
         (channel == NotificationChannel.Sms ? SmsTypes : EmailTypes).HasFlag(type) && type != NotificationType.None;
+
+    /// <summary>Bu olay için yöneticiye gidecek adresler (kapalıysa ya da adres yoksa boş).</summary>
+    public IReadOnlyList<string> AdminRecipients(NotificationType type) =>
+        type != NotificationType.None && AdminTypes.HasFlag(type) ? ParseEmails(AdminEmails) : [];
+
+    public void UpdateAdmin(string? emails, NotificationType types)
+    {
+        var list = ParseEmails(emails);
+        if (list.Count > MaxAdminEmails) throw new DomainException($"En fazla {MaxAdminEmails} yönetici e-posta adresi girilebilir.");
+        AdminEmails = list.Count == 0 ? null : string.Join(", ", list);
+        AdminTypes = types & AdminTypeMask;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Virgül, noktalı virgül ya da boşlukla ayrılmış adresler; her biri doğrulanır.</summary>
+    private static List<string> ParseEmails(string? emails) =>
+        (emails ?? "").Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(e => new MektupApp.Domain.Customers.Email(e).Value)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     public void Update(NotificationType smsTypes, NotificationType emailTypes)
     {

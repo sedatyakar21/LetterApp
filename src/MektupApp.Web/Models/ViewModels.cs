@@ -161,6 +161,10 @@ public sealed class LetterFormViewModel
     [StringLength(Letter.MaxContentLength), Display(Name = "Mektubunuz")]
     public string? Content { get; set; }
 
+    /// <summary>Editörün ürettiği biçimli metin (sunucuda LetterRichText ile yeniden temizlenir).</summary>
+    [StringLength(LetterRichText.MaxFormattedLength)]
+    public string? ContentFormatted { get; set; }
+
     [Display(Name = "Kağıt Rengi")] public PaperColor Paper { get; set; }
     [Display(Name = "Zarf Rengi")] public EnvelopeColor Envelope { get; set; }
     [Display(Name = "Yazı Stili")] public LetterFont Font { get; set; }
@@ -187,7 +191,7 @@ public sealed class LetterFormViewModel
         Id, customerId, SenderName, SenderAddress.ToDto(),
         RecipientName, RecipientType, RecipientDetail, RecipientAddress.ToDto(),
         Content, Paper, Envelope, Font, Ink, ScentId, PostcardIds,
-        RecipientFatherName, RecipientWard, Size);
+        RecipientFatherName, RecipientWard, Size, ContentFormatted);
 
     /// <summary>Aynı türdeki son mektubun alıcı / gönderen bilgilerini forma yazar (yeni mektupta).</summary>
     public void ApplyPrefill(LetterPrefillDto p)
@@ -214,6 +218,7 @@ public sealed class LetterFormViewModel
         RecipientWard = d.RecipientWard,
         RecipientAddress = AddressInput.From(d.RecipientAddress),
         Content = d.Content,
+        ContentFormatted = d.ContentHtml,
         Paper = d.Style.Paper,
         Envelope = d.Style.Envelope,
         Font = d.Style.Font,

@@ -84,6 +84,8 @@ dotnet user-secrets set "Notifications:Sms:Netgsm:Password" "xxxx" --project src
 dotnet user-secrets set "Notifications:Email:Smtp:Password" "xxxx" --project src/MektupApp.Web
 ```
 
+**Yönetici bildirimleri:** Yönetim → Bildirimler → *Yönetici bildirimleri* bölümüne girilen adreslere (virgülle, en fazla 5; varsayılan `info@bimektubum.com`) yeni üyelikte ve sipariş alındığında e-posta gider. Kart / puan siparişinde ödeme alınınca, havale siparişinde sipariş oluşunca (ödeme beklenirken) gönderilir; havale onaylanınca ikinci e-posta gitmez. Gönderimler aynı geçmiş listesinde görünür.
+
 Canlıda ortam değişkeni adları `Notifications__Sms__Netgsm__Password` ve `Notifications__Email__Smtp__Password` şeklindedir. Netgsm entegrasyonu, Netgsm'in XML POST API'sine (`https://api.netgsm.com.tr/sms/send/xml`) göre yazıldı ve birim testleriyle doğrulandı; gerçek hesapla ilk gönderimde **Test SMS'i gönder** ile denenmelidir.
 
 ### Şifremi unuttum (`/sifremi-unuttum`)
@@ -263,6 +265,14 @@ Testler:
 cd mobile
 flutter test
 ```
+
+### Mektup editörü (biçimli metin)
+
+Web'deki mektup editörü seçili metne **kalın**, *italik*, altı çizili ve mürekkep rengi (siyah / lacivert / bordo) uygular; yazı stili, boyutu ve kâğıt / zarf rengi tüm mektup içindir. Yapıştırılan metin düz metne çevrilir.
+
+- Saklama: `Letters.Content` düz metindir (karakter sınırı, sayfa sayısı), `Letters.FormattedContent` biçimli halidir (biçim yoksa boş). Biçimli metin yalnızca `<b>`, `<i>`, `<u>`, `<span class="rt-ink-…">` ve satır sonlarından oluşur; sunucu her kayıtta ve gösterimde `LetterRichText` ile yeniden temizler (başka etiket / öznitelik kabul edilmez).
+- Baskı (`/yonetim/Orders/Print`) ve mektup sayfası biçimi korur; uzun mektuplar biçimiyle birlikte sayfalara bölünür.
+- Mobil uygulama biçimli metni gösterir; uygulamada metin değiştirilirse biçimlendirme kaldırılır (metin aynı kalırsa korunur).
 
 ### Sözleşmeler ve yasal metinler
 

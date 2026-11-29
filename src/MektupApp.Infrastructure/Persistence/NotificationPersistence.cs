@@ -35,6 +35,9 @@ internal sealed class NotificationSettingsConfiguration : IEntityTypeConfigurati
         b.Ignore(s => s.DomainEvents);
         b.Property(s => s.SmsTypes).HasConversion<int>();   // bayrak toplamı
         b.Property(s => s.EmailTypes).HasConversion<int>();
+        // Var olan kayıtta da yönetici bildirimleri açık başlar (AdminNotifications migration'ı doldurur).
+        b.Property(s => s.AdminTypes).HasConversion<int>();
+        b.Property(s => s.AdminEmails).HasMaxLength(500);
     }
 }
 

@@ -106,6 +106,39 @@ public sealed class NotificationTemplates(NotificationOptions options)
         ],
         button: ("Puanlarım", $"{Site}/puanlarim"));
 
+    // ---------------- Yöneticiye giden e-postalar ----------------
+
+    public NotificationContent AdminNewCustomer(string name, string email, string phone, Guid customerId) => Build(NotificationType.AdminNewCustomer,
+        sms: "",
+        subject: $"Yeni üye: {name}",
+        heading: "Yeni üyelik 🎉",
+        paragraphs:
+        [
+            $"<strong>{Esc(name)}</strong> {Brand}'a üye oldu.",
+            $"E-posta: {Esc(email)}<br>Telefon: {Esc(FormatPhone(phone))}<br>Kayıt: {Esc(NowText())}"
+        ],
+        button: ("Müşteriyi Görüntüle", $"{Site}/yonetim/customers/details/{customerId}"),
+        footer: "Bu e-posta yönetim panelindeki yönetici bildirimleri ayarı nedeniyle gönderilmiştir.");
+
+    /// <param name="bankTransfer">Havale siparişi: ödeme henüz gelmedi, onay bekliyor.</param>
+    public NotificationContent AdminNewOrder(string orderNumber, string customerName, string recipientName, string recipientCity,
+        decimal amount, string paymentMethod, bool bankTransfer, Guid letterId) => Build(NotificationType.AdminNewOrder,
+        sms: "",
+        subject: bankTransfer
+            ? $"Yeni havale siparişi (ödeme bekleniyor) – {orderNumber}"
+            : $"Yeni sipariş – {orderNumber} ({Money(amount)})",
+        heading: bankTransfer ? "Yeni havale siparişi 🏦" : "Yeni sipariş alındı 📬",
+        paragraphs:
+        [
+            $"Sipariş no: <strong>{Esc(orderNumber)}</strong><br>Müşteri: {Esc(customerName)}<br>Alıcı: {Esc(recipientName)}{(recipientCity.Length > 0 ? $" ({Esc(recipientCity)})" : "")}",
+            $"Tutar: <strong>{Money(amount)}</strong><br>Ödeme: {Esc(paymentMethod)}<br>Tarih: {Esc(NowText())}",
+            bankTransfer
+                ? "Ödeme henüz gelmedi. Havale hesaba geçince yönetim panelindeki <strong>Havale / EFT</strong> ekranından onaylayın."
+                : "Ödeme alındı; mektup basıma hazır."
+        ],
+        button: ("Siparişi Görüntüle", $"{Site}/yonetim/orders/details/{letterId}"),
+        footer: "Bu e-posta yönetim panelindeki yönetici bildirimleri ayarı nedeniyle gönderilmiştir.");
+
     /// <summary>Yönetim panelinden "test bildirimi gönder" için.</summary>
     public NotificationContent Test() => Build(NotificationType.None,
         sms: $"{Brand} test SMS'i. Bu mesajı aldıysanız SMS ayarlarınız çalışıyor.",
@@ -155,8 +188,9 @@ public sealed class NotificationTemplates(NotificationOptions options)
     // ---------------- yardımcılar ----------------
 
     private NotificationContent Build(NotificationType type, string sms, string subject, string heading,
-        string[] paragraphs, (string Text, string Url) button)
+        string[] paragraphs, (string Text, string Url) button, string? footer = null)
     {
+        footer ??= $"Bu e-posta {Brand} hesabınızdaki işlemler hakkında bilgilendirme amacıyla gönderilmiştir.";
         var text = $"{StripTags(heading)}\n\n{string.Join("\n\n", paragraphs.Select(StripTags))}\n\n{button.Text}: {button.Url}\n\n— {Brand}";
         var html = $"""
             <!doctype html>
@@ -175,7 +209,7 @@ public sealed class NotificationTemplates(NotificationOptions options)
                       <a href="{Esc(button.Url)}" style="display:inline-block;background:#8E2235;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:15px">{Esc(button.Text)}</a>
                     </td></tr>
                     <tr><td style="padding:14px 24px;background:#F7F6F0;font-size:12px;color:#686D7A;font-family:Arial,Helvetica,sans-serif">
-                      Bu e-posta {Esc(Brand)} hesabınızdaki işlemler hakkında bilgilendirme amacıyla gönderilmiştir. · <a href="{Esc(Site)}" style="color:#686D7A">{Esc(Site.Replace("https://", "").Replace("http://", ""))}</a>
+                      {Esc(footer)} · <a href="{Esc(Site)}" style="color:#686D7A">{Esc(Site.Replace("https://", "").Replace("http://", ""))}</a>
                     </td></tr>
                   </table>
                 </td></tr>
@@ -188,7 +222,8 @@ public sealed class NotificationTemplates(NotificationOptions options)
     private static string Esc(string s) => WebUtility.HtmlEncode(s);
 
     private static string StripTags(string html) =>
-        WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(html, "<[^>]+>", ""));
+        WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(
+            System.Text.RegularExpressions.Regex.Replace(html, @"<br\s*/?>", "\n"), "<[^>]+>", ""));
 
     private static string FirstName(string fullName) =>
         fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? fullName;
@@ -197,6 +232,17 @@ public sealed class NotificationTemplates(NotificationOptions options)
 
     /// <summary>SMS'te "₺" her cihazda görünmeyebilir.</summary>
     private static string SmsMoney(decimal amount) => amount.ToString("N2", Tr) + " TL";
+
+    private static string FormatPhone(string phone) =>
+        phone.Length == 10 ? $"0{phone[..3]} {phone[3..6]} {phone[6..8]} {phone[8..]}" : phone;
+
+    /// <summary>Türkiye saatiyle şimdiki zaman (yönetici e-postalarında).</summary>
+    private static string NowText()
+    {
+        var tz = TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Istanbul", out var ist) ? ist
+            : TimeZoneInfo.TryFindSystemTimeZoneById("Turkey Standard Time", out var tst) ? tst : TimeZoneInfo.Utc;
+        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).ToString("dd.MM.yyyy HH:mm", Tr);
+    }
 
     private static string AmountText(decimal amount) => amount > 0 ? $" ({Money(amount)})" : "";
 }

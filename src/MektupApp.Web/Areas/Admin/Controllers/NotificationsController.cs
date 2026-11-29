@@ -61,6 +61,17 @@ public class NotificationsController(NotificationAdminService notifications, Pas
         return BackWith("Bildirim ayarları kaydedildi.", Url.Action(nameof(Index))!);
     }
 
+    /// <param name="emails">Virgülle ayrılmış yönetici adresleri.</param>
+    /// <param name="types">İşaretli yönetici olayları (yeni üyelik / yeni sipariş).</param>
+    [HttpPost]
+    public async Task<IActionResult> AdminSettings(string? emails, int[]? types, CancellationToken ct)
+    {
+        var flags = (types ?? []).Select(v => (NotificationType)v).Where(t => NotificationSettings.AdminTypeMask.HasFlag(t) && t != NotificationType.None)
+            .Aggregate(NotificationType.None, (a, t) => a | t);
+        await notifications.UpdateAdminSettingsAsync(emails, flags, ct);
+        return BackWith("Yönetici bildirim ayarları kaydedildi.", Url.Action(nameof(Index))! + "#admin-notifications");
+    }
+
     [HttpPost]
     public async Task<IActionResult> Test(NotificationChannel channel, string? recipient, CancellationToken ct)
     {

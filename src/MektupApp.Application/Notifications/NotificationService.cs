@@ -23,7 +23,11 @@ public sealed record NotificationRowDto(
     DateTime? SentAt);
 
 public sealed record NotificationSettingsDto(NotificationType SmsTypes, NotificationType EmailTypes,
-    bool SmsSimulation, string SmsProvider, bool EmailSimulation, string EmailProvider);
+    bool SmsSimulation, string SmsProvider, bool EmailSimulation, string EmailProvider)
+{
+    public string? AdminEmails { get; init; }
+    public NotificationType AdminTypes { get; init; }
+}
 
 /// <summary>Bildirimleri kuyruğa ekler: ayarlarda açık olan her kanal için bir kayıt oluşturur.</summary>
 public sealed class NotificationService(
@@ -101,7 +105,19 @@ public sealed class NotificationAdminService(
     public async Task<NotificationSettingsDto> GetSettingsAsync(CancellationToken ct = default)
     {
         var s = await service.GetSettingsAsync(ct);
-        return new NotificationSettingsDto(s.SmsTypes, s.EmailTypes, sms.IsSimulation, sms.ProviderName, email.IsSimulation, email.ProviderName);
+        return new NotificationSettingsDto(s.SmsTypes, s.EmailTypes, sms.IsSimulation, sms.ProviderName, email.IsSimulation, email.ProviderName)
+        {
+            AdminEmails = s.AdminEmails,
+            AdminTypes = s.AdminTypes
+        };
+    }
+
+    /// <summary>Yönetici bildirimleri: adresler (virgülle) ve açık olaylar.</summary>
+    public async Task UpdateAdminSettingsAsync(string? emails, NotificationType types, CancellationToken ct = default)
+    {
+        try { (await service.GetSettingsAsync(ct)).UpdateAdmin(emails, types); }
+        catch (DomainException ex) { throw new AppException(ex.Message); }
+        await unitOfWork.SaveChangesAsync(ct);
     }
 
     public async Task UpdateSettingsAsync(NotificationType smsTypes, NotificationType emailTypes, CancellationToken ct = default)
@@ -147,6 +163,63 @@ public sealed class NotificationAdminService(
             catch (DomainException ex) { throw new AppException(ex.Message); }
             notifications.Add(Notification.Email(null, NotificationType.None, address.Value, content.EmailSubject, content.EmailText, content.EmailHtml));
         }
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>
+/// Yöneticiye e-posta: yeni üyelik ve yeni sipariş. Adresler ve açık olaylar Yönetim → Bildirimler'deki
+/// "Yönetici bildirimleri" ayarından gelir. Havale siparişinde e-posta sipariş oluşunca gider; yönetici ödemeyi
+/// onayladığında (LetterPaid) ikinci kez gönderilmez.
+/// </summary>
+public sealed class AdminNotificationHandlers(
+    NotificationService service,
+    INotificationRepository notifications,
+    NotificationTemplates templates,
+    ICustomerRepository customers,
+    ILetterRepository letters,
+    IUnitOfWork unitOfWork) :
+    IDomainEventHandler<CustomerRegistered>,
+    IDomainEventHandler<LetterPaid>,
+    IDomainEventHandler<BankTransferOrderPlaced>
+{
+    public async Task HandleAsync(CustomerRegistered e, CancellationToken ct)
+    {
+        var c = await customers.GetAsync(e.CustomerId, ct);
+        if (c is null) return;
+        await EnqueueAsync(templates.AdminNewCustomer(c.FullName, c.Email.Value, c.Phone.Value, c.Id), ct);
+    }
+
+    public async Task HandleAsync(LetterPaid e, CancellationToken ct)
+    {
+        var letter = await letters.GetAsync(e.LetterId, ct);
+        if (letter is null || letter.PaymentMethod == PaymentMethod.BankTransfer) return;
+        await OrderAsync(letter, e.CustomerId, e.Amount, bankTransfer: false, ct);
+    }
+
+    public async Task HandleAsync(BankTransferOrderPlaced e, CancellationToken ct)
+    {
+        var letter = await letters.GetAsync(e.LetterId, ct);
+        if (letter is null) return;
+        await OrderAsync(letter, e.CustomerId, e.Amount, bankTransfer: true, ct);
+    }
+
+    private async Task OrderAsync(Letter letter, Guid customerId, decimal amount, bool bankTransfer, CancellationToken ct)
+    {
+        var customer = await customers.GetAsync(customerId, ct);
+        var method = bankTransfer ? "Havale / EFT"
+            : amount == 0 ? "MektupPuan / kampanya (ücretsiz)"
+            : letter.PaymentMethod == PaymentMethod.Mobile ? "Mobil ödeme" : "Kredi / banka kartı";
+        await EnqueueAsync(templates.AdminNewOrder(OrderNumber.Format(letter.Id), customer?.FullName ?? "—",
+            letter.Recipient.FullName, letter.Recipient.Address.City, amount, method, bankTransfer, letter.Id), ct);
+    }
+
+    private async Task EnqueueAsync(NotificationContent content, CancellationToken ct)
+    {
+        var settings = await service.GetSettingsAsync(ct);
+        var recipients = settings.AdminRecipients(content.Type);
+        foreach (var to in recipients)
+            notifications.Add(Notification.Email(null, content.Type, to, content.EmailSubject, content.EmailText, content.EmailHtml));
         await unitOfWork.SaveChangesAsync(ct);
     }
 }

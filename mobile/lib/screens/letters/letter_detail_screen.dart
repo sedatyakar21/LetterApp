@@ -667,8 +667,11 @@ class _LetterPreview extends StatelessWidget {
           boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(l.content.isEmpty ? 'Mektup metni henüz yazılmadı.' : l.content,
-              style: l.content.isEmpty ? style.copyWith(color: Brand.muted) : style),
+          if (l.contentFormatted != null && l.content.isNotEmpty)
+            RichLetterText(html: l.contentFormatted!, style: style)
+          else
+            Text(l.content.isEmpty ? 'Mektup metni henüz yazılmadı.' : l.content,
+                style: l.content.isEmpty ? style.copyWith(color: Brand.muted) : style),
         ]),
       ),
       const SizedBox(height: 8),

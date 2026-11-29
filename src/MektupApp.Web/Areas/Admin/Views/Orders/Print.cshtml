@@ -143,7 +143,8 @@
                    Uzun mektuplar order-print.js tarafından A4 sayfalara bölünür (başlık yalnızca ilk sayfada). *@
                 <div class="letter-body">
                     <div class="paper paper-@l.Style.Paper font-@l.Style.Font ink-@l.Style.Ink tsize-@l.Style.Size">
-                        <div class="paper-content">@l.Content</div>
+                        @* Biçimli metin (kalın / italik / renk) LetterRichText ile temizlenmiş güvenli HTML'dir. *@
+                        <div class="paper-content">@Html.Raw(l.ContentHtml)</div>
                     </div>
                 </div>
                 <div class="letter-foot">[@l.SenderName → @l.RecipientName]</div>

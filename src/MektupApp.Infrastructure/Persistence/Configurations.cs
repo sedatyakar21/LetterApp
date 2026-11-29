@@ -16,6 +16,8 @@ internal sealed class LetterConfiguration : IEntityTypeConfiguration<Letter>
 
         b.Property(l => l.SenderName).HasMaxLength(100).IsRequired();
         b.Property(l => l.Content).HasMaxLength(Letter.MaxContentLength);
+        b.Property(l => l.FormattedContent).HasMaxLength(LetterRichText.MaxFormattedLength);
+        b.Ignore(l => l.ContentHtml);
         b.Property(l => l.Status).HasConversion<string>().HasMaxLength(20);
         // Seçilen koku: katalogdaki kimlik + anlık kopya ad (FK yok; koku silinse de sipariş bilgisi kalır).
         b.ComplexProperty(l => l.Scent, s =>
