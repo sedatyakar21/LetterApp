@@ -444,12 +444,7 @@ public class LettersController(LetterService letters, AccountService accounts, P
     {
         string[] prefixes = [nameof(LetterFormViewModel.SenderName), nameof(LetterFormViewModel.RecipientName),
             nameof(LetterFormViewModel.SenderAddress) + ".", nameof(LetterFormViewModel.RecipientAddress) + "."];
-        foreach (var (key, entry) in ModelState.Where(e => prefixes.Any(p => e.Key.StartsWith(p, StringComparison.Ordinal))).ToList())
-        {
-            var required = entry.Errors.Where(e => e.ErrorMessage.Contains("zorunlu", StringComparison.OrdinalIgnoreCase)).ToList();
-            foreach (var error in required) entry.Errors.Remove(error);
-            if (entry.Errors.Count == 0) ModelState.MarkFieldValid(key);
-        }
+        ModelState.IgnoreRequiredErrors(prefixes);
     }
 
     private IActionResult Saved(Guid id)
