@@ -19,7 +19,7 @@
             <div class="stat-label">İletişim</div>
             <div class="mt-1">@c.Email</div>
             <div>@c.Phone</div>
-            <div class="stat-sub mt-1">Üyelik: @c.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</div>
+            <div class="stat-sub mt-1">Üyelik: @c.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy")</div>
             <hr class="my-2" />
             <div class="small">
                 Bizi nereden duydu: <strong>@(c.AcquisitionChannel?.DisplayName() ?? "—")</strong><br />
@@ -97,7 +97,7 @@
                         @foreach (var t in Model.Points.Transactions)
                         {
                             <tr>
-                                <td class="small text-muted text-nowrap">@t.At.ToLocalTime().ToString("dd.MM.yy HH:mm")</td>
+                                <td class="small text-muted text-nowrap">@t.At.ToTurkeyTime().ToString("dd.MM.yy HH:mm")</td>
                                 <td class="small">@t.Type.DisplayName()</td>
                                 <td class="small">
                                     @t.Note
@@ -174,7 +174,7 @@
                         <td><a asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id">@o.RecipientName</a></td>
                         <td>@o.City</td>
                         <td class="text-end">@(o.PaidAmount is { } a ? new Money(a).ToString() : "-")</td>
-                        <td class="small">@(o.PaidAt?.ToLocalTime().ToString("dd.MM.yy HH:mm") ?? "-")</td>
+                        <td class="small">@(o.PaidAt?.ToTurkeyTime().ToString("dd.MM.yy HH:mm") ?? "-")</td>
                         <td class="small font-monospace">@(o.TrackingCode ?? "-")</td>
                     </tr>
                 }

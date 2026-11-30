@@ -68,7 +68,7 @@ internal sealed class CampaignRepository(AppDbContext db) : ICampaignRepository
             .Where(p => p.CustomerId == customerId && p.CampaignId != null && p.Status == PaymentStatus.Pending)
             .Select(p => new { Id = p.CampaignId!.Value, At = p.CreatedAt })
             .ToListAsync(ct);
-        return paid.Concat(pending).Select(x => new CampaignUse(x.Id, DateOnly.FromDateTime(x.At))).ToList();
+        return paid.Concat(pending).Select(x => new CampaignUse(x.Id, DateOnly.FromDateTime(x.At.ToTurkeyTime()))).ToList();
     }
 
     public void Add(Campaign campaign) => db.Set<Campaign>().Add(campaign);

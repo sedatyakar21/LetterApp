@@ -13,7 +13,7 @@
     Değişiklikler yalnızca bundan sonra yapılacak ödemelere uygulanır; ödenmiş siparişlerin tutarı değişmez.
     @if (Model.UpdatedAt is { } at)
     {
-        <br />@:Son güncelleme: @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
+        <br />@:Son güncelleme: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
     }
 </p>
 

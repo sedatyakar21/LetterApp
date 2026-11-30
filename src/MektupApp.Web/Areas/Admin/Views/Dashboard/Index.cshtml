@@ -18,7 +18,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h4 mb-0">Genel Bakış</h1>
-    <span class="text-muted small">@DateTime.Now.ToString("d MMMM yyyy, dddd", tr)</span>
+    <span class="text-muted small">@TurkeyTime.Now.ToString("d MMMM yyyy, dddd", tr)</span>
 </div>
 
 <!-- Bekleyen işler: operasyon ekibinin ilk bakacağı yer -->
@@ -137,7 +137,7 @@
                        asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id">
                         <div class="min-w-0">
                             <div class="fw-semibold text-truncate">@o.RecipientName <span class="text-muted small fw-normal">· @o.City</span></div>
-                            <div class="text-muted small">@o.SenderName · @o.PaidAt?.ToLocalTime().ToString("dd.MM HH:mm")</div>
+                            <div class="text-muted small">@o.SenderName · @o.PaidAt?.ToTurkeyTime().ToString("dd.MM HH:mm")</div>
                         </div>
                         <div class="text-end flex-shrink-0">
                             <div class="small fw-semibold">@(o.PaidAmount is { } a ? M(a).ToString() : "-")</div>

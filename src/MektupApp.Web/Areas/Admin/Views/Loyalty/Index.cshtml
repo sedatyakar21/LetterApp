@@ -22,7 +22,7 @@
     Kazanılacak puan ödeme anındaki ayara göre sabitlenir, sonradan yapılan değişiklik ödenmiş siparişleri etkilemez.
     @if (Model.UpdatedAt is { } at && Model.UpdatedBy is not null)
     {
-        <br />@:Son güncelleme: @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
+        <br />@:Son güncelleme: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
     }
 </p>
 

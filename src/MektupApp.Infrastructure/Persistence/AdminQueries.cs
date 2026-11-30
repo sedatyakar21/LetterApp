@@ -14,7 +14,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
     private static readonly LetterStatus[] RevenueStatuses =
         [LetterStatus.Paid, LetterStatus.InProduction, LetterStatus.Shipped, LetterStatus.Delivered];
 
-    private static readonly TimeZoneInfo Turkey = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+    private static readonly TimeZoneInfo Turkey = TurkeyTime.Zone;
 
     /// <summary>Müşterinin sildiği taslaklar yönetici için anlamsızdır; diğer her şey görünür.</summary>
     private IQueryable<Letter> AdminLetters =>

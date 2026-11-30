@@ -16,7 +16,7 @@
         </div>
         <div class="blog-card-body">
             <div class="blog-meta">
-                @Model.PublishedAt?.ToLocalTime().ToString("d MMMM yyyy", tr) · @Model.ReadingMinutes dk okuma
+                @Model.PublishedAt?.ToTurkeyTime().ToString("d MMMM yyyy", tr) · @Model.ReadingMinutes dk okuma
             </div>
             <h3 class="h5 blog-card-title">@Model.Title</h3>
             <p class="text-muted small mb-0">@Model.Excerpt</p>

@@ -14,7 +14,7 @@
     zarf + mektup yaprakları + fotoğraflar + kartpostal + belge yaprakları (PDF'in her sayfası bir yaprak). Sonuç yukarı yuvarlanır.
     @if (Model.UpdatedAt is { } at)
     {
-        <br />@:Son güncelleme: @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
+        <br />@:Son güncelleme: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
     }
     else
     {

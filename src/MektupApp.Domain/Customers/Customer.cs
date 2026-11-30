@@ -26,7 +26,7 @@ public sealed class Customer : AggregateRoot
     public DateOnly? BirthDate { get; private set; }
 
     /// <summary>Üyelik günü (yeni üye kampanyaları için).</summary>
-    public DateOnly MemberSince => DateOnly.FromDateTime(CreatedAt);
+    public DateOnly MemberSince => DateOnly.FromDateTime(CreatedAt.ToTurkeyTime());
 
     /// <summary>Üyenin bizi nereden duyduğu (eski / sistem hesaplarında boş olabilir).</summary>
     public AcquisitionChannel? AcquisitionChannel { get; private set; }
@@ -97,7 +97,7 @@ public sealed class Customer : AggregateRoot
             if (BirthDate == birthDate) return;
             throw new DomainException("Doğum tarihi bir kez girildikten sonra değiştirilemez. Hatalıysa destek ekibimize yazın.");
         }
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(TurkeyTime.Now);
         if (birthDate > today) throw new DomainException("Doğum tarihi bugünden sonra olamaz.");
         if (birthDate < today.AddYears(-120)) throw new DomainException("Geçerli bir doğum tarihi girin.");
         BirthDate = birthDate;

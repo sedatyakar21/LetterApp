@@ -62,8 +62,7 @@ public sealed record SaveCampaignCommand(
 /// <summary>"Bugün" Türkiye takvimine göre: kampanya günleri gece yarısı TR saatiyle değişir.</summary>
 public static class TurkeyCalendar
 {
-    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
-    public static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone));
+    public static DateOnly Today => DateOnly.FromDateTime(TurkeyTime.Now);
 }
 
 /// <summary>Kampanyalar: ziyaretçi sayfaları ve yönetim. İndirimin ödemede uygulanması: <see cref="Payments.CheckoutCalculator"/>.</summary>

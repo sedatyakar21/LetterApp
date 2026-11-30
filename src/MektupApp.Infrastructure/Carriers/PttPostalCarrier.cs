@@ -1,3 +1,4 @@
+using MektupApp.Domain.Common;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
@@ -24,7 +25,7 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
     private static readonly XNamespace Takip = "http://takip.ptt.gov.tr";
     private static readonly XNamespace TakipXsd = "http://takip.ptt.gov.tr/xsd";
 
-    private static readonly TimeZoneInfo Turkey = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+    private static readonly TimeZoneInfo Turkey = TurkeyTime.Zone;
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
 
     private readonly PttOptions _o = options.Value;

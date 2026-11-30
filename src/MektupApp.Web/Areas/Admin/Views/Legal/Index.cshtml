@@ -30,7 +30,7 @@
                         <td><span class="badge @(d.IsPublished ? "bg-success" : "bg-secondary")">@(d.IsPublished ? "Yayında" : "Taslak")</span></td>
                         <td class="small">@(d.ShowInFooter ? "✓" : "—")</td>
                         <td class="small">v@(d.Version)</td>
-                        <td class="small text-muted">@d.UpdatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")<br />@d.UpdatedBy</td>
+                        <td class="small text-muted">@d.UpdatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")<br />@d.UpdatedBy</td>
                         <td class="text-end">
                             <a class="btn btn-sm btn-outline-secondary" target="_blank"
                                href="@Url.Action("Show", "Legal", new { area = "", slug = d.Slug, onizleme = d.IsPublished ? (bool?)null : true })">Görüntüle</a>

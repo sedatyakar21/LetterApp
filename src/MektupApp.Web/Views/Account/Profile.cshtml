@@ -93,7 +93,7 @@
                     <strong>Bir kez girildikten sonra değiştirilemez.</strong></p>
                 <form asp-action="BirthDate" method="post" class="d-flex gap-2">
                     <input type="date" name="birthDate" class="form-control" required autocomplete="bday"
-                           max="@DateTime.Today.ToString("yyyy-MM-dd", inv)" />
+                           max="@TurkeyTime.Now.ToString("yyyy-MM-dd", inv)" />
                     <button type="submit" class="btn btn-primary flex-shrink-0"
                             onclick="return confirm('Doğum tarihiniz kaydedildikten sonra değiştirilemez. Onaylıyor musunuz?')">Kaydet</button>
                 </form>

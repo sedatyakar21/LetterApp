@@ -148,7 +148,7 @@
                 @foreach (var n in h.Items)
                 {
                     <tr>
-                        <td class="small text-nowrap">@n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="small text-nowrap">@n.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
                         <td>@(n.Channel == NotificationChannel.Sms ? "📱" : "✉️")</td>
                         <td class="small">@(n.Type == NotificationType.None ? "Test" : n.Type.DisplayName())</td>
                         <td class="small font-monospace">

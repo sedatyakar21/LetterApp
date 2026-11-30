@@ -237,12 +237,7 @@ public sealed class NotificationTemplates(NotificationOptions options)
         phone.Length == 10 ? $"0{phone[..3]} {phone[3..6]} {phone[6..8]} {phone[8..]}" : phone;
 
     /// <summary>Türkiye saatiyle şimdiki zaman (yönetici e-postalarında).</summary>
-    private static string NowText()
-    {
-        var tz = TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Istanbul", out var ist) ? ist
-            : TimeZoneInfo.TryFindSystemTimeZoneById("Turkey Standard Time", out var tst) ? tst : TimeZoneInfo.Utc;
-        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).ToString("dd.MM.yyyy HH:mm", Tr);
-    }
+    private static string NowText() => MektupApp.Domain.Common.TurkeyTime.Now.ToString("dd.MM.yyyy HH:mm", Tr);
 
     private static string AmountText(decimal amount) => amount > 0 ? $" ({Money(amount)})" : "";
 }

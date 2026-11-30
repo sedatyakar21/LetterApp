@@ -31,8 +31,8 @@
                             @if (!p.HasCover) { <span class="badge bg-light text-muted border" title="Kapak görseli yok">kapaksız</span> }
                         </td>
                         <td class="small">@p.AuthorName</td>
-                        <td class="small">@(p.PublishedAt?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—")</td>
-                        <td class="small text-muted">@p.UpdatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="small">@(p.PublishedAt?.ToTurkeyTime().ToString("dd.MM.yyyy") ?? "—")</td>
+                        <td class="small text-muted">@p.UpdatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
                         <td class="text-end">
                             <a class="btn btn-sm btn-outline-secondary" target="_blank"
                                href="@Url.Action("Post", "Blog", new { area = "", slug = p.Slug, onizleme = p.Status == BlogPostStatus.Published ? (bool?)null : true })">Görüntüle</a>

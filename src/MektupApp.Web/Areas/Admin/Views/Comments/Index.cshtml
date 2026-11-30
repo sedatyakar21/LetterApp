@@ -53,7 +53,7 @@
                 <div>
                     <partial name="_Stars" model="(double)r.Rating" />
                     <strong class="ms-1">@r.AuthorName</strong>
-                    <span class="small text-muted">· @r.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") @(r.RecipientCity is null ? "" : $"· alıcı: {r.RecipientCity}")</span>
+                    <span class="small text-muted">· @r.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") @(r.RecipientCity is null ? "" : $"· alıcı: {r.RecipientCity}")</span>
                     <span class="badge @StatusCss(r.Status) ms-1">@r.Status.DisplayName()</span>
                 </div>
                 <div class="small">
@@ -76,7 +76,7 @@
             <div class="d-flex flex-wrap justify-content-between gap-2">
                 <div>
                     <strong>@c.AuthorName</strong>
-                    <span class="small text-muted">· @c.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                    <span class="small text-muted">· @c.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</span>
                     <span class="badge @StatusCss(c.Status) ms-1">@c.Status.DisplayName()</span>
                 </div>
                 <div class="small">

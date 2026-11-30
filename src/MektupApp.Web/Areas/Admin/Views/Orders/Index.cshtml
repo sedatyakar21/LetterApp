@@ -95,9 +95,9 @@
                             <td><a asp-controller="Customers" asp-action="Details" asp-route-id="@o.CustomerId" class="text-reset">@o.SenderName</a></td>
                             <td>@o.City</td>
                             <td class="text-end">@(o.PaidAmount is { } a ? new Money(a).ToString() : "-")</td>
-                            <td class="small">@(o.PaidAt?.ToLocalTime().ToString("dd.MM.yy HH:mm") ?? "-")</td>
+                            <td class="small">@(o.PaidAt?.ToTurkeyTime().ToString("dd.MM.yy HH:mm") ?? "-")</td>
                             <td class="small font-monospace">@(o.TrackingCode ?? "-")</td>
-                            <td class="small text-muted">@o.UpdatedAt.ToLocalTime().ToString("dd.MM.yy HH:mm")</td>
+                            <td class="small text-muted">@o.UpdatedAt.ToTurkeyTime().ToString("dd.MM.yy HH:mm")</td>
                             <td>
                                 <a asp-action="Print" asp-route-id="@o.Id" target="_blank" class="btn btn-sm btn-outline-secondary py-0"
                                    title="Mektup, fotoğraf ve belgeleri yazdır" aria-label="Yazdır: @o.RecipientName">🖨️</a>

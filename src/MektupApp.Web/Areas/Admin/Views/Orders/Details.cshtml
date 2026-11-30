@@ -64,9 +64,9 @@
                             <div class="small mt-2">
                                 <strong>@l.Carrier son hareket:</strong>
                                 @(l.CarrierLastMovement ?? "henüz hareket yok")
-                                @if (l.CarrierLastMovementAt is { } mAt) { <span class="text-muted">· @mAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span> }
+                                @if (l.CarrierLastMovementAt is { } mAt) { <span class="text-muted">· @mAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</span> }
                                 <div class="text-muted">
-                                    Son sorgu: @(l.CarrierCheckedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "henüz sorgulanmadı")
+                                    Son sorgu: @(l.CarrierCheckedAt?.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") ?? "henüz sorgulanmadı")
                                     · Teslim edildiğinde durum otomatik güncellenir.
                                 </div>
                             </div>
@@ -126,7 +126,7 @@
                         @if (bt.Discount > 0) { <span class="text-success">(havale indirimi −@(new Money(bt.Discount)))</span> }<br />
                         Açıklama / referans: <span class="font-monospace fw-semibold">@bt.Reference</span><br />
                         Hesap: @bt.BankName · <span class="font-monospace">@bt.Iban</span><br />
-                        Son gün: @bt.DueAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") <span class="text-muted">(dolunca sipariş taslağa döner)</span>
+                        Son gün: @bt.DueAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") <span class="text-muted">(dolunca sipariş taslağa döner)</span>
                     </p>
                     <div class="d-flex flex-wrap gap-2 align-items-start">
                         <form asp-action="ConfirmBankTransfer" asp-route-id="@l.Id" method="post"
@@ -222,7 +222,7 @@
                                 @if (p.PointsUsed > 0) { <span class="text-muted">+ @p.PointsUsed.ToString("N2") puan</span> }
                                 @if (p.IsTest) { <span class="badge bg-info text-dark">test</span> }
                             </div>
-                            <div class="text-muted">@p.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@(p.CompletedAt is { } done ? " → " + done.ToLocalTime().ToString("HH:mm") : "")</div>
+                            <div class="text-muted">@p.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")@(p.CompletedAt is { } done ? " → " + done.ToTurkeyTime().ToString("HH:mm") : "")</div>
                             @if (p.FailureReason is not null) { <div class="text-danger">@p.FailureReason</div> }
                             @if (p.RefundStatus == MektupApp.Domain.Payments.RefundStatus.Refunded)
                             {
@@ -247,7 +247,7 @@
                         <li>
                             <div class="fw-semibold small">@h.Status.DisplayName()</div>
                             <div class="small">@h.Note</div>
-                            <div class="text-muted small">@h.At.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                            <div class="text-muted small">@h.At.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</div>
                         </li>
                     }
                 </ul>

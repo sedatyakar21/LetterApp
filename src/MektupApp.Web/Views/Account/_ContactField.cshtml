@@ -22,7 +22,7 @@
         @* Kod gönderildi: onay alanı *@
         <div class="alert alert-light border small mt-3 mb-2">
             @(Model.IsEmail ? "📧" : "📱") Onay kodu <strong>@p.Destination</strong> @(Model.IsEmail ? "adresine e-postayla" : "numarasına SMS ile") gönderildi.
-            Kod @p.ExpiresAt.ToLocalTime().ToString("HH:mm")'e kadar geçerli.
+            Kod @p.ExpiresAt.ToTurkeyTime().ToString("HH:mm")'e kadar geçerli.
         </div>
         <form asp-action="ConfirmContactChange" method="post" class="d-flex flex-wrap gap-2 align-items-start">
             <input type="hidden" name="kind" value="@Model.Kind" />

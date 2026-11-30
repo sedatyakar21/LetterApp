@@ -87,7 +87,7 @@
                     @(Model.IsPublished ? "Sitede yayında." : "Taslak — ziyaretçiler göremez.")
                     @if (Model.UpdatedAt is { } at)
                     {
-                        <br /><span>Son güncelleme: @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy</span>
+                        <br /><span>Son güncelleme: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy</span>
                     }
                 </div>
                 <div class="d-flex flex-wrap gap-2">

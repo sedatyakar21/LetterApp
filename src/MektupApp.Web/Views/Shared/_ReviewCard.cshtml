@@ -11,7 +11,7 @@
             <strong>@Model.AuthorName</strong>
             <span class="d-block small text-muted">
                 @if (Model.RecipientCity is not null) { <span>📍 Alıcı: @Model.RecipientCity ·</span> }
-                @Model.CreatedAt.ToLocalTime().ToString("MMMM yyyy", tr)
+                @Model.CreatedAt.ToTurkeyTime().ToString("MMMM yyyy", tr)
             </span>
         </span>
     </figcaption>

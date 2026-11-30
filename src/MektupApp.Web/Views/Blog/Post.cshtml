@@ -26,7 +26,7 @@
         <a asp-action="Index" class="small">← Blog</a>
         <h1 class="mt-2 blog-post-title">@Model.Title</h1>
         <div class="blog-meta mt-2">
-            @Model.AuthorName · @((Model.PublishedAt ?? Model.UpdatedAt).ToLocalTime().ToString("d MMMM yyyy", tr)) · @Model.ReadingMinutes dk okuma
+            @Model.AuthorName · @((Model.PublishedAt ?? Model.UpdatedAt).ToTurkeyTime().ToString("d MMMM yyyy", tr)) · @Model.ReadingMinutes dk okuma
         </div>
     </header>
 
@@ -64,7 +64,7 @@
                         <div>
                             <div class="small">
                                 <strong>@c.AuthorName</strong>
-                                <span class="text-muted">· @c.CreatedAt.ToLocalTime().ToString("d MMMM yyyy", tr)</span>
+                                <span class="text-muted">· @c.CreatedAt.ToTurkeyTime().ToString("d MMMM yyyy", tr)</span>
                                 @if (pending) { <span class="badge bg-warning text-dark ms-1">Onay bekliyor · sadece siz görüyorsunuz</span> }
                             </div>
                             <p class="mb-0 mt-1 blog-comment-body">@c.Body</p>

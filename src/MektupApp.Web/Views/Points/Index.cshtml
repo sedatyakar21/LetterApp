@@ -101,7 +101,7 @@
                                 <a asp-controller="Letters" asp-action="Details" asp-route-id="@lid">Mektubu gör</a>
                             }
                         </div>
-                        <div class="small text-muted">@t.At.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                        <div class="small text-muted">@t.At.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</div>
                     </div>
                     <div class="fw-semibold @(t.Points >= 0 ? "text-success" : "text-danger")">
                         @(t.Points >= 0 ? "+" : "")@t.Points.ToString("N2")

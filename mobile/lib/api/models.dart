@@ -3,8 +3,9 @@
 double _d(dynamic v) => v == null ? 0 : (v as num).toDouble();
 String _utc(String s) => RegExp(r'(Z|[+-]\d\d:?\d\d)$').hasMatch(s) ? s : '${s}Z';
 double? _dn(dynamic v) => v == null ? null : (v as num).toDouble();
-DateTime _dt(dynamic v) => DateTime.parse(v as String).toLocal();
-DateTime? _dtn(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
+/// Sunucudaki UTC zamanı Türkiye saatine (yıl boyu UTC+3) çevirir; cihazın saat diliminden bağımsızdır, yalnızca gösterim içindir.
+DateTime _dt(dynamic v) => DateTime.parse(_utc(v as String)).toUtc().add(const Duration(hours: 3));
+DateTime? _dtn(dynamic v) => v == null ? null : _dt(v);
 List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) f) =>
     (v as List? ?? const []).map((e) => f(e as Map<String, dynamic>)).toList();
 
@@ -358,7 +359,7 @@ class BankTransferInstructions {
         reference = j['reference'] as String,
         note = j['note'] as String?,
         // Sunucu UTC saati bölge işareti olmadan gönderir.
-        dueAt = DateTime.parse(_utc(j['dueAt'] as String)).toLocal(),
+        dueAt = _dt(j['dueAt']),
         discount = _d(j['discount']);
   final String bankName, accountHolder, iban, reference;
   final String? note;
@@ -717,7 +718,7 @@ class PendingContactChange {
   PendingContactChange.fromJson(Map<String, dynamic> j)
       : kind = j['kind'] as String,
         destination = j['destination'] as String,
-        expiresAt = DateTime.parse(_utc(j['expiresAt'] as String)).toLocal(),
+        expiresAt = _dt(j['expiresAt']),
         remainingAttempts = j['remainingAttempts'] as int;
   final String kind, destination;
   final DateTime expiresAt;

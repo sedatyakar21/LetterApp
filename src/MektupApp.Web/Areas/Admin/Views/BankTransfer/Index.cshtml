@@ -11,7 +11,7 @@
     bekleme süresi dolarsa sipariş kendiliğinden taslağa döner.
     @if (Model.UpdatedAt is { } at && Model.UpdatedBy is not null)
     {
-        <br />@:Son güncelleme: @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
+        <br />@:Son güncelleme: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
     }
 </p>
 
@@ -94,8 +94,8 @@
                                 <tr>
                                     <td class="font-monospace">@p.OrderNumber</td>
                                     <td class="text-end">@p.Amount.ToString("N2") ₺</td>
-                                    <td class="small">@p.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
-                                    <td class="small @(late ? "text-danger fw-semibold" : "")">@p.DueAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                    <td class="small">@p.CreatedAt.ToTurkeyTime().ToString("dd.MM HH:mm")</td>
+                                    <td class="small @(late ? "text-danger fw-semibold" : "")">@p.DueAt.ToTurkeyTime().ToString("dd.MM HH:mm")</td>
                                     <td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-controller="Orders" asp-action="Details" asp-route-id="@p.LetterId">Aç</a></td>
                                 </tr>
                             }
