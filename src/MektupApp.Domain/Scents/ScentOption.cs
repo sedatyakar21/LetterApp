@@ -10,7 +10,7 @@ public sealed class ScentOption : AggregateRoot
 {
     public const int NameMax = 50;
 
-    // Önceden koda gömülü olan kokular (migration bu kimliklerle ekler; eski siparişler bunlara bağlanır).
+    // Başlangıç kokuları (InitialCreate migration'ı bu kimliklerle ekler).
     public static readonly Guid MagnoliaId = new("5ce47000-0000-0000-0000-000000000001");
     public static readonly Guid LavenderId = new("5ce47000-0000-0000-0000-000000000002");
     public static readonly Guid SpringFlowersId = new("5ce47000-0000-0000-0000-000000000003");

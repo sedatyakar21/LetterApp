@@ -143,12 +143,12 @@ Mektup formunda alıcı türü **Cezaevi** iken (yeni mektupta varsayılan) il l
 Kurum seçiliyken ilçe ve adres **düzenlenemez**. Listede olmayan kurumlar için "Listede yok, adresi elle gireceğim" seçeneği vardır; seçilince alanlar açılır. Aynı seçim mektup detayındaki "adres değiştir" ekranında ve mobil uygulamada da vardır.
 
 - **Alıcı bilgileri:**
-  - Cezaevi alıcısında **baba adı** ve **koğuş numarası** isteğe bağlıdır ama formda tavsiye notuyla istenir (`Recipient.FatherName`, `Recipient.Ward`; migration: `RecipientFatherNameWard`).
+  - Cezaevi alıcısında **baba adı** ve **koğuş numarası** isteğe bağlıdır ama formda tavsiye notuyla istenir (`Recipient.FatherName`, `Recipient.Ward`).
   - Girilenler zarfta, baskı sayfasında ve PTT kaydında "Baba adı: … · Koğuş: …" olarak yazılır; boşsa satır hiç yazılmaz.
   - Asker alıcısında birlik bilgisi zorunludur.
 - **Önceki mektuptan doldurma:** Yeni mektupta alıcı türü cezaevi veya asker iken, müşterinin o türdeki son mektubunun alıcı ve gönderen bilgileri forma hazır gelir; adres ve kurum da buna dahildir. Tür değiştirilince o türün son mektubu yüklenir. Kullanıcı alıcı adını kendisi değiştirdiyse form ezilmez. Mobil: `GET /api/mobile/letters/prefill?type=Inmate`.
 
-- **Veri:** `Prisons` tablosu (migration: `Prisons`), yönetim → 🏛️ **Cezaevleri** ekranından eklenir, düzenlenir, pasifleştirilir. Pasif kurumlar formda listelenmez.
+- **Veri:** `Prisons` tablosu, yönetim → 🏛️ **Cezaevleri** ekranından eklenir, düzenlenir, pasifleştirilir. Pasif kurumlar formda listelenmez.
 - **Başlangıç verisi:** `src/MektupApp.Infrastructure/Seed/cezaevleri.json`. Tablo boşsa açılışta bir kez yüklenir.
   - Kaynak: Ceza ve Tevkifevleri Genel Müdürlüğü sitesi (`cte.adalet.gov.tr`, harita sayfasındaki il bazlı kurum bilgileri), Kasım 2026.
   - İçerik: 80 ilde 465 kurum. Siirt için sitede kayıt yok.
@@ -183,14 +183,14 @@ Dilekçe, vekaletname, okul belgesi gibi evraklar mektuba eklenir; basılıp mek
 - **Tahmini ağırlık** = zarf + mektup sayfası × A4 + fotoğraf × fotoğraf kağıdı + kartpostal + belge yaprakları × belge kağıdı; yukarı yuvarlanır (`LetterWeightPolicy`).
 - Belgelerin yaprak sayısı yüklenirken okunur: görsel 1, PDF'in sayfa sayısı (`PdfPageCounter`; sıkıştırılmış nesne akışları da açılır, okunamazsa 1). Bu özellikten önce yüklenen belgeler 1 yaprak sayılır.
 - Zarf çıktısının sağ üstüne basılır; ekrandaki kontrol listesinde kalem kalem dökümü görünür. **PTT kaydına giden ağırlık da aynı hesaptır.**
-- Veritabanı: `WeightSettings` tablosu, `LetterDocuments.PageCount` (migration: `WeightSettings`).
+- Veritabanı: `WeightSettings` tablosu, `LetterDocuments.PageCount`.
 
 ### Kokular (`/yonetim/Scents`)
 
 - Yönetim panelinde **🌸 Kokular**: koku adı, sıra ve aktif / pasif girilir (aynı ad iki kez eklenemez). Mektup formundaki (site ve mobil) "Koku" listesi buradan gelir; "Kokusuz" her zaman ilk seçenektir. SSS'deki fiyat satırı da aktif kokuları listeler.
 - Fiyat tüm kokular için aynıdır: **Fiyatlar → Koku**. "Ücretsiz koku" kampanyası bu ücreti düşer.
 - Mektupta kokunun kimliği ve adı anlık kopya olarak saklanır (`Letters.ScentId`, `ScentName`); ad sonradan değişse de siparişte yazan değişmez. Seçili koku pasife alınırsa o mektup düzenlenirken seçim korunur, yeni mektupta seçilemez. Mektupta seçilmiş koku silinemez, pasife alınır.
-- Önceden koda gömülü Manolya, Lavanta ve Bahar Çiçekleri listeye hazır eklenir ve eski siparişler bunlara bağlanır (migration: `ScentCatalog`).
+- Önceden koda gömülü Manolya, Lavanta ve Bahar Çiçekleri listeye hazır eklenir (`InitialCreate`).
 
 ### Kartpostallar (`/yonetim/Postcards`)
 
@@ -199,8 +199,8 @@ Dilekçe, vekaletname, okul belgesi gibi evraklar mektuba eklenir; basılıp mek
 - Mektupta her kartpostalın kimliği ile adı ve kategorisi **anlık kopya** olarak saklanır (`LetterPostcards` tablosu): katalog değişse de siparişte hangi kartpostalların konacağı bilinir. Seçili kartpostal sonradan pasife alınırsa o mektup düzenlenirken seçim korunur, yeni mektupta seçilemez.
 - Herhangi bir mektupta seçilmiş kartpostal **silinemez** (siparişte görseli gerekir), pasife alınır. Sipariş detayında ve baskı sayfasının zarflama listesinde kartpostalın adı ve küçük görseli görünür.
 - Görseller `/kartpostal/{id}/gorsel` adresinden herkese açık sunulur (mobil uygulama `config` yanıtındaki `postcards` listesini kullanır).
-- Önceki sabit 5 kategori × 4 renkli tasarım kaldırıldı; eski siparişler "Aşk #2" gibi okunur bir adla korunur (migration'lar: `PostcardCatalog`, `MultiplePostcards`).
-- **Veritabanı:** `LetterDocuments` tablosu ve `PricingSettings.Document` sütunu (migration: `LetterDocuments`).
+- Önceki sabit 5 kategori × 4 renkli tasarım kaldırıldı; eski siparişler "Aşk #2" gibi okunur bir adla korunur.
+- **Veritabanı:** `LetterDocuments` tablosu ve `PricingSettings.Document` sütunu.
 
 ### Mobil uygulama (Flutter · iOS ve Android)
 
