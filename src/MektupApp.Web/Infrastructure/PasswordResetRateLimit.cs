@@ -11,6 +11,8 @@ namespace MektupApp.Web.Infrastructure;
 public static class PasswordResetRateLimit
 {
     public const string Policy = "password-reset";
+    /// <summary>Üyelik ve e-posta onayı: form hataları ve ortak IP'ler (mobil şebeke) için daha geniş sınır.</summary>
+    public const string RegistrationPolicy = "registration";
     private const string Message = "Çok fazla deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.";
 
     public static IServiceCollection AddPasswordResetRateLimit(this IServiceCollection services) =>
@@ -20,6 +22,9 @@ public static class PasswordResetRateLimit
             o.AddPolicy(Policy, http => RateLimitPartition.GetFixedWindowLimiter(
                 http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
+            o.AddPolicy(RegistrationPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+                http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 40, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
             o.OnRejected = async (context, ct) =>
             {
                 var http = context.HttpContext;

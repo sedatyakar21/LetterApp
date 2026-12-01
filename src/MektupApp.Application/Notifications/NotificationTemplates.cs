@@ -164,6 +164,21 @@ public sealed class NotificationTemplates(NotificationOptions options)
     public string PasswordResetSms(string code, TimeSpan lifetime) =>
         $"{Brand} şifre sıfırlama kodunuz: {code}. {(int)lifetime.TotalMinutes} dakika geçerlidir. Bu kodu kimseyle paylaşmayın.";
 
+    /// <summary>Üyelik: e-postayı onaylamak için gönderilen kod.</summary>
+    public NotificationContent RegistrationCode(string name, string code, TimeSpan lifetime, Guid registrationId) => Build(NotificationType.None,
+        sms: "",
+        subject: $"{Brand} üyelik onay kodunuz: {code}",
+        heading: "E-posta adresinizi onaylayın",
+        paragraphs:
+        [
+            $"Merhaba {Esc(FirstName(name))}, {Brand} üyeliğinizi tamamlamak için son bir adım kaldı.",
+            $"Onay kodunuz: <strong style=\"font-family:monospace;font-size:22px;letter-spacing:4px\">{Esc(code)}</strong>",
+            $"Kodu kayıt ekranındaki onay alanına girin. Kod <strong>{(int)lifetime.TotalMinutes} dakika</strong> geçerlidir.",
+            "Üye olmak isteyen siz değilseniz bu e-postayı dikkate almayın; kod girilmeden üyelik oluşmaz."
+        ],
+        button: ("Kodu Gir", $"{Site}/kayit/onay/{registrationId}"),
+        footer: $"Bu e-posta {Brand} üyelik onayı için gönderilmiştir.");
+
     /// <summary>E-posta değişikliği: yeni adrese gönderilen onay kodu.</summary>
     public NotificationContent EmailChangeCode(string name, string code, TimeSpan lifetime) => Build(NotificationType.None,
         sms: "",

@@ -104,6 +104,23 @@ internal sealed class ContactChangeRepository(AppDbContext db) : IContactChangeR
     public void Add(ContactChangeRequest request) => db.Set<ContactChangeRequest>().Add(request);
 }
 
+internal sealed class PendingRegistrationRepository(AppDbContext db) : IPendingRegistrationRepository
+{
+    private DbSet<PendingRegistration> Set => db.Set<PendingRegistration>();
+
+    public Task<PendingRegistration?> GetAsync(Guid id, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(r => r.Id == id, ct);
+
+    public async Task<IReadOnlyList<PendingRegistration>> ListByEmailAsync(string email, CancellationToken ct = default) =>
+        await Set.Where(r => r.Email == email).ToListAsync(ct);
+
+    public Task PurgeAsync(DateTime before, CancellationToken ct = default) =>
+        Set.Where(r => r.CreatedAt < before).ExecuteDeleteAsync(ct);
+
+    public void Add(PendingRegistration registration) => Set.Add(registration);
+    public void Remove(PendingRegistration registration) => Set.Remove(registration);
+}
+
 internal sealed class PasswordResetRepository(AppDbContext db) : IPasswordResetRepository
 {
     // Varsayılan ayar aynı istekte eklenmiş ama henüz kaydedilmemiş olabilir: önce bellekteki kayda bakılır.

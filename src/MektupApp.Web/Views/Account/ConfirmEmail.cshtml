@@ -1,0 +1,37 @@
+@model ConfirmEmailViewModel
+@{
+    ViewData["Title"] = "E-postanızı Onaylayın";
+    var p = Model.Pending;
+    var expired = p.ExpiresAt <= DateTime.UtcNow || p.RemainingAttempts == 0;
+}
+<div class="container py-4" style="max-width: 480px">
+    <h1 class="h3 mb-4">E-postanızı Onaylayın</h1>
+    <div class="card card-body">
+        <p class="mb-3">
+            📧 <strong class="text-break">@p.Email</strong> adresine 6 haneli onay kodu gönderdik.
+            @if (expired)
+            {
+                <span class="text-danger">Bu kod artık geçerli değil; lütfen yeni kod isteyin.</span>
+            }
+            else
+            {
+                <span>Kod @p.ExpiresAt.ToTurkeyTime().ToString("HH:mm")'e kadar geçerli.</span>
+            }
+        </p>
+        <form asp-action="ConfirmEmail" asp-route-id="@p.Id" method="post">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <label for="code" class="form-label">Onay kodu</label>
+            <input type="text" name="code" id="code" class="form-control form-control-lg font-monospace text-center mb-3" style="letter-spacing: .3em"
+                   inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" placeholder="000000" required autofocus />
+            <button type="submit" class="btn btn-primary w-100">Onayla ve Üyeliği Tamamla</button>
+        </form>
+        <div class="d-flex flex-wrap justify-content-between gap-2 mt-3 small">
+            <form asp-action="ResendEmailCode" asp-route-id="@p.Id" method="post">
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <button type="submit" class="btn btn-link btn-sm p-0">Kodu tekrar gönder</button>
+            </form>
+            <a asp-action="Register">E-posta yanlış mı? Formu yeniden doldur</a>
+        </div>
+        <p class="form-text mb-0 mt-3">E-posta birkaç dakika içinde gelmezse spam / gereksiz klasörünü kontrol edin. Üyeliğiniz kodu girince oluşur.</p>
+    </div>
+</div>

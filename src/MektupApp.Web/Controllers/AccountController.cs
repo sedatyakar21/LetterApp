@@ -9,10 +9,11 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MektupApp.Web.Controllers;
 
-public class AccountController(AccountService accounts, ContactChangeService contactChanges) : Controller
+public class AccountController(AccountService accounts, ContactChangeService contactChanges, RegistrationService registrations) : Controller
 {
     [HttpGet("giris")]
     public IActionResult Login(string? returnUrl) => View(new LoginViewModel { ReturnUrl = returnUrl });
@@ -46,7 +47,8 @@ public class AccountController(AccountService accounts, ContactChangeService con
             ? new RegisterViewModel()
             : new RegisterViewModel { Channel = AcquisitionChannel.Friend, ReferralCode = @ref.Trim() });
 
-    [HttpPost("kayit")]
+    /// <summary>Formu doğrular ve e-postaya onay kodu gönderir; üyelik kod girilince oluşur.</summary>
+    [HttpPost("kayit"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken ct)
     {
         if (!model.AcceptTerms)
@@ -57,18 +59,62 @@ public class AccountController(AccountService accounts, ContactChangeService con
 
         try
         {
-            var customer = await accounts.RegisterAsync(
+            var pending = await registrations.StartAsync(
                 new RegisterCommand(model.FullName, model.Email, model.Phone, model.Password,
                     model.Channel, model.Channel == AcquisitionChannel.Friend ? model.ReferralCode : null, model.BirthDate), ct);
-            await SignInAsync(customer);
-            TempData["Success"] = "Hoş geldiniz! İlk mektubunuzu yazmaya başlayabilirsiniz.";
-            return RedirectToAction("Write", "Letters");
+            return RedirectToAction(nameof(ConfirmEmail), new { id = pending.Id });
         }
         catch (Exception ex) when (ex is DomainException or AppException)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
             return View(model);
         }
+    }
+
+    // ---------------- Üyelikte e-posta onayı ----------------
+
+    [HttpGet("kayit/onay/{id:guid}")]
+    public async Task<IActionResult> ConfirmEmail(Guid id, string? returnUrl, CancellationToken ct)
+    {
+        if (await registrations.GetAsync(id, ct) is not { } pending)
+        {
+            TempData["Error"] = "Kayıt bilgileriniz bulunamadı veya süresi doldu. Üyeliğiniz onaylandıysa giriş yapabilirsiniz.";
+            return RedirectToAction(nameof(Register));
+        }
+        return View(new ConfirmEmailViewModel { Pending = pending, ReturnUrl = returnUrl });
+    }
+
+    [HttpPost("kayit/onay/{id:guid}"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
+    public async Task<IActionResult> ConfirmEmail(Guid id, string? code, string? returnUrl, CancellationToken ct)
+    {
+        try
+        {
+            var customer = await registrations.ConfirmAsync(id, code, ct);
+            await HttpContext.SignOutAsync(GoogleSignIn.ExternalScheme); // Google ile başlanmış kayıt
+            await SignInAsync(customer);
+            TempData["Success"] = "Hoş geldiniz! E-posta adresiniz onaylandı, ilk mektubunuzu yazmaya başlayabilirsiniz.";
+            return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction("Write", "Letters");
+        }
+        catch (Exception ex) when (ex is DomainException or AppException)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(ConfirmEmail), new { id, returnUrl });
+        }
+    }
+
+    [HttpPost("kayit/onay/{id:guid}/tekrar"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
+    public async Task<IActionResult> ResendEmailCode(Guid id, string? returnUrl, CancellationToken ct)
+    {
+        try
+        {
+            id = (await registrations.ResendAsync(id, ct)).Id;
+            TempData["Success"] = "Yeni onay kodu e-postanıza gönderildi. Önceki kod artık geçersiz.";
+        }
+        catch (Exception ex) when (ex is DomainException or AppException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+        return RedirectToAction(nameof(ConfirmEmail), new { id, returnUrl });
     }
 
     [Authorize, HttpGet("hesabim")]

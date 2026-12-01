@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../state/session.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
+import 'confirm_email_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -42,7 +43,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _busy = true);
     final session = AppScope.read(context);
     try {
-      await session.api.register(
+      final pending = await session.api.register(
         fullName: _name.text.trim(),
         email: _email.text.trim(),
         phone: _phone.text.trim(),
@@ -52,8 +53,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         birthDate: _birthDate,
         acceptTerms: _accept,
       );
-      await session.afterRegister();
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      // Üyelik, e-postaya gelen kod girilince oluşur; geri dönülürse form dolu kalır.
+      if (mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ConfirmEmailScreen(pending: pending)));
+      }
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
     } finally {
@@ -95,7 +98,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
-              decoration: const InputDecoration(labelText: 'E-posta'),
+              decoration: const InputDecoration(labelText: 'E-posta', helperText: 'Bu adrese onay kodu gönderilir'),
               validator: (v) => (v ?? '').contains('@') ? null : 'Geçerli bir e-posta girin.',
             ),
             const SizedBox(height: 12),

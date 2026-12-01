@@ -200,7 +200,28 @@ internal sealed class ContactChangeRequestConfiguration : IEntityTypeConfigurati
     }
 }
 
-internal sealed class PasswordResetRequestConfiguration : IEntityTypeConfiguration<PasswordResetRequest>
+internal sealed class PendingRegistrationConfiguration : IEntityTypeConfiguration<PendingRegistration>
+{
+    public void Configure(EntityTypeBuilder<PendingRegistration> b)
+    {
+        b.ToTable("PendingRegistrations");
+        b.HasKey(r => r.Id);
+        b.Ignore(r => r.DomainEvents);
+        b.Ignore(r => r.RemainingAttempts);
+        b.Property(r => r.FullName).HasMaxLength(100).IsRequired();
+        b.Property(r => r.Email).HasMaxLength(200).IsRequired();
+        b.Property(r => r.Phone).HasMaxLength(10).IsUnicode(false).IsRequired();
+        b.Property(r => r.PasswordHash).HasMaxLength(500);
+        b.Property(r => r.GoogleSubject).HasMaxLength(100);
+        b.Property(r => r.Channel).HasConversion<string>().HasMaxLength(20);
+        b.Property(r => r.ReferralCode).HasMaxLength(20);
+        b.Property(r => r.CodeHash).HasMaxLength(64).IsUnicode(false).IsRequired();
+        b.HasIndex(r => new { r.Email, r.CreatedAt });
+        b.HasIndex(r => r.CreatedAt);
+    }
+}
+
+internal sealed class PasswordResetRequestConfiguration: IEntityTypeConfiguration<PasswordResetRequest>
 {
     public void Configure(EntityTypeBuilder<PasswordResetRequest> b)
     {

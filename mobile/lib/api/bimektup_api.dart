@@ -11,7 +11,8 @@ class BiMektupApi {
   Future<void> login(String email, String password) async =>
       client.saveTokens(await client.post('/api/mobile/auth/login', {'email': email, 'password': password}));
 
-  Future<void> register({
+  /// E-postaya onay kodu gönderir; üyelik [confirmRegistration] ile kod girilince oluşur.
+  Future<PendingRegistration> register({
     required String fullName,
     required String email,
     required String phone,
@@ -21,7 +22,7 @@ class BiMektupApi {
     DateTime? birthDate,
     required bool acceptTerms,
   }) async =>
-      client.saveTokens(await client.post('/api/mobile/auth/register', {
+      PendingRegistration.fromJson(await client.post('/api/mobile/auth/register', {
         'fullName': fullName,
         'email': email,
         'phone': phone,
@@ -31,6 +32,13 @@ class BiMektupApi {
         'birthDate': birthDate == null ? null : _date(birthDate),
         'acceptTerms': acceptTerms,
       }));
+
+  Future<void> confirmRegistration(String id, String code) async =>
+      client.saveTokens(await client.post('/api/mobile/auth/register/confirm', {'id': id, 'code': code}));
+
+  /// Yeni kod gönderir; önceki kod ve kimlik geçersizleşir.
+  Future<PendingRegistration> resendRegistrationCode(String id) async =>
+      PendingRegistration.fromJson(await client.post('/api/mobile/auth/register/resend', {'id': id}));
 
   // ---------------- Şifremi unuttum ----------------
 

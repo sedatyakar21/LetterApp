@@ -87,6 +87,13 @@ public sealed class RegisterViewModel
     public DateOnly? BirthDate { get; set; }
 }
 
+/// <summary>Üyelikte e-posta onay kodu ekranı.</summary>
+public sealed class ConfirmEmailViewModel
+{
+    public required MektupApp.Application.Customers.PendingRegistrationDto Pending { get; init; }
+    public string? ReturnUrl { get; init; }
+}
+
 public sealed class AddressInput
 {
     [Required(ErrorMessage = "Adres zorunludur."), StringLength(250), Display(Name = "Adres")]

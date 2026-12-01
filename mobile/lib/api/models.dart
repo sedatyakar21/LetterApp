@@ -713,6 +713,16 @@ class Tracking {
   final List<StatusChange> history;
 }
 
+/// E-posta onayı bekleyen üyelik.
+class PendingRegistration {
+  PendingRegistration.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        email = j['email'] as String,
+        expiresAt = _dt(j['expiresAt']);
+  final String id, email;
+  final DateTime expiresAt;
+}
+
 /// Onay bekleyen e-posta / telefon değişikliği ([kind]: Email / Phone).
 class PendingContactChange {
   PendingContactChange.fromJson(Map<String, dynamic> j)

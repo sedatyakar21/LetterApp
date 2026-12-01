@@ -47,23 +47,10 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
 {
     public const int MinPasswordLength = 8;
 
-    public async Task<AuthenticatedCustomer> RegisterAsync(RegisterCommand cmd, CancellationToken ct = default)
+    /// <summary>E-postası doğrulanmış yeni üyeyi kaydeder (e-posta onayı: <see cref="RegistrationService"/>).</summary>
+    internal async Task<AuthenticatedCustomer> AddNewAsync(Customer customer, DateOnly? birthDate, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(cmd.Password) || cmd.Password.Length < MinPasswordLength)
-            throw new AppException($"Şifre en az {MinPasswordLength} karakter olmalıdır.");
-        if (cmd.Channel is null)
-            throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
-
-        var email = new Email(cmd.Email);
-        if (await customers.EmailExistsAsync(email, ct))
-            throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var.");
-
-        // Referans no sadece "Arkadaş" seçiliyken okunur; diğer seçeneklerde gizli alanda kalan değer yok sayılır.
-        var referrer = await FindReferrerAsync(cmd.Channel, cmd.ReferralCode, ct);
-
-        var customer = Customer.Register(cmd.FullName, email, new PhoneNumber(cmd.Phone), hasher.Hash(cmd.Password),
-            channel: cmd.Channel, referrer: referrer);
-        if (cmd.BirthDate is { } birth) customer.SetBirthDate(birth);
+        if (birthDate is { } birth) customer.SetBirthDate(birth);
         customer.AnnounceRegistered();
 
         // Referans no rastgele üretilir; çakışma ihtimali çok düşük olsa da kontrol edilir.
@@ -152,8 +139,10 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         return ToAuth(customer);
     }
 
+    /// <summary>Google'ın doğruladığı e-posta ile üyelik. Doğrulanmamışsa <see cref="RegistrationService.StartWithGoogleAsync"/> kullanılır.</summary>
     public async Task<AuthenticatedCustomer> RegisterWithGoogleAsync(GoogleRegisterCommand cmd, CancellationToken ct = default)
     {
+        if (!cmd.Identity.EmailVerified) throw new AppException("E-posta adresinizin onaylanması gerekiyor.");
         if (cmd.Channel is null)
             throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
         if (await customers.GetByGoogleSubjectAsync(cmd.Identity.Subject, ct) is not null)
@@ -166,14 +155,7 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         var referrer = await FindReferrerAsync(cmd.Channel, cmd.ReferralCode, ct);
         var customer = Customer.RegisterWithGoogle(cmd.FullName, email, new PhoneNumber(cmd.Phone), cmd.Identity.Subject,
             cmd.Channel, referrer);
-        if (cmd.BirthDate is { } birth) customer.SetBirthDate(birth);
-        customer.AnnounceRegistered();
-        while (await customers.ReferralCodeExistsAsync(customer.ReferralCode, ct))
-            customer.RegenerateReferralCode();
-
-        customers.Add(customer);
-        await unitOfWork.SaveChangesAsync(ct);
-        return ToAuth(customer);
+        return await AddNewAsync(customer, cmd.BirthDate, ct);
     }
 
     /// <summary>Giriş yapmış üyenin hesabına Google bağlar (Hesabım sayfasından).</summary>
@@ -194,7 +176,8 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    private async Task<Customer?> FindReferrerAsync(AcquisitionChannel? channel, string? referralCode, CancellationToken ct)
+    /// <summary>Referans no sadece "Arkadaş" seçiliyken okunur; diğer seçeneklerde gizli alanda kalan değer yok sayılır.</summary>
+    internal async Task<Customer?> FindReferrerAsync(AcquisitionChannel? channel, string? referralCode, CancellationToken ct)
     {
         var code = ReferralCode.Normalize(referralCode);
         if (channel != AcquisitionChannel.Friend || code.Length == 0) return null;

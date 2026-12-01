@@ -49,7 +49,7 @@ public sealed class GoogleSimulationViewModel
 /// 2) Google, kimliği "External" çereze yazar ve /giris/google/donus adresine döner.
 /// 3) Üye bulunursa giriş yapılır; bulunmazsa /kayit/google formunda telefon vb. istenir.
 /// </summary>
-public class GoogleAuthController(AccountService accounts, GoogleSignIn google, IWebHostEnvironment env) : Controller
+public class GoogleAuthController(AccountService accounts, RegistrationService registrations, GoogleSignIn google, IWebHostEnvironment env) : Controller
 {
     [HttpPost("giris/google")]
     public IActionResult Start(string? returnUrl, bool baglan = false)
@@ -107,7 +107,7 @@ public class GoogleAuthController(AccountService accounts, GoogleSignIn google, 
         return View(new GoogleRegisterViewModel { Email = identity.Email, FullName = identity.FullName, ReturnUrl = returnUrl });
     }
 
-    [HttpPost("kayit/google")]
+    [HttpPost("kayit/google"), Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(GoogleRegisterViewModel model, CancellationToken ct)
     {
         var identity = await ReadExternalAsync();
@@ -122,8 +122,16 @@ public class GoogleAuthController(AccountService accounts, GoogleSignIn google, 
 
         try
         {
-            var customer = await accounts.RegisterWithGoogleAsync(new GoogleRegisterCommand(identity, model.FullName, model.Phone,
-                model.Channel, model.Channel == AcquisitionChannel.Friend ? model.ReferralCode : null, model.BirthDate), ct);
+            var command = new GoogleRegisterCommand(identity, model.FullName, model.Phone,
+                model.Channel, model.Channel == AcquisitionChannel.Friend ? model.ReferralCode : null, model.BirthDate);
+            // E-postayı Google doğrulamadıysa üyelik, e-postaya gelen kod girilince oluşur.
+            if (!identity.EmailVerified)
+            {
+                var pending = await registrations.StartWithGoogleAsync(command, ct);
+                return RedirectToAction("ConfirmEmail", "Account", new { id = pending.Id, returnUrl = Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl : null });
+            }
+
+            var customer = await accounts.RegisterWithGoogleAsync(command, ct);
             await HttpContext.SignOutAsync(GoogleSignIn.ExternalScheme);
             await HttpContext.SignInCustomerAsync(customer);
             TempData["Success"] = "Hoş geldiniz! Google hesabınızla üyeliğiniz oluşturuldu.";

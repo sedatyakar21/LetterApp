@@ -22,6 +22,10 @@ public sealed record RegisterRequest(
     DateOnly? BirthDate,
     bool AcceptTerms);
 
+public sealed record ConfirmRegistrationRequest(Guid Id, string? Code);
+public sealed record ResendRegistrationRequest(Guid Id);
+public sealed record PendingRegistrationResponse(Guid Id, string Email, DateTime ExpiresAt, int CodeLength);
+
 public sealed record RefreshRequest(string? RefreshToken);
 
 public sealed record PasswordResetOptionsResponse(bool EmailEnabled, bool SmsEnabled, int CodeLength);
@@ -36,6 +40,7 @@ public sealed record PasswordResetConfirmBody(string? Email, string? Code, strin
 [AllowAnonymous]
 public sealed class MobileAuthController(
     AccountService accounts,
+    RegistrationService registrations,
     PasswordResetService resets,
     IOptionsMonitor<BearerTokenOptions> bearerOptions,
     TimeProvider time) : MobileApiController
@@ -50,7 +55,11 @@ public sealed class MobileAuthController(
         return Issue(customer);
     }
 
-    [HttpPost("register")]
+    /// <summary>
+    /// Formu doğrular ve e-postaya onay kodu gönderir: { id, email, expiresAt, codeLength }.
+    /// Üyelik <c>register/confirm</c> ile kod girilince oluşur (yanıt: token'lar).
+    /// </summary>
+    [HttpPost("register"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(RegisterRequest req, CancellationToken ct)
     {
         if (!req.AcceptTerms) throw new AppException("Üyelik sözleşmesini onaylamalısınız.");
@@ -58,11 +67,23 @@ public sealed class MobileAuthController(
         if (string.IsNullOrWhiteSpace(req.Phone)) throw new AppException("Cep telefonu zorunludur.");
         if (string.IsNullOrWhiteSpace(req.Email)) throw new AppException("E-posta zorunludur.");
 
-        var customer = await accounts.RegisterAsync(new RegisterCommand(
+        return Ok(ToResponse(await registrations.StartAsync(new RegisterCommand(
             req.FullName.Trim(), req.Email.Trim(), req.Phone, req.Password ?? "", req.Channel,
-            req.Channel == AcquisitionChannel.Friend ? req.ReferralCode : null, req.BirthDate), ct);
-        return Issue(customer);
+            req.Channel == AcquisitionChannel.Friend ? req.ReferralCode : null, req.BirthDate), ct)));
     }
+
+    /// <summary>Onay koduyla üyeliği tamamlar ve oturum açar.</summary>
+    [HttpPost("register/confirm"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
+    public async Task<IActionResult> ConfirmRegistration(ConfirmRegistrationRequest req, CancellationToken ct) =>
+        Issue(await registrations.ConfirmAsync(req.Id, req.Code, ct));
+
+    /// <summary>Yeni kod gönderir; dönen yeni <c>id</c> kullanılmalıdır.</summary>
+    [HttpPost("register/resend"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
+    public async Task<IActionResult> ResendRegistrationCode(ResendRegistrationRequest req, CancellationToken ct) =>
+        Ok(ToResponse(await registrations.ResendAsync(req.Id, ct)));
+
+    private static PendingRegistrationResponse ToResponse(PendingRegistrationDto p) =>
+        new(p.Id, p.Email, p.ExpiresAt, RegistrationService.CodeLength);
 
     // ---------------- Şifremi unuttum ----------------
 
