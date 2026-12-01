@@ -203,6 +203,16 @@ a:hover { color: var(--burgundy); }
     box-shadow: 0 -6px 20px rgba(27, 34, 56, .12);
 }
 .cookie-notice a { color: var(--brand); white-space: nowrap; }
+.cookie-notice[hidden] { display: none; }
+.cookie-notice { max-height: 80vh; overflow-y: auto; }
+/* Kabul, ret ve tercih düğmeleri eşit boyut ve görünümde (KVKK). */
+.cookie-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.cookie-actions .btn { height: 100%; margin: 0; white-space: normal; }
+.cookie-table td, .cookie-table th { min-width: 6.5rem; }
+@media (max-width: 575.98px) {
+    .cookie-actions { grid-template-columns: 1fr; gap: .4rem; }
+    .cookie-actions .btn { min-height: 2.6rem; }
+}
 .wa-help, .to-top { margin-bottom: var(--cookie-h, 0px); }
 .to-top:focus-visible { outline: 3px solid rgba(142, 34, 53, .4); outline-offset: 2px; }
 

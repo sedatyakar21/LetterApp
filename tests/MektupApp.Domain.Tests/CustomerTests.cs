@@ -42,7 +42,7 @@ public class CustomerTests
         c.SetBirthDate(new DateOnly(1991, 1, 1), byAdmin: true);
         Assert.Equal(new DateOnly(1991, 1, 1), c.BirthDate);
 
-        Assert.Throws<DomainException>(() => NewCustomer().SetBirthDate(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)));
+        Assert.Throws<DomainException>(() => NewCustomer().SetBirthDate(DateOnly.FromDateTime(TurkeyTime.Now).AddDays(1)));
         Assert.Throws<DomainException>(() => NewCustomer().SetBirthDate(new DateOnly(1800, 1, 1)));
     }
 

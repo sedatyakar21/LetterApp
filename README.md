@@ -283,6 +283,15 @@ Yönetim panelindeki **📜 Sözleşmeler** ekranından Markdown olarak girilir 
 - **Sistem belgeleri** (ilk açılışta taslak yer tutucu metinle oluşturulur; adresleri sabit, silinemez): Üyelik Sözleşmesi, Mesafeli Satış Sözleşmesi, Ön Bilgilendirme Formu, İptal ve İade Koşulları, KVKK Aydınlatma Metni, Gizlilik ve Çerez Politikası. Yeni belgeler de eklenebilir.
 - Kayıt formu üyelik sözleşmesine, ödeme adımı (web ve mobil) ön bilgilendirme formu ve mesafeli satış sözleşmesine bağlantı verir. Eski `/uyelik-sozlesmesi` adresi yeni sayfaya yönlenir.
 
+### Çerez yönetimi (KVKK)
+
+Siteye ilk girişte alttaki bildirimde aynı boyut ve görünümde üç düğme çıkar: **Tümünü Kabul Et**, **Sadece Zorunluları Kabul Et (Reddet)**, **Tercihleri Yönet**. Seçim yapılmadıkça yalnızca zorunlu çerezler kullanılır; tercih penceresinde isteğe bağlı kategoriler kapalı gelir. Tercih, alt bilgideki **Çerez Tercihleri** bağlantısından her zaman değiştirilir.
+
+- Tercih `bm-consent` çerezinde 180 gün tutulur (`sürüm:izinli,kategoriler`); okuma `CookieConsent` (sunucu) ve `bmCookies.allows("...")` (tarayıcı).
+- **Zorunlu:** oturum, form güvenliği, işlem mesajı, Google girişi, tercih kaydı. **İşlevsel (izinle):** girişin tarayıcı kapanınca da hatırlanması (14 gün) ve görünüm seçimi. İzin geri alınırsa kalıcı giriş çerezi oturumluk olur, kayıtlı görünüm seçimi silinir.
+- Çerez listesi Gizlilik ve Çerez Politikası sayfasının altına kendiliğinden eklenir.
+- **Yeni çerez / izleme kodu eklerken** (ör. Google Analytics, Meta Pixel): `CookieConsent.Categories`'e kategori ekleyin, `Version`'ı artırın (herkese yeniden sorulur) ve kodu yalnızca izin varsa yükleyin (`bmCookies.allows`, `bm:consent` olayı).
+
 ### Havale / EFT ile ödeme
 
 Yönetim panelindeki **🏦 Havale / EFT** sayfasından açılıp kapatılır; indirim oranı (%0–50), banka adı, hesap sahibi, IBAN (TR biçimi ve mod-97 kontrol hanesi doğrulanır), müşteriye not ve bekleme süresi (1–30 gün) buradan girilir.

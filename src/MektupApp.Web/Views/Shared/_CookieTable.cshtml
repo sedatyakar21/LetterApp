@@ -1,0 +1,13 @@
+@model MektupApp.Web.Infrastructure.CookieCategory
+@* Bir kategorideki çerezler (tercih penceresi ve Gizlilik ve Çerez Politikası sayfası). *@
+<div class="table-responsive">
+    <table class="table table-sm small mb-0 cookie-table">
+        <thead><tr><th scope="col">Çerez</th><th scope="col">Amaç</th><th scope="col">Süre</th><th scope="col">Sağlayan</th></tr></thead>
+        <tbody>
+            @foreach (var c in Model.Cookies)
+            {
+                <tr><td class="font-monospace text-break">@c.Name</td><td>@c.Purpose</td><td>@c.Duration</td><td>@c.Provider</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

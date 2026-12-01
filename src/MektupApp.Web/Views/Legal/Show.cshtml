@@ -13,5 +13,19 @@
     <article class="blog-content legal-content">
         @MektupApp.Web.Infrastructure.MarkdownRenderer.ToHtml(Model.ContentMarkdown)
     </article>
+    @if (Model.Slug == MektupApp.Domain.Legal.LegalDocument.PrivacyPolicySlug)
+    {
+        @* Kullanılan çerezlerin güncel listesi (CookieConsent) metnin altına kendiliğinden eklenir. *@
+        <section class="mt-4">
+            <h2 class="h5">Kullanılan çerezler</h2>
+            @foreach (var c in MektupApp.Web.Infrastructure.CookieConsent.Categories)
+            {
+                <h3 class="h6 mt-3 mb-1">@c.Title</h3>
+                <p class="small mb-2">@c.Description</p>
+                <partial name="_CookieTable" model="c" />
+            }
+            <button type="button" class="btn btn-outline-primary btn-sm mt-3" data-cookie-open>Çerez tercihlerimi değiştir</button>
+        </section>
+    }
     <p class="small mt-4"><a asp-action="Index">← Tüm sözleşmeler ve yasal metinler</a></p>
 </div>

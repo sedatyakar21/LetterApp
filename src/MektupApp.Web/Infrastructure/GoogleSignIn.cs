@@ -32,11 +32,14 @@ public sealed record GoogleSignIn(bool Enabled, bool Simulation)
 
 public static class CustomerSignIn
 {
-    /// <summary>Üyeyi site çerezine giriş yaptırır (e-posta/şifre ve Google girişinde ortak).</summary>
+    /// <summary>
+    /// Üyeyi site çerezine giriş yaptırır (e-posta/şifre ve Google girişinde ortak). Giriş, tarayıcı kapanınca da
+    /// hatırlansın diye kalıcı çerez yalnızca işlevsel çerezlere izin verildiyse kullanılır.
+    /// </summary>
     public static Task SignInCustomerAsync(this HttpContext http, AuthenticatedCustomer customer) =>
         http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             CreatePrincipal(customer, CookieAuthenticationDefaults.AuthenticationScheme),
-            new AuthenticationProperties { IsPersistent = true });
+            new AuthenticationProperties { IsPersistent = CookieConsent.IsAllowed(http.Request, CookieConsent.Functional) });
 
     /// <summary>Oturumun açıldığı an (Unix ms). Şifre bundan sonra değiştiyse oturum geçersiz sayılır.</summary>
     public const string SignedInAtClaim = "auth_time_ms";

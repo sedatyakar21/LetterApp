@@ -1,18 +1,39 @@
+@using MektupApp.Web.Infrastructure
 @* Görünüm (açık / koyu): sayfa çizilmeden önce uygulanır ki açık tema bir an görünüp kaybolmasın.
-   Seçim tarayıcıda saklanır ("bm-theme": system | light | dark); "system" cihazın ayarını izler. *@
+   Seçim ("bm-theme": system | light | dark) işlevsel çerezlere izin varsa kalıcı (localStorage), yoksa yalnızca
+   tarayıcı kapanana kadar (sessionStorage) saklanır; "system" cihazın ayarını izler. *@
 <script>
     (function () {
-        var root = document.documentElement, media = window.matchMedia("(prefers-color-scheme: dark)");
-        function pref() { try { return localStorage.getItem("bm-theme") || "system"; } catch (e) { return "system"; } }
+        // Çerez tercihi: isteğe bağlı bir kategoriye açık izin verilmiş mi (bkz. cookie-consent.js).
+        window.bmCookies = {
+            allows: function (category) {
+                var m = document.cookie.match(/(?:^|;\s*)@(CookieConsent.CookieName)=([^;]*)/);
+                var parts = m ? decodeURIComponent(m[1]).split(":") : [];
+                return parts[0] === "@CookieConsent.Version" && (parts[1] || "").split(",").indexOf(category) >= 0;
+            }
+        };
+        var root = document.documentElement, media = window.matchMedia("(prefers-color-scheme: dark)"), key = "bm-theme";
+        function store(persistent) { return persistent ? window.localStorage : window.sessionStorage; }
+        function allowed() { return window.bmCookies.allows("@CookieConsent.Functional"); }
+        function pref() { try { return store(allowed()).getItem(key) || "system"; } catch (e) { return "system"; } }
         function apply(p) {
             var dark = p === "dark" || (p === "system" && media.matches);
             root.setAttribute("data-bs-theme", dark ? "dark" : "light");
             var meta = document.querySelector('meta[name="theme-color"]');
             if (meta) meta.setAttribute("content", dark ? "#13151C" : "#26304E");
         }
+        // İzin yoksa kalıcı kayıt tutulmaz: önceden kalan seçim oturumluk olana taşınır. İzin verilince tersi yapılır.
+        function migrate() {
+            try {
+                var to = store(allowed()), from = store(!allowed()), old = from.getItem(key);
+                if (old !== null) { if (to.getItem(key) === null) to.setItem(key, old); from.removeItem(key); }
+            } catch (e) { }
+        }
+        migrate();
         window.bmTheme = {
             get: pref,
-            set: function (p) { try { localStorage.setItem("bm-theme", p); } catch (e) { } apply(p); }
+            set: function (p) { try { store(allowed()).setItem(key, p); } catch (e) { } apply(p); },
+            consentChanged: function () { migrate(); apply(pref()); }
         };
         apply(pref());
         media.addEventListener && media.addEventListener("change", function () { if (pref() === "system") apply("system"); });

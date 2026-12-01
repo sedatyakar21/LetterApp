@@ -1,0 +1,60 @@
+@using MektupApp.Web.Infrastructure
+@{
+    var consent = CookieConsent.From(Context.Request);
+    var policy = Url.Action("Show", "Legal", new { area = "", slug = MektupApp.Domain.Legal.LegalDocument.PrivacyPolicySlug });
+}
+@* Çerez bildirimi (KVKK): üç düğme aynı boyut ve görünümde; seçim yapılmadıkça yalnızca zorunlu çerezler kullanılır.
+   Tercih penceresinde isteğe bağlı kategoriler kapalı gelir. Kayıt ve uygulama: wwwroot/js/cookie-consent.js *@
+<div class="cookie-notice" id="cookieNotice" role="region" aria-labelledby="cookieNoticeTitle" hidden="@(consent is not null)">
+    <div class="container">
+        <div class="fw-semibold mb-1" id="cookieNoticeTitle">🍪 Çerez tercihleriniz</div>
+        <p class="mb-2">
+            Sitenin çalışması için zorunlu çerezler kullanıyoruz. Görünüm seçiminizi ve girişinizi hatırlayan işlevsel çerezleri ise yalnızca
+            <strong>izin verirseniz</strong> kullanırız. Seçiminizi sayfanın altındaki "Çerez Tercihleri" bağlantısından her zaman değiştirebilirsiniz.
+            <a href="@policy">Gizlilik ve Çerez Politikası</a>
+        </p>
+        <div class="cookie-actions">
+            <button type="button" class="btn btn-primary" data-cookie-choice="all">Tümünü Kabul Et</button>
+            <button type="button" class="btn btn-primary" data-cookie-choice="necessary">Sadece Zorunluları Kabul Et (Reddet)</button>
+            <button type="button" class="btn btn-primary" data-cookie-open aria-haspopup="dialog" aria-controls="cookieModal">Tercihleri Yönet</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="cookieModal" tabindex="-1" aria-labelledby="cookieModalTitle" aria-hidden="true"
+     data-cookie-name="@CookieConsent.CookieName" data-version="@CookieConsent.Version" data-max-age="@(CookieConsent.MaxAgeDays * 86400)">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="cookieModalTitle">Çerez tercihleri</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Seçim yapmadan kapat"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">İsteğe bağlı çerezler siz açmadıkça kullanılmaz. Ayrıntı: <a href="@policy">Gizlilik ve Çerez Politikası</a></p>
+                @foreach (var c in CookieConsent.Categories)
+                {
+                    <div class="border rounded p-3 mb-3">
+                        <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" role="switch" id="cookie-@c.Key"
+                                   checked="@(c.Required || consent?.Allows(c.Key) == true)" disabled="@c.Required"
+                                   data-cookie-category="@c.Key" aria-describedby="cookie-@(c.Key)-text" />
+                            <label class="form-check-label fw-semibold" for="cookie-@c.Key">@c.Title@(c.Required ? " (her zaman açık)" : "")</label>
+                        </div>
+                        <p class="small mb-2" id="cookie-@(c.Key)-text">@c.Description</p>
+                        <details class="small">
+                            <summary>Kullanılan çerezler (@c.Cookies.Count)</summary>
+                            <partial name="_CookieTable" model="c" />
+                        </details>
+                    </div>
+                }
+            </div>
+            <div class="modal-footer">
+                <div class="cookie-actions w-100">
+                    <button type="button" class="btn btn-primary" data-cookie-choice="all">Tümünü Kabul Et</button>
+                    <button type="button" class="btn btn-primary" data-cookie-choice="necessary">Sadece Zorunluları Kabul Et (Reddet)</button>
+                    <button type="button" class="btn btn-primary" data-cookie-choice="selected">Seçimimi Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

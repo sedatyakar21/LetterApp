@@ -27,7 +27,18 @@ public static class SessionValidator
         // Şifre (ör. "şifremi unuttum" ile) oturum açıldıktan sonra değiştiyse bu oturum da kapanır.
         var signedInAt = context.Principal.SignedInAt() ?? context.Properties.IssuedUtc;
         if (access is null || !access.AllowsSessionFrom(signedInAt) || access.IsAdmin != hasAdminClaim)
+        {
             await RejectAsync(context);
+            return;
+        }
+
+        // Kalıcı giriş çerezi yalnızca işlevsel çerezlere izin varsa kullanılır; tercih değişince oturum çerezi uyarlanır.
+        var persistent = CookieConsent.IsAllowed(context.Request, CookieConsent.Functional);
+        if (context.Properties.IsPersistent != persistent)
+        {
+            context.Properties.IsPersistent = persistent;
+            context.ShouldRenew = true;
+        }
     }
 
     private static Task RejectAsync(CookieValidatePrincipalContext context)
