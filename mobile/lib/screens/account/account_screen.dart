@@ -6,6 +6,7 @@ import '../../api/models.dart';
 import '../../state/session.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
+import 'delete_account_screen.dart';
 import 'points_screen.dart';
 import 'reviews_screen.dart';
 
@@ -214,6 +215,11 @@ class AccountScreen extends StatelessWidget {
             },
             icon: const Icon(Icons.logout),
             label: const Text('Çıkış yap'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
+            child: const Text('Hesabımı sil'),
           ),
         ]),
       ),

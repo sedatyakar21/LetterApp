@@ -713,6 +713,21 @@ class Tracking {
   final List<StatusChange> history;
 }
 
+/// Hesap silmeden önce gösterilen bilgi.
+class AccountDeletionInfo {
+  AccountDeletionInfo.fromJson(Map<String, dynamic> j)
+      : hasPassword = j['hasPassword'] as bool,
+        isAdmin = j['isAdmin'] as bool,
+        activeOrders = (j['activeOrders'] as List).cast<String>(),
+        pointsBalance = _d(j['pointsBalance']),
+        canDelete = j['canDelete'] as bool;
+  final bool hasPassword, isAdmin, canDelete;
+
+  /// Devam eden siparişlerin numaraları; doluysa hesap silinemez.
+  final List<String> activeOrders;
+  final double pointsBalance;
+}
+
 /// E-posta onayı bekleyen üyelik.
 class PendingRegistration {
   PendingRegistration.fromJson(Map<String, dynamic> j)

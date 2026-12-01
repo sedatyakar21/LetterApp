@@ -75,8 +75,8 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             RevenueThisMonth: revenueMonth,
             RevenueTotal: revenueTotal,
             OrdersToday: today.Orders,
-            CustomerCount: await db.Customers.CountAsync(ct),
-            NewCustomersLast7Days: await db.Customers.CountAsync(c => c.CreatedAt >= weekAgo, ct),
+            CustomerCount: await db.Customers.CountAsync(c => c.DeletedAt == null, ct),
+            NewCustomersLast7Days: await db.Customers.CountAsync(c => c.CreatedAt >= weekAgo && c.DeletedAt == null, ct),
             Last14Days: days,
             RecentOrders: recent,
             Acquisition: await GetAcquisitionAsync(ct));
@@ -192,7 +192,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
     {
         var rows = await query.Select(c => new
         {
-            c.Id, c.FullName, c.Email, c.Phone, c.IsAdmin, c.IsActive, c.CreatedAt,
+            c.Id, c.FullName, c.Email, c.Phone, c.IsAdmin, c.IsActive, c.CreatedAt, c.DeletedAt,
             OrderCount = db.Letters.Count(l => l.CustomerId == c.Id && RevenueStatuses.Contains(l.Status)),
             TotalSpent = db.Letters
                 .Where(l => l.CustomerId == c.Id && RevenueStatuses.Contains(l.Status))
@@ -214,7 +214,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
         return rows.Select(r => new CustomerRowDto(
                 r.Id, r.FullName, r.Email.Value, r.Phone.ToString(), r.IsAdmin, r.IsActive,
                 r.OrderCount, r.TotalSpent, r.Points, r.CreatedAt,
-                r.AcquisitionChannel, r.ReferralCode, r.ReferredByCustomerId, r.ReferredByName, r.ReferredCount))
+                r.AcquisitionChannel, r.ReferralCode, r.ReferredByCustomerId, r.ReferredByName, r.ReferredCount, r.DeletedAt is not null))
             .ToList();
     }
 

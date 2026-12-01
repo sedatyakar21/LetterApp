@@ -24,6 +24,10 @@ public sealed record PhoneChangeRequest(string? Phone, string? CurrentPassword);
 
 public sealed record ContactCodeRequest(string? Code);
 
+/// <param name="Password">Şifreli hesaplarda zorunlu.</param>
+/// <param name="ConfirmWord">Şifresiz (Google) hesaplarda "SİL".</param>
+public sealed record DeleteAccountRequest(string? Password, string? ConfirmWord);
+
 public sealed record PointTransactionApiDto(string Type, string TypeLabel, decimal Points, Guid? LetterId, string Note, DateTime At);
 
 public sealed record PointsDto(
@@ -82,6 +86,21 @@ public sealed class MobileAccountController(AccountService accounts, LoyaltyServ
 
     private static PendingContactApiDto ToApi(PendingContactChangeDto p) =>
         new(p.Kind.ToString(), p.Destination, p.ExpiresAt, p.RemainingAttempts);
+
+    // ---------------- Hesabı silme ----------------
+
+    /// <summary>Silmeden önce gösterilecek bilgi: şifre gerekir mi, engelleyen sipariş var mı.</summary>
+    [HttpGet("deletion")]
+    public async Task<AccountDeletionInfoDto> DeletionInfo([FromServices] AccountDeletionService deletion, CancellationToken ct) =>
+        await deletion.GetInfoAsync(CustomerId, ct);
+
+    /// <summary>Hesabı kalıcı olarak siler; oturum geçersizleşir.</summary>
+    [HttpPost("delete"), Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(PasswordResetRateLimit.Policy)]
+    public async Task<IActionResult> Delete(DeleteAccountRequest req, [FromServices] AccountDeletionService deletion, CancellationToken ct)
+    {
+        await deletion.DeleteAsync(CustomerId, req.Password, req.ConfirmWord, ct);
+        return NoContent();
+    }
 
     /// <summary>Doğum tarihi bir kez girilir; sonra yalnızca yönetici değiştirebilir.</summary>
     [HttpPost("birth-date")]

@@ -81,6 +81,14 @@ class BiMektupApi {
 
   Future<Me> cancelContactChange(String kind) async => Me.fromJson(await client.post('/api/mobile/me/$kind/cancel', {}));
 
+  /// Hesap silme bilgisi: şifre gerekir mi, engelleyen sipariş var mı.
+  Future<AccountDeletionInfo> accountDeletionInfo() async =>
+      AccountDeletionInfo.fromJson(await client.get('/api/mobile/me/deletion'));
+
+  /// Hesabı kalıcı olarak siler (şifreli hesapta [password], Google hesabında [confirmWord] "SİL").
+  Future<void> deleteAccount({String? password, String? confirmWord}) =>
+      client.post('/api/mobile/me/delete', {'password': password, 'confirmWord': confirmWord});
+
   Future<PointsInfo> points() async => PointsInfo.fromJson(await client.get('/api/mobile/me/points'));
 
   // ---------------- Mektuplar ----------------

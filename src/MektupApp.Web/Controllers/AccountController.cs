@@ -195,6 +195,30 @@ public class AccountController(AccountService accounts, ContactChangeService con
         return RedirectToAction(nameof(Profile));
     }
 
+    // ---------------- Hesabı silme ----------------
+
+    [Authorize, HttpGet("hesabim/sil")]
+    public async Task<IActionResult> DeleteAccount([FromServices] AccountDeletionService deletion, CancellationToken ct) =>
+        View(await deletion.GetInfoAsync(CurrentUserId, ct));
+
+    [Authorize, HttpPost("hesabim/sil"), ActionName("DeleteAccount"), EnableRateLimiting(PasswordResetRateLimit.Policy)]
+    public async Task<IActionResult> DeleteAccountConfirmed([FromServices] AccountDeletionService deletion, string? password,
+        string? confirmWord, CancellationToken ct)
+    {
+        try
+        {
+            await deletion.DeleteAsync(CurrentUserId, password, confirmWord, ct);
+        }
+        catch (Exception ex) when (ex is AppException or DomainException)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(DeleteAccount));
+        }
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        TempData["Success"] = "Hesabınız silindi. Dilediğiniz zaman yeniden üye olabilirsiniz.";
+        return RedirectToAction("Index", "Home");
+    }
+
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [Authorize, HttpPost("cikis")]

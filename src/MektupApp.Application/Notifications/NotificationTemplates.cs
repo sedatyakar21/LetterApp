@@ -164,6 +164,20 @@ public sealed class NotificationTemplates(NotificationOptions options)
     public string PasswordResetSms(string code, TimeSpan lifetime) =>
         $"{Brand} şifre sıfırlama kodunuz: {code}. {(int)lifetime.TotalMinutes} dakika geçerlidir. Bu kodu kimseyle paylaşmayın.";
 
+    /// <summary>Üye hesabını sildi: son bilgilendirme (eski adrese, doğrudan gönderilir).</summary>
+    public NotificationContent AccountDeleted(string name) => Build(NotificationType.None,
+        sms: "",
+        subject: $"{Brand} hesabınız silindi",
+        heading: "Hesabınız silindi",
+        paragraphs:
+        [
+            $"Merhaba {Esc(FirstName(name))}, isteğiniz üzerine {Brand} hesabınız silindi. Kişisel bilgileriniz, mektuplarınız, fotoğraf ve belgeleriniz kaldırıldı.",
+            "Sipariş ve ödeme kayıtları yasal saklama süresi boyunca tutulur.",
+            "Bu işlemi siz yapmadıysanız lütfen bizimle hemen iletişime geçin."
+        ],
+        button: ("Siteye Git", Site),
+        footer: $"Bu e-posta {Brand} hesabınızın silinmesi nedeniyle gönderilmiştir.");
+
     /// <summary>Üyelik: e-postayı onaylamak için gönderilen kod.</summary>
     public NotificationContent RegistrationCode(string name, string code, TimeSpan lifetime, Guid registrationId) => Build(NotificationType.None,
         sms: "",

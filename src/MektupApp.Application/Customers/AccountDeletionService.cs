@@ -1,0 +1,109 @@
+using MektupApp.Application.Abstractions;
+using MektupApp.Application.Notifications;
+using MektupApp.Domain.Customers;
+using MektupApp.Domain.Letters;
+using MektupApp.Domain.Loyalty;
+using Microsoft.Extensions.Logging;
+
+namespace MektupApp.Application.Customers;
+
+/// <summary>Hesap silinirken taranan kayıtlar (birden çok aggregate; tek kayıt işleminde silinir).</summary>
+public interface IAccountEraser
+{
+    /// <summary>Üyenin tüm mektupları (listeden silinmiş olanlar dahil).</summary>
+    Task<IReadOnlyList<Letter>> ListAllLettersAsync(Guid customerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Yorumlar, gönderilmiş bildirimler, onay kodu / şifre sıfırlama talepleri ve bekleyen kayıtları silinmek üzere işaretler
+    /// (SaveChanges ile uygulanır).
+    /// </summary>
+    Task RemovePersonalRecordsAsync(Guid customerId, string email, CancellationToken ct = default);
+}
+
+/// <param name="ActiveOrders">Devam eden siparişlerin numaraları; doluysa hesap silinemez.</param>
+public sealed record AccountDeletionInfoDto(bool HasPassword, bool IsAdmin, IReadOnlyList<string> ActiveOrders, decimal PointsBalance)
+{
+    public bool CanDelete => !IsAdmin && ActiveOrders.Count == 0;
+}
+
+/// <summary>
+/// Üyenin hesabını silmesi. Kişisel bilgiler, mektup metinleri, fotoğraf / belgeler, yorumlar ve bildirimler silinir;
+/// sipariş ve ödeme kayıtları (alıcı / gönderen adresi ve tutarlar) yasal saklama için kalır. Geri alınamaz.
+/// </summary>
+public sealed class AccountDeletionService(
+    ICustomerRepository customers,
+    IAccountEraser eraser,
+    ILoyaltyAccountRepository loyaltyAccounts,
+    IPasswordHasher hasher,
+    IFileStorage files,
+    IEmailSender email,
+    NotificationTemplates templates,
+    IUnitOfWork unitOfWork,
+    ILogger<AccountDeletionService> logger)
+{
+    /// <summary>Şifresi olmayan (Google) hesaplarda onay için yazılan kelime.</summary>
+    public const string ConfirmWord = "SİL";
+
+    public async Task<AccountDeletionInfoDto> GetInfoAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var customer = await LoadAsync(customerId, ct);
+        var account = await loyaltyAccounts.GetByCustomerAsync(customerId, ct);
+        return new AccountDeletionInfoDto(customer.HasPassword, customer.IsAdmin,
+            ActiveOrders(await eraser.ListAllLettersAsync(customerId, ct)), account?.Balance ?? 0);
+    }
+
+    /// <param name="password">Şifreli hesaplarda mevcut şifre.</param>
+    /// <param name="confirmWord">Şifresiz (Google) hesaplarda <see cref="ConfirmWord"/>.</param>
+    public async Task DeleteAsync(Guid customerId, string? password, string? confirmWord, CancellationToken ct = default)
+    {
+        var customer = await LoadAsync(customerId, ct);
+        if (customer.IsAdmin) throw new AppException("Yönetici hesabı silinemez. Önce yönetici yetkisi kaldırılmalıdır.");
+        if (customer.HasPassword)
+        {
+            if (string.IsNullOrEmpty(password) || !hasher.Verify(customer.PasswordHash, password))
+                throw new AppException("Şifreniz hatalı.");
+        }
+        else if (!IsConfirmWord(confirmWord))
+            throw new AppException($"Onaylamak için {ConfirmWord} yazın.");
+
+        var letters = await eraser.ListAllLettersAsync(customerId, ct);
+        var active = ActiveOrders(letters);
+        if (active.Count > 0)
+            throw new AppException($"Devam eden siparişiniz var ({string.Join(", ", active)}). Siparişiniz postaya verildikten sonra veya iptal ederek hesabınızı silebilirsiniz.");
+
+        var name = customer.FullName;
+        var address = customer.Email.Value;
+        var fileKeys = letters.SelectMany(l => l.EraseForDeletedAccount()).ToList();
+
+        if (await loyaltyAccounts.GetByCustomerAsync(customerId, ct) is { Balance: > 0 } account)
+            account.Adjust(-account.Balance, "Hesap silindi.");
+        await eraser.RemovePersonalRecordsAsync(customerId, address, ct);
+
+        customer.DeleteAccount(DateTime.UtcNow);
+        while (await customers.ReferralCodeExistsAsync(customer.ReferralCode, ct)) customer.RegenerateReferralCode();
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Üye hesabını sildi: {CustomerId}", customerId);
+
+        // Kayıt silindikten sonra: dosya veya bilgilendirme hatası silme işlemini geri çevirmez.
+        foreach (var key in fileKeys)
+        {
+            try { await files.DeleteAsync(key, CancellationToken.None); }
+            catch (Exception ex) { logger.LogWarning(ex, "Silinen hesabın dosyası silinemedi: {Key}", key); }
+        }
+        try
+        {
+            var content = templates.AccountDeleted(name);
+            await email.SendAsync(address, content.EmailSubject, content.EmailText, content.EmailHtml, CancellationToken.None);
+        }
+        catch (Exception ex) { logger.LogWarning(ex, "Hesap silme bilgilendirmesi gönderilemedi."); }
+    }
+
+    private async Task<Customer> LoadAsync(Guid customerId, CancellationToken ct) =>
+        await customers.GetAsync(customerId, ct) is { IsActive: true } c ? c : throw new AppException("Üyelik bulunamadı.");
+
+    private static List<string> ActiveOrders(IEnumerable<Letter> letters) =>
+        letters.Where(l => l.HasActiveOrder).Select(l => OrderNumber.Format(l.Id)).ToList();
+
+    private static bool IsConfirmWord(string? word) =>
+        (word ?? "").Trim().Replace('ı', 'i').Replace('İ', 'i').ToLowerInvariant() == "sil";
+}

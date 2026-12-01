@@ -145,7 +145,38 @@ public sealed class Customer : AggregateRoot
         IsActive = false;
     }
 
-    public void Unblock() => IsActive = true;
+    public void Unblock()
+    {
+        if (IsDeleted) throw new DomainException("Silinmiş hesap yeniden açılamaz.");
+        IsActive = true;
+    }
+
+    public const string DeletedName = "Silinmiş üye";
+
+    /// <summary>Üyenin hesabını sildiği an; dolu ise kişisel bilgiler silinmiştir.</summary>
+    public DateTime? DeletedAt { get; private set; }
+    public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>
+    /// Hesabı siler: kişisel bilgiler geri döndürülemez biçimde temizlenir, giriş yapılamaz. Kayıt, sipariş geçmişinin
+    /// bağı kopmasın diye adsız olarak kalır; e-posta ve Google hesabı yeni üyelikte yeniden kullanılabilir.
+    /// </summary>
+    public void DeleteAccount(DateTime now)
+    {
+        if (IsDeleted) return;
+        if (IsAdmin) throw new DomainException("Yönetici hesabı silinemez. Önce yönetici yetkisini kaldırın.");
+        FullName = DeletedName;
+        Email = new Email($"silindi-{Id:N}@silinmis.invalid");
+        Phone = new PhoneNumber("5000000000");
+        PasswordHash = string.Empty;
+        GoogleSubject = null;
+        BirthDate = null;
+        ReferredByCustomerId = null;
+        ReferralCode = Customers.ReferralCode.Generate(DeletedName);
+        PasswordChangedAt = now;
+        IsActive = false;
+        DeletedAt = now;
+    }
 
     public void GrantAdmin()
     {

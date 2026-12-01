@@ -10,7 +10,8 @@
 <h1 class="h4 mt-1 mb-3">
     @c.FullName
     @if (c.IsAdmin) { <span class="badge bg-dark">Yönetici</span> }
-    @if (!c.IsActive) { <span class="badge bg-danger">Engelli</span> }
+    @if (c.IsDeleted) { <span class="badge bg-secondary">Silinmiş</span> }
+    else if (!c.IsActive) { <span class="badge bg-danger">Engelli</span> }
 </h1>
 
 <div class="row g-3 mb-3">
@@ -122,6 +123,10 @@
     @if (Model.IsSelf)
     {
         <p class="text-muted small mb-0">Bu sizin hesabınız; kendi hesabınızı engelleyemez veya yetkisini değiştiremezsiniz.</p>
+    }
+    else if (c.IsDeleted)
+    {
+        <p class="text-muted small mb-0">Üye hesabını sildi; kişisel bilgileri kaldırıldı. Sipariş ve ödeme kayıtları yasal saklama için tutulur.</p>
     }
     else
     {

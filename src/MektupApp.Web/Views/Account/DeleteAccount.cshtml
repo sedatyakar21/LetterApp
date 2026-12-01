@@ -1,0 +1,54 @@
+@model MektupApp.Application.Customers.AccountDeletionInfoDto
+@{
+    ViewData["Title"] = "Hesabımı Sil";
+}
+<div class="container py-4" style="max-width: 560px">
+    <a asp-action="Profile" class="small">← Hesabım</a>
+    <h1 class="h3 mb-3 mt-1">Hesabımı Sil</h1>
+
+    @if (Model.IsAdmin)
+    {
+        <div class="alert alert-warning">Yönetici hesabı silinemez. Önce yönetici yetkinizin başka bir yönetici tarafından kaldırılması gerekir.</div>
+    }
+    else if (Model.ActiveOrders.Count > 0)
+    {
+        <div class="alert alert-warning">
+            <strong>Devam eden siparişiniz var.</strong> Sipariş no: @string.Join(", ", Model.ActiveOrders).
+            Siparişiniz postaya verildikten sonra veya <a asp-controller="Letters" asp-action="Index">Mektuplarım</a> sayfasından iptal ederek hesabınızı silebilirsiniz.
+        </div>
+    }
+    else
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h6">Silinecekler</h2>
+                <ul class="small mb-3">
+                    <li>Adınız, e-postanız, telefonunuz, doğum tarihiniz ve Google bağlantınız</li>
+                    <li>Taslaklarınız, mektup metinleriniz, fotoğraf ve belgeleriniz</li>
+                    <li>Yorumlarınız ve bildirim geçmişiniz</li>
+                    <li>MektupPuan bakiyeniz@(Model.PointsBalance > 0 ? $" ({Model.PointsBalance:N2} puan)" : "")</li>
+                </ul>
+                <h2 class="h6">Saklanacaklar</h2>
+                <p class="small mb-0">Sipariş ve ödeme kayıtları (gönderen / alıcı adresi, tutar, takip kodu) yasal saklama süresi boyunca tutulur; hesabınızla giriş yapılamaz.</p>
+            </div>
+        </div>
+        <div class="card border-danger-subtle">
+            <div class="card-body">
+                <p class="fw-semibold text-danger mb-2">Bu işlem geri alınamaz.</p>
+                <form asp-action="DeleteAccount" method="post" onsubmit="return confirm('Hesabınız kalıcı olarak silinecek. Emin misiniz?')">
+                    @if (Model.HasPassword)
+                    {
+                        <label for="password" class="form-label small mb-1">Onaylamak için şifrenizi girin</label>
+                        <input type="password" name="password" id="password" class="form-control mb-3" required autocomplete="current-password" />
+                    }
+                    else
+                    {
+                        <label for="confirmWord" class="form-label small mb-1">Onaylamak için <strong>@MektupApp.Application.Customers.AccountDeletionService.ConfirmWord</strong> yazın</label>
+                        <input type="text" name="confirmWord" id="confirmWord" class="form-control mb-3" required autocomplete="off" maxlength="10" />
+                    }
+                    <button type="submit" class="btn btn-danger w-100">Hesabımı Kalıcı Olarak Sil</button>
+                </form>
+            </div>
+        </div>
+    }
+</div>

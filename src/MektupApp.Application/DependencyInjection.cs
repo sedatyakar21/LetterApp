@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<PasswordResetService>();
         services.AddScoped<ContactChangeService>();
         services.AddScoped<RegistrationService>();
+        services.AddScoped<AccountDeletionService>();
         services.AddScoped<Legal.LegalDocumentService>();
         services.AddScoped<CustomerAdminService>();
         services.AddScoped<LoyaltyService>();

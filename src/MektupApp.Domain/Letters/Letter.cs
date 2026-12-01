@@ -406,6 +406,33 @@ public sealed class Letter : AggregateRoot
         Touch();
     }
 
+    /// <summary>Ödemesi beklenen ya da henüz postaya verilmemiş sipariş (hesap silmeyi engeller).</summary>
+    public bool HasActiveOrder => Status is LetterStatus.AwaitingPayment or LetterStatus.Paid or LetterStatus.InProduction;
+
+    /// <summary>
+    /// Üye hesabını silince: mektup metni, fotoğraf ve belgeler silinir. Siparişe dönüşmüş mektupta adresler ve tutarlar
+    /// yasal saklama için kalır; taslakta onlar da silinir.
+    /// </summary>
+    /// <returns>Silinmesi gereken dosyaların depolama anahtarları.</returns>
+    public IReadOnlyList<string> EraseForDeletedAccount()
+    {
+        if (HasActiveOrder) throw new DomainException("İşlemdeki bir mektup silinemez.");
+        var keys = _photos.Select(p => p.StorageKey).Concat(_documents.Select(d => d.StorageKey)).ToList();
+        _photos.Clear();
+        _documents.Clear();
+        Content = string.Empty;
+        FormattedContent = null;
+        if (Status == LetterStatus.Draft)
+        {
+            SenderName = string.Empty;
+            SenderAddress = PostalAddress.Draft(null, null, null, null);
+            Recipient = Recipient.Draft(null, RecipientType.Standard, null, PostalAddress.Draft(null, null, null, null));
+        }
+        IsDeleted = true;
+        Touch();
+        return keys;
+    }
+
     // ---------- Yardımcılar ----------
 
     private void EnsureEditable()

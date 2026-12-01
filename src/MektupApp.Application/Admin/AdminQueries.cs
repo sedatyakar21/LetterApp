@@ -76,7 +76,8 @@ public sealed record CustomerRowDto(
     string ReferralCode,
     Guid? ReferredById,
     string? ReferredByName,
-    int ReferredCount);
+    int ReferredCount,
+    bool IsDeleted = false);
 
 public interface IAdminQueries
 {
