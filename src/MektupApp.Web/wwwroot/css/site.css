@@ -484,7 +484,7 @@ a:hover { color: var(--burgundy); }
 .attach-list { display: flex; flex-wrap: wrap; gap: .5rem; }
 .attach-photo, .attach-add { position: relative; width: 88px; height: 88px; border-radius: .5rem; overflow: hidden; }
 .attach-photo { border: 1px solid var(--bs-border-color, #dee2e6); background: var(--paper-2); }
-.attach-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.attach-photo img { overflow: hidden; overflow-wrap: anywhere; font-size: .65rem; line-height: 1.1; width: 100%; height: 100%; object-fit: cover; display: block; }
 .attach-photo.uploading { opacity: .5; }
 .attach-remove {
     position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border-radius: 50%; border: 0;
@@ -632,7 +632,7 @@ a:hover { color: var(--burgundy); }
 .review-label { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color, #6c757d); margin-bottom: .35rem; }
 #wizardStep4 .paper { min-height: 0; max-height: 460px; overflow-y: auto; }
 .review-photos .attach-photo, .review-photos img { width: 64px; height: 64px; }
-.review-photos img { object-fit: cover; border-radius: .4rem; border: 1px solid var(--bs-border-color, #dee2e6); }
+.review-photos img { overflow: hidden; overflow-wrap: anywhere; font-size: .6rem; line-height: 1.1; object-fit: cover; border-radius: .4rem; border: 1px solid var(--bs-border-color, #dee2e6); }
 .review-postcard { width: 90px; text-align: center; font-size: .72rem; }
 .review-postcard img { width: 90px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: .35rem; border: 1px solid var(--bs-border-color, #dee2e6); display: block; }
 .envelope-to { position: absolute; right: 1.5rem; bottom: 1.25rem; font-weight: 600; font-size: 1.1rem; }
@@ -678,7 +678,48 @@ a:hover { color: var(--burgundy); }
     border-radius: 50%; background: var(--brand);
 }
 
-.photo-thumb { width: 110px; height: 110px; object-fit: cover; border-radius: 6px; }
+/* Blok ve taşma gizli: fotoğraf açılamazsa yerine yazılan dosya adı kutudan taşmasın. */
+.photo-thumb {
+    display: block; width: 110px; height: 110px; object-fit: cover; border-radius: 6px;
+    overflow: hidden; overflow-wrap: anywhere; font-size: .7rem; line-height: 1.2; color: var(--bs-secondary-color, #6c757d);
+    background: var(--paper-2);
+}
+
+/* Mektup sayfası (ödemeden sonra açılan): telefonda tek sütun, geniş ekranda solda mektup. */
+.letter-detail {
+    display: grid; gap: 1rem 1.5rem; grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "summary" "paper" "rest";
+}
+.letter-detail-summary { grid-area: summary; overflow-wrap: anywhere; }
+.letter-detail-paper { grid-area: paper; }
+.letter-detail-rest { grid-area: rest; }
+.letter-detail .paper-content, .letter-detail .timeline { overflow-wrap: anywhere; }
+.letter-detail .letter-clip { scroll-margin-top: 5rem; }
+.letter-detail .photo-grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+.letter-detail .photo-grid > * { min-width: 0; }
+.letter-detail .photo-grid .photo-thumb { width: 100%; height: auto; aspect-ratio: 1; }
+.letter-detail .photo-grid > span { grid-column: 1 / -1; }
+.letter-detail-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (min-width: 992px) {
+    .letter-detail {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr;
+        grid-template-areas: "paper summary" "paper rest";
+    }
+}
+@media (max-width: 991.98px) {
+    .letter-detail .letter-clip.clipped { max-height: 420px; overflow: hidden; position: relative; border-radius: 4px; }
+    .letter-detail .letter-clip.clipped::after {
+        content: ""; position: absolute; inset: auto 0 0; height: 90px; pointer-events: none;
+        background: linear-gradient(transparent, var(--bs-body-bg, #F7F6F0));
+    }
+}
+@media (max-width: 575.98px) {
+    .letter-detail .paper { padding: 1.25rem 1.1rem; min-height: 0; }
+    .letter-detail-address .btn, .letter-detail-actions form, .letter-detail-actions .btn { width: 100%; }
+    .letter-detail-address .btn, .letter-detail-actions .btn { padding: .6rem; font-size: 1rem; }
+    /* Sağ alttaki WhatsApp düğmesi son bölümdeki düğmelerin üstüne binmesin. */
+    .letter-detail { padding-bottom: 4.5rem; }
+}
 
 @media print {
     header, footer, .no-print { display: none !important; }

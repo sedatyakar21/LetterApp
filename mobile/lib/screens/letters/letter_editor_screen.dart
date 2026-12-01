@@ -582,15 +582,24 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         ]),
       ),
       const SizedBox(height: 10),
-      Row(children: [
-        Icon(Icons.description_outlined, size: 16, color: Brand.muted.withValues(alpha: 0.9)),
-        const SizedBox(width: 6),
-        Text('$pages sayfa', style: TextStyle(color: Brand.muted)),
-        if (pages > 1)
-          Text(' (+${money((pages - 1) * s.prices.extraPage)})', style: TextStyle(color: Brand.muted)),
-        const Spacer(),
-        Text('${_content.text.length} / ${s.maxContentLength}', style: TextStyle(color: Brand.muted, fontSize: 12)),
-      ]),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
+        children: [
+          Text.rich(TextSpan(style: TextStyle(color: Brand.muted), children: [
+            WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Icon(Icons.description_outlined, size: 16, color: Brand.muted.withValues(alpha: 0.9)),
+                )),
+            TextSpan(text: '$pages sayfa${pages > 1 ? ' (+${money((pages - 1) * s.prices.extraPage)})' : ''}'),
+          ])),
+          Text('${_content.text.length} / ${s.maxContentLength}', style: TextStyle(color: Brand.muted, fontSize: 12)),
+        ],
+      ),
       const SizedBox(height: 4),
       Text('İlk sayfa fiyata dahildir; her ek sayfa ${money(s.prices.extraPage)}.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
@@ -1051,9 +1060,10 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     String place(Address a) =>
         [[a.district, a.city].where((x) => x.isNotEmpty).join(' / '), a.postalCode].where((x) => x.isNotEmpty).join(' ');
     Widget label(String text, int step) => Row(children: [
-          Text(text.toUpperCase(),
-              style: TextStyle(color: Brand.muted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .5)),
-          const Spacer(),
+          Expanded(
+            child: Text(text.toUpperCase(),
+                style: TextStyle(color: Brand.muted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .5)),
+          ),
           TextButton(onPressed: () => setState(() => _step = step), child: const Text('Düzenle')),
         ]);
     final postcards = _selectedPostcards(s);

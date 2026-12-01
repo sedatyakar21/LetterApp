@@ -447,7 +447,9 @@ class BankInfo extends StatelessWidget {
     Widget row(String label, Widget value, [Widget? action]) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            SizedBox(width: 82, child: Text(label, style: TextStyle(color: Brand.muted))),
+            SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(82).clamp(82.0, 120.0),
+                child: Text(label, style: TextStyle(color: Brand.muted))),
             Expanded(child: value),
             ?action,
           ]),

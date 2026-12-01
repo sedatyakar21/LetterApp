@@ -150,13 +150,17 @@ class SectionCard extends StatelessWidget {
         padding: padding,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (title != null) ...[
-            Row(children: [
-              Expanded(
-                child: Text(title!,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Brand.navy)),
-              ),
-              ?trailing,
-            ]),
+            // Başlık ve sağdaki bilgi sığmazsa alt alta geçer.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 2,
+              children: [
+                Text(title!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Brand.navy)),
+                ?trailing,
+              ],
+            ),
             const SizedBox(height: 12),
           ],
           child,
@@ -210,11 +214,17 @@ class InfoRow extends StatelessWidget {
     final style = TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontSize: bold ? 16 : 14);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Text(label, style: style.copyWith(color: bold ? Brand.ink : Brand.muted))),
-        const SizedBox(width: 12),
-        Text(value, style: style.copyWith(color: valueColor ?? Brand.ink)),
-      ]),
+      // Değer en çok satırın %60'ını kaplar; dar ekranda / büyük yazıda alt satıra geçer.
+      child: LayoutBuilder(
+        builder: (_, box) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(label, style: style.copyWith(color: bold ? Brand.ink : Brand.muted))),
+          const SizedBox(width: 12),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+            child: Text(value, textAlign: TextAlign.end, style: style.copyWith(color: valueColor ?? Brand.ink)),
+          ),
+        ]),
+      ),
     );
   }
 }

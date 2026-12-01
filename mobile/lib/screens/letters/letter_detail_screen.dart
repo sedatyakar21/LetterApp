@@ -299,7 +299,11 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
                 _load();
                 await _future?.catchError((_) => l);
               },
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: _sections(l)),
+              // Tablet / yatay ekranda içerik ortada en çok 720 genişlikte kalır.
+              child: LayoutBuilder(builder: (_, box) {
+                final side = box.maxWidth > 752 ? (box.maxWidth - 720) / 2 : 16.0;
+                return ListView(padding: EdgeInsets.fromLTRB(side, 8, side, 32), children: _sections(l));
+              }),
             ),
       bottomNavigationBar: l != null && l.isEditable
           ? SafeArea(
@@ -331,12 +335,17 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
     return [
       // Durum
       SectionCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            StatusChip(status: l.status, label: l.statusLabel),
-            const Spacer(),
-            Text(dateText(l.createdAt), style: TextStyle(color: Brand.muted, fontSize: 12)),
-          ]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              StatusChip(status: l.status, label: l.statusLabel),
+              Text(dateText(l.createdAt), style: TextStyle(color: Brand.muted, fontSize: 12)),
+            ],
+          ),
           const SizedBox(height: 10),
           Text(_statusHint(l), style: TextStyle(color: Brand.ink)),
           if (l.trackingCode != null) ...[
@@ -344,8 +353,12 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
             Row(children: [
               Icon(Icons.local_shipping_outlined, size: 18, color: Brand.navy),
               const SizedBox(width: 6),
-              Text('${l.carrier ?? 'PTT'} takip no: ', style: TextStyle(color: Brand.muted)),
-              Flexible(child: SelectableText(l.trackingCode!, style: const TextStyle(fontWeight: FontWeight.w700))),
+              Expanded(
+                child: SelectableText.rich(TextSpan(children: [
+                  TextSpan(text: '${l.carrier ?? 'PTT'} takip no: ', style: TextStyle(color: Brand.muted)),
+                  TextSpan(text: l.trackingCode!, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ])),
+              ),
               IconButton(
                 tooltip: 'Kopyala',
                 visualDensity: VisualDensity.compact,
@@ -401,7 +414,11 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
             if (l.pointsDiscount > 0)
               InfoRow('MektupPuan (${number(l.pointsUsed)} puan)', '−${money(l.pointsDiscount)}', valueColor: Brand.success),
             InfoRow('Ödenen', money(l.paidAmount!), bold: true),
-            if (l.paymentMethod != null) InfoRow('Yöntem', l.paymentMethod == 'Mobile' ? 'Mobil ödeme' : 'Kart'),
+            if (l.paymentMethod != null) InfoRow('Yöntem', switch (l.paymentMethod) {
+                'Mobile' => 'Mobil ödeme',
+                'BankTransfer' => 'Havale / EFT',
+                _ => 'Kart',
+              }),
             if (l.pointsToEarn > 0) InfoRow('Kazanılacak puan', number(l.pointsToEarn)),
           ]),
         ),
@@ -507,8 +524,9 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
           : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (l.photos.isNotEmpty)
-          GridView.count(
-            crossAxisCount: 3,
+          GridView.extent(
+            maxCrossAxisExtent: 130,
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 8,
@@ -637,14 +655,26 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
   }
 }
 
-class _LetterPreview extends StatelessWidget {
+class _LetterPreview extends StatefulWidget {
   const _LetterPreview({required this.letter, required this.settings});
   final Letter letter;
   final AppSettings settings;
 
   @override
+  State<_LetterPreview> createState() => _LetterPreviewState();
+}
+
+class _LetterPreviewState extends State<_LetterPreview> {
+  /// Uzun mektup kısaltılmış açılır; altındaki özet ve ödeme bilgileri aşağıda kalmasın.
+  static const _collapsedLines = 12;
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
-    final l = letter;
+    final l = widget.letter;
+    final settings = widget.settings;
+    final long = l.content.length > 500 || '\n'.allMatches(l.content).length >= _collapsedLines;
+    final maxLines = long && !_expanded ? _collapsedLines : null;
     final style = LetterLook.textStyle(l.font, l.ink, l.textSize);
     final extras = [
       '${settings.label(settings.paperColors, l.paper)} kâğıt',
@@ -668,12 +698,20 @@ class _LetterPreview extends StatelessWidget {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (l.contentFormatted != null && l.content.isNotEmpty)
-            RichLetterText(html: l.contentFormatted!, style: style)
+            RichLetterText(html: l.contentFormatted!, style: style, maxLines: maxLines)
           else
             Text(l.content.isEmpty ? 'Mektup metni henüz yazılmadı.' : l.content,
+                maxLines: maxLines,
+                overflow: maxLines == null ? null : TextOverflow.ellipsis,
                 style: l.content.isEmpty ? style.copyWith(color: Brand.muted) : style),
         ]),
       ),
+      if (long)
+        TextButton.icon(
+          onPressed: () => setState(() => _expanded = !_expanded),
+          icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+          label: Text(_expanded ? 'Mektubu kısalt' : 'Mektubun tamamını göster'),
+        ),
       const SizedBox(height: 8),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final e in extras)
@@ -751,15 +789,18 @@ class _ReviewCardState extends State<_ReviewCard> {
     return SectionCard(
       title: 'Mektubunuz ulaştı, deneyiminizi puanlayın',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (var i = 1; i <= 5; i++)
-            IconButton(
-              tooltip: '$i yıldız',
-              iconSize: 36,
-              onPressed: () => setState(() => _rating = i),
-              icon: Icon(_rating >= i ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFE0A100)),
-            ),
-        ]),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(children: [
+            for (var i = 1; i <= 5; i++)
+              IconButton(
+                tooltip: '$i yıldız',
+                iconSize: 36,
+                onPressed: () => setState(() => _rating = i),
+                icon: Icon(_rating >= i ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFE0A100)),
+              ),
+          ]),
+        ),
         TextField(
           controller: _comment,
           minLines: 2,

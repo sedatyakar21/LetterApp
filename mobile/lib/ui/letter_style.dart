@@ -51,9 +51,12 @@ class LetterLook {
 /// Sitede biçimlendirilmiş mektup metni (kalın / italik / altı çizili / mürekkep rengi).
 /// Sunucu yalnızca <b>, <i>, <u>, <span class="rt-ink-…"> ve "\n" içeren temizlenmiş bir biçim gönderir.
 class RichLetterText extends StatelessWidget {
-  const RichLetterText({super.key, required this.html, required this.style});
+  const RichLetterText({super.key, required this.html, required this.style, this.maxLines});
   final String html;
   final TextStyle style;
+
+  /// Verilirse metin bu satırda kısaltılır.
+  final int? maxLines;
 
   static final _tag = RegExp(r'<(/?)(b|i|u|span)(?:\s+class="rt-ink-(\w+)")?>');
 
@@ -107,7 +110,8 @@ class RichLetterText extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Text.rich(TextSpan(style: style, children: spans(html)));
+  Widget build(BuildContext context) => Text.rich(TextSpan(style: style, children: spans(html)),
+      maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis);
 }
 
 /// Küçük renk örneği (seçim çiplerinde).

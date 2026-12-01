@@ -10,7 +10,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
             <a asp-action="Index" class="small">← Mektuplarım</a>
-            <h1 class="h3 mb-0 mt-1">@Model.RecipientName <partial name="_StatusBadge" model="Model.Status" /></h1>
+            <h1 class="h3 mb-0 mt-1 text-break">@Model.RecipientName <partial name="_StatusBadge" model="Model.Status" /></h1>
         </div>
         <div class="d-flex gap-2">
             @if (Model.IsEditable)
@@ -26,13 +26,10 @@
         </div>
     </div>
 
-    <div class="row g-4">
-        <div class="col-lg-7">
-            <partial name="_LetterPaper" model="Model" />
-        </div>
-
-        <div class="col-lg-5">
-            <div class="card mb-3">
+    @* Telefonda sıra: özet, mektup (uzunsa kısaltılmış), diğer bölümler. Geniş ekranda solda mektup, sağda özet ve diğerleri. *@
+    <div class="letter-detail">
+        <div class="letter-detail-summary">
+            <div class="card">
                 <div class="card-header fw-semibold">Özet</div>
                 <ul class="list-group list-group-flush small">
                     <li class="list-group-item"><strong>Alıcı:</strong> @Model.RecipientName (@Model.RecipientType.DisplayName())
@@ -92,10 +89,20 @@
                 </ul>
             </div>
 
+        </div>
+
+        <div class="letter-detail-paper">
+            <div class="letter-clip" id="letterClip">
+                <partial name="_LetterPaper" model="Model" />
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm w-100 mt-2 d-lg-none" id="letterToggle" aria-controls="letterClip" aria-expanded="false" hidden>Mektubun tamamını göster</button>
+        </div>
+
+        <div class="letter-detail-rest">
             <div class="card mb-3" id="photos">
                 <div class="card-header fw-semibold">Fotoğraflar (@Model.Photos.Count / @Letter.MaxPhotos)</div>
                 <div class="card-body">
-                    <div class="d-flex flex-wrap gap-2 mb-2" data-gallery>
+                    <div class="photo-grid mb-2" data-gallery>
                         @foreach (var p in Model.Photos)
                         {
                             <div class="text-center">
@@ -205,7 +212,7 @@
             {
                 <div class="card mb-3">
                     <div class="card-header fw-semibold">Alıcı adresini değiştir</div>
-                    <div class="card-body">
+                    <div class="card-body letter-detail-address">
                         <p class="small text-muted">Mektubunuz postaya verilene kadar adresi değiştirebilirsiniz.</p>
                         <form asp-action="ChangeAddress" asp-route-id="@Model.Id" method="post">
                             <partial name="_AddressFields" model='new AddressFieldsModel("address", AddressInput.From(Model.RecipientAddress),
@@ -232,7 +239,7 @@
                 </div>
             </div>
 
-            <div class="d-flex gap-2">
+            <div class="letter-detail-actions">
                 @if (Model.CanCancel && !Model.IsEditable)
                 {
                     <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Mektubu iptal etmek istediğinize emin misiniz? Ücret iade edilecektir.')">
@@ -251,3 +258,30 @@
 </div>
 
 <partial name="_PhotoViewer" />
+
+@section Scripts {
+    <script>
+        // Telefonda uzun mektup kısaltılır; düğmeyle tamamı açılır. Betik çalışmazsa mektup tam görünür.
+        (function () {
+            const clip = document.getElementById("letterClip"), toggle = document.getElementById("letterToggle");
+            const phone = window.matchMedia("(max-width: 991.98px)");
+            let expanded = false;
+            function update() {
+                clip.classList.remove("clipped");
+                const long = phone.matches && clip.scrollHeight > 520;
+                toggle.hidden = !long;
+                clip.classList.toggle("clipped", long && !expanded);
+                toggle.setAttribute("aria-expanded", String(expanded));
+                toggle.textContent = expanded ? "Mektubu kısalt" : "Mektubun tamamını göster";
+            }
+            toggle.addEventListener("click", () => {
+                expanded = !expanded;
+                update();
+                if (!expanded) clip.scrollIntoView({ block: "start" });
+            });
+            phone.addEventListener("change", update);
+            document.fonts?.ready.then(update);
+            update();
+        })();
+    </script>
+}
