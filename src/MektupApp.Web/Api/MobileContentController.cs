@@ -83,8 +83,9 @@ public sealed class MobileContentController(
     public async Task<MobileConfigDto> Config(CancellationToken ct)
     {
         var s = support.Value;
+        var prices = await pricing.GetCurrentAsync(ct);
         return new MobileConfigDto(
-            await pricing.GetCurrentAsync(ct),
+            prices,
             Options<RecipientType>(), Options<PaperColor>(), Options<EnvelopeColor>(), Options<LetterFont>(),
             Options<InkColor>(),
             // Yönetim → Kokular'daki aktif kokular (sırasıyla); "Kokusuz" uygulamada ilk seçenektir.
@@ -97,7 +98,7 @@ public sealed class MobileContentController(
             Letter.MaxDocuments, LetterService.MaxDocumentBytes, Letter.MaxContentLength,
             LetterPages.CharsPerPage, LetterPages.CharsPerLineBreak, AccountService.MinPasswordLength,
             (await loyalty.GetSettingsAsync(ct)).IsEnabled,
-            paymentProvider.SupportsMobilePayment, paymentProvider.IsSimulation,
+            paymentProvider.SupportsMobilePayment && prices.MobilePaymentOffered, paymentProvider.IsSimulation,
             new SupportDto(s.WhatsAppEnabled ? s.Digits : null, s.WhatsAppDisplay, s.Email, s.Hours),
             // Kontrol adımındaki zarfa yazılan tahmini ağırlık için birim ağırlıklar (Yönetim → Ağırlıklar).
             await weights.GetCurrentAsync(ct),

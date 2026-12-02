@@ -61,6 +61,8 @@ internal sealed class LoyaltySettingsConfiguration : IEntityTypeConfiguration<Lo
         b.Property(s => s.ReferralRewardType).HasConversion<string>().HasMaxLength(20);
         b.Property(s => s.ReferralValue).HasPrecision(10, 2);
         b.Property(s => s.PointValue).HasPrecision(10, 4);
+        b.Property(s => s.MinRedeemBalance).HasPrecision(18, 2);
+        b.Property(s => s.ReviewReward).HasPrecision(18, 2);
         b.Property(s => s.UpdatedBy).HasMaxLength(200);
     }
 }

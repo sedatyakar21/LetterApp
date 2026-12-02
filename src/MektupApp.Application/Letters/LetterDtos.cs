@@ -175,6 +175,12 @@ public sealed record QuoteDto(
     public decimal VatAmount { get; init; }
     /// <summary>İndirimsiz, KDV dahil toplam (indirim varsa üstü çizili "ara toplam").</summary>
     public decimal GrossTotal { get; init; }
+    /// <summary>Ödemede puan kullanabilmek için gereken en az bakiye (0 = sınır yok).</summary>
+    public decimal MinRedeemBalance { get; init; }
+    /// <summary>Bakiye en az bakiyeye ulaştı mı (puan bu ödemede kullanılabilir mi).</summary>
+    public bool PointsRedeemable { get; init; }
+    /// <summary>Puan kullanabilmek için daha kazanılması gereken puan (kullanılabiliyorsa 0).</summary>
+    public decimal PointsNeededToRedeem => PointsRedeemable ? 0 : Math.Max(0, MinRedeemBalance - PointsBalance);
 }
 
 public sealed record TrackingResultDto(string TrackingCode, string RecipientInitials, string City, LetterStatus Status, IReadOnlyList<StatusChangeDto> History);

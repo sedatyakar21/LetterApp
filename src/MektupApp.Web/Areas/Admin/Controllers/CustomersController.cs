@@ -10,10 +10,13 @@ namespace MektupApp.Web.Areas.Admin.Controllers;
 /// <summary>Müşteri yönetimi: listeleme, arama, engelleme ve yönetici yetkisi.</summary>
 public class CustomersController(IAdminQueries queries, CustomerAdminService customers, LoyaltyService loyalty) : AdminControllerBase
 {
-    public async Task<IActionResult> Index(string? q, AcquisitionChannel? channel, Guid? referredBy, int page = 1, CancellationToken ct = default) =>
+    /// <param name="onaysiz">true: yalnızca e-posta onay kodunu girmemiş üyeler.</param>
+    public async Task<IActionResult> Index(string? q, AcquisitionChannel? channel, Guid? referredBy, bool onaysiz = false, int page = 1,
+        CancellationToken ct = default) =>
         View(new CustomersIndexViewModel
         {
-            Result = await queries.SearchCustomersAsync(new CustomerSearchCriteria(q, channel, referredBy, page), ct),
+            Result = await queries.SearchCustomersAsync(new CustomerSearchCriteria(q, channel, referredBy, page, UnconfirmedOnly: onaysiz), ct),
+            UnconfirmedOnly = onaysiz,
             Query = q,
             Channel = channel,
             ReferredBy = referredBy,

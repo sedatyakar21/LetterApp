@@ -15,6 +15,8 @@ public sealed record PriceList
     public decimal ColoredEnvelope { get; init; } = 15m;
     public decimal Scent { get; init; } = 40m;
     public decimal MobilePaymentSurchargeRate { get; init; } = 0.30m;
+    /// <summary>Operatör farkı 0 girildiyse mobil ödeme müşteriye sunulmaz.</summary>
+    public bool MobilePaymentOffered => MobilePaymentSurchargeRate > 0;
     /// <summary>KDV oranı (0,20 = %20). Fiyatlar KDV hariç girilir; KDV ödeme özetinde ayrı kalem olarak eklenir. 0: KDV eklenmez.</summary>
     public decimal VatRate { get; init; }
 

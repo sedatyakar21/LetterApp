@@ -176,6 +176,10 @@
                         @if (review is null)
                         {
                             <p class="small text-muted">Mektubunuz yerine ulaştı. Deneyiminizi paylaşır mısınız? Yorumunuz onaylandıktan sonra <a asp-controller="Reviews" asp-action="Index">Yorumlar</a> sayfasında adınız ve soyadınızın baş harfiyle görünür.</p>
+                            @if (ViewBag.ReviewReward is decimal reviewReward && reviewReward > 0)
+                            {
+                                <div class="alert alert-success small py-2">🎁 Yorumunuz onaylanınca <strong>@reviewReward.ToString("N2") MektupPuan</strong> kazanırsınız.</div>
+                            }
                             <form asp-controller="Reviews" asp-action="Submit" asp-route-id="@Model.Id" method="post">
                                 <fieldset class="star-input mb-2">
                                     <legend class="visually-hidden">Puanınız</legend>

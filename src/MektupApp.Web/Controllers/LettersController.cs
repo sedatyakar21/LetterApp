@@ -82,13 +82,17 @@ public class LettersController(LetterService letters, AccountService accounts, P
     }
 
     [HttpGet("mektup/{id:guid}")]
-    public async Task<IActionResult> Details(Guid id, [FromServices] MektupApp.Application.Reviews.ReviewService reviews, CancellationToken ct)
+    public async Task<IActionResult> Details(Guid id, [FromServices] MektupApp.Application.Reviews.ReviewService reviews,
+        [FromServices] MektupApp.Application.Loyalty.LoyaltyService loyalty, CancellationToken ct)
     {
         var letter = await letters.GetAsync(id, CustomerId, ct);
         // Taslağın her şeyi (mektup, ekstralar, fotoğraf / belge, ödeme) düzenleme ekranında: ayrı mektup sayfası gösterilmez.
         if (letter.IsEditable) return RedirectToAction(nameof(Edit), new { id });
         if (letter.Status == LetterStatus.Delivered)
+        {
             ViewBag.Review = await reviews.GetForLetterAsync(id, CustomerId, ct);
+            ViewBag.ReviewReward = (await loyalty.GetSettingsAsync(ct)).ReviewReward;
+        }
         return View(letter);
     }
 
@@ -260,6 +264,7 @@ public class LettersController(LetterService letters, AccountService accounts, P
                 q.CouponCode, q.CouponApplied,
                 couponMessage = CouponMessage(q),
                 q.UsePoints, q.PointsBalance, q.BalanceValue, q.PointValue, q.PointsUsed, q.PointsDiscount,
+                q.PointsRedeemable, q.MinRedeemBalance, q.PointsNeededToRedeem,
                 q.Total, q.AmountToPay, q.PointsToEarn,
                 vatPercent = decimal.Round(q.VatRate * 100, 2), q.VatAmount, q.GrossTotal,
                 pointsToEarnValue = decimal.Round(q.PointsToEarn * q.PointValue, 2),

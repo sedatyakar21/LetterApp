@@ -34,11 +34,21 @@ public sealed class LoyaltySettingsForm
     [Display(Name = "1 puanın TL karşılığı")]
     public decimal PointValue { get; set; } = 1m;
 
+    [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "En az bakiye 0 ile 1.000.000 puan arasında olmalıdır.")]
+    [Display(Name = "Puan kullanımı için en az bakiye")]
+    public decimal MinRedeemBalance { get; set; }
+
+    [Range(typeof(decimal), "0", "10000", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "Yorum puanı 0 ile 10.000 arasında olmalıdır.")]
+    [Display(Name = "Onaylanan yorum başına puan")]
+    public decimal ReviewReward { get; set; }
+
     public DateTime? UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
 
     public LoyaltySettingsInput ToInput() =>
-        new(IsEnabled, RewardType, Value, ReferralEnabled, ReferralRewardType, ReferralValue, PointValue);
+        new(IsEnabled, RewardType, Value, ReferralEnabled, ReferralRewardType, ReferralValue, PointValue, MinRedeemBalance, ReviewReward);
 }
 
 /// <summary>MektupPuan ayarları ve müşteri bakiyesi düzeltmeleri.</summary>
@@ -58,6 +68,8 @@ public class LoyaltyController(LoyaltyService loyalty) : AdminControllerBase
             ReferralRewardType = s.ReferralRewardType,
             ReferralValue = s.ReferralValue,
             PointValue = s.PointValue,
+            MinRedeemBalance = s.MinRedeemBalance,
+            ReviewReward = s.ReviewReward,
             UpdatedAt = s.UpdatedAt,
             UpdatedBy = s.UpdatedBy
         });

@@ -42,6 +42,17 @@
         </div>
         <div class="alert alert-light border small mt-2 mb-0" id="pointValuePreview" aria-live="polite"></div>
         <div class="form-text">Bu değeri değiştirmek, müşterilerin mevcut puan bakiyelerinin TL karşılığını da değiştirir.</div>
+
+        <hr class="my-3" />
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <label for="MinRedeemBalance" class="mb-0">Puan kullanımı için en az bakiye</label>
+            <div class="input-group input-group-sm" style="max-width: 180px">
+                <input class="form-control text-end" type="number" step="0.01" min="0" max="1000000" id="MinRedeemBalance" name="MinRedeemBalance"
+                       value="@Model.MinRedeemBalance.ToString("0.##", inv)" required />
+                <span class="input-group-text">puan</span>
+            </div>
+        </div>
+        <div class="form-text" id="minRedeemPreview" aria-live="polite"></div>
     </section>
 
     @foreach (var s in sections)
@@ -89,6 +100,19 @@
         </section>
     }
 
+    <section class="admin-card p-3 mb-3">
+        <h2 class="h6">Yorum kazancı</h2>
+        <p class="small text-muted mb-2">
+            Teslim edilen mektubu için yorum yazan üye, yorumu Yönetim → Yorumlar'da onaylandığında bu kadar puan kazanır.
+            Her mektubun yorumu için bir kez verilir; 0 girilirse puan verilmez. Blog yorumlarına puan verilmez.
+        </p>
+        <div class="input-group input-group-sm" style="max-width: 220px">
+            <input class="form-control text-end" type="number" step="0.01" min="0" max="10000" id="ReviewReward" name="ReviewReward"
+                   value="@Model.ReviewReward.ToString("0.##", inv)" required aria-label="Onaylanan yorum başına puan" />
+            <span class="input-group-text">puan / yorum</span>
+        </div>
+    </section>
+
     <button type="submit" class="btn btn-primary">Kaydet</button>
 </form>
 
@@ -106,8 +130,17 @@
                       fmt(Math.ceil(290 / v * 100) / 100) + " puan</strong> gerekir."
                     : "Geçerli bir değer girin.";
                 document.querySelectorAll(".reward-section").forEach(render);
+                renderMinRedeem();
             }
             document.getElementById("PointValue").addEventListener("input", renderPointValue);
+
+            function renderMinRedeem() {
+                const min = parseFloat(document.getElementById("MinRedeemBalance").value) || 0;
+                document.getElementById("minRedeemPreview").textContent = min > 0
+                    ? "Müşteri bakiyesi " + fmt(min) + " puana (= " + money(min) + ") ulaşınca ödeme ekranında puanını kullanabilir. Altındayken puan birikmeye devam eder."
+                    : "0: sınır yok, müşteri bakiyesi olduğu sürece puanını kullanabilir.";
+            }
+            document.getElementById("MinRedeemBalance").addEventListener("input", renderMinRedeem);
 
             function render(section) {
                 const p = section.dataset.prefix;

@@ -87,7 +87,16 @@ public class GoogleAuthController(AccountService accounts, RegistrationService r
                 return RedirectToAction("Profile", "Account");
             }
 
-            var customer = await accounts.SignInWithGoogleAsync(identity, ct);
+            AuthenticatedCustomer? customer;
+            try { customer = await accounts.SignInWithGoogleAsync(identity, ct); }
+            catch (EmailNotConfirmedException ex)
+            {
+                // Kayıt kodla onaylanmamış: yeni kod gönderilip onay ekranına geçilir.
+                var pending = await registrations.ResumeAsync(ex.CustomerId, ct);
+                await HttpContext.SignOutAsync(GoogleSignIn.ExternalScheme);
+                TempData["Success"] = ex.Message;
+                return RedirectToAction("ConfirmEmail", "Account", new { id = pending.Id, returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
+            }
             if (customer is null)
                 return RedirectToAction(nameof(Register), new { returnUrl }); // "External" çerez kayıt bitene kadar kalır
 

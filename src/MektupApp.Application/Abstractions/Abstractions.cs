@@ -51,4 +51,4 @@ public interface IFileStorage
 }
 
 /// <summary>Uygulama katmanında oluşan, kullanıcıya gösterilebilir hata (ör. kayıt bulunamadı).</summary>
-public sealed class AppException(string message) : Exception(message);
+public class AppException(string message) : Exception(message);

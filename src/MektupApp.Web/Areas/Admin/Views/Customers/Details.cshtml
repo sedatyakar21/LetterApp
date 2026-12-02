@@ -12,7 +12,15 @@
     @if (c.IsAdmin) { <span class="badge bg-dark">Yönetici</span> }
     @if (c.IsDeleted) { <span class="badge bg-secondary">Silinmiş</span> }
     else if (!c.IsActive) { <span class="badge bg-danger">Engelli</span> }
+    @if (!c.IsDeleted && !c.IsEmailConfirmed) { <span class="badge bg-warning-subtle text-warning-emphasis">E-posta onaylanmadı</span> }
 </h1>
+@if (!c.IsDeleted && !c.IsEmailConfirmed)
+{
+    <div class="alert alert-warning small">
+        Bu kişi kayıt formunu doldurup e-posta onay ekranına geldi ama kodu girmedi. Kodu girene kadar giriş yapamaz;
+        giriş yapmayı denediğinde e-postasına yeni kod gönderilir.
+    </div>
+}
 
 <div class="row g-3 mb-3">
     <div class="col-md-4">

@@ -136,6 +136,12 @@ public sealed record QuoteApiDto(
     public decimal VatPercent { get; init; }
     /// <summary>İndirimler sonrası tutara eklenen KDV (ayrı kalem).</summary>
     public decimal VatAmount { get; init; }
+    /// <summary>Puan bu ödemede kullanılabilir mi (bakiye en az bakiyeye ulaştı mı).</summary>
+    public bool PointsRedeemable { get; init; }
+    /// <summary>Puan kullanımı için gereken en az bakiye (0 = sınır yok).</summary>
+    public decimal MinRedeemBalance { get; init; }
+    /// <summary>Puan kullanabilmek için daha kazanılması gereken puan.</summary>
+    public decimal PointsNeededToRedeem { get; init; }
 }
 
 public sealed record PayRequest(PaymentMethod Method, bool UsePoints, string? Coupon);
@@ -293,7 +299,10 @@ public sealed class MobileLettersController(
             bank is null ? null : new BankAccountApiDto(bank.BankName, bank.AccountHolder, bank.IbanDisplay, bank.Note, bank.ValidDays))
         {
             VatPercent = decimal.Round(q.VatRate * 100, 2),
-            VatAmount = q.VatAmount
+            VatAmount = q.VatAmount,
+            PointsRedeemable = q.PointsRedeemable,
+            MinRedeemBalance = q.MinRedeemBalance,
+            PointsNeededToRedeem = q.PointsNeededToRedeem
         };
     }
 

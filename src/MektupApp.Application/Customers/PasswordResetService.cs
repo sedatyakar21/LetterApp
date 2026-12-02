@@ -80,7 +80,8 @@ public sealed class PasswordResetService(
         var parsed = ParseEmail(emailAddress);
 
         var customer = await customers.GetByEmailAsync(parsed, ct);
-        if (customer is not { IsActive: true }) return;
+        // E-postası onaylanmamış üyelik şifre sıfırlayamaz; giriş ekranında yeni onay kodu alır.
+        if (customer is not { IsActive: true, IsEmailConfirmed: true }) return;
 
         var now = DateTime.UtcNow;
         if (await resets.CountSinceAsync(customer.Id, now - PasswordResetRequest.RequestWindow, ct) >= PasswordResetRequest.MaxRequestsPerWindow)

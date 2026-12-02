@@ -25,6 +25,21 @@ public class AccountController(AccountService accounts, ContactChangeService con
 
         AuthenticatedCustomer? customer;
         try { customer = await accounts.AuthenticateAsync(model.Email, model.Password, ct); }
+        catch (EmailNotConfirmedException ex)
+        {
+            // Kayıt formunu doldurmuş ama kodu girmemiş: yeni kod gönderilir, onay ekranına geçilir.
+            try
+            {
+                var pending = await registrations.ResumeAsync(ex.CustomerId, ct);
+                TempData["Success"] = ex.Message;
+                return RedirectToAction(nameof(ConfirmEmail), new { id = pending.Id, returnUrl = Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl : null });
+            }
+            catch (Exception inner) when (inner is AppException or DomainException)
+            {
+                ModelState.AddModelError(string.Empty, "E-posta adresiniz henüz onaylanmadı. " + inner.Message);
+                return View(model);
+            }
+        }
         catch (AppException ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);

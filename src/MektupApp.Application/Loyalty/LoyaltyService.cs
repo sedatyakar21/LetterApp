@@ -9,12 +9,16 @@ public sealed record LoyaltySettingsDto(
     bool IsEnabled, RewardType RewardType, decimal Value,
     bool ReferralEnabled, RewardType ReferralRewardType, decimal ReferralValue,
     decimal PointValue,
-    DateTime UpdatedAt, string? UpdatedBy);
+    DateTime UpdatedAt, string? UpdatedBy,
+    decimal MinRedeemBalance = 0,
+    decimal ReviewReward = 0);
 
 public sealed record LoyaltySettingsInput(
     bool IsEnabled, RewardType RewardType, decimal Value,
     bool ReferralEnabled, RewardType ReferralRewardType, decimal ReferralValue,
-    decimal PointValue);
+    decimal PointValue,
+    decimal MinRedeemBalance = 0,
+    decimal ReviewReward = 0);
 
 public sealed record PointTransactionDto(PointTransactionType Type, decimal Points, Guid? LetterId, string Note, DateTime At);
 
@@ -33,7 +37,8 @@ public sealed class LoyaltyService(
     {
         var s = await GetSettingsAsync(ct);
         return new LoyaltySettingsDto(s.IsEnabled, s.RewardType, s.Value,
-            s.ReferralEnabled, s.ReferralRewardType, s.ReferralValue, s.PointValue, s.UpdatedAt, s.UpdatedBy);
+            s.ReferralEnabled, s.ReferralRewardType, s.ReferralValue, s.PointValue, s.UpdatedAt, s.UpdatedBy,
+            s.MinRedeemBalance, s.ReviewReward);
     }
 
     public async Task UpdateSettingsAsync(LoyaltySettingsInput input, string updatedBy, CancellationToken ct = default)
@@ -47,6 +52,8 @@ public sealed class LoyaltyService(
         s.Update(input.IsEnabled, input.RewardType, input.Value, updatedBy);
         s.UpdateReferral(input.ReferralEnabled, input.ReferralRewardType, input.ReferralValue, updatedBy);
         s.UpdatePointValue(input.PointValue, updatedBy);
+        s.UpdateMinRedeemBalance(input.MinRedeemBalance, updatedBy);
+        s.UpdateReviewReward(input.ReviewReward, updatedBy);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -75,6 +82,18 @@ public sealed class LoyaltyService(
         var acc = await GetOrOpenAccountAsync(customerId, ct);
         acc.Adjust(points, $"{reason} ({adjustedBy})");
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Onaylanan yorum için puan verir (ayardaki miktar; 0 ise verilmez). Mektup başına bir kez: yorum yeniden
+    /// onaylansa da ikinci kez puan eklenmez. Kaydı çağıran yapar. Verilen puan (yoksa 0) döner.
+    /// </summary>
+    internal async Task<decimal> RewardReviewAsync(Guid customerId, Guid letterId, CancellationToken ct)
+    {
+        var reward = (await GetSettingsAsync(ct)).ReviewReward;
+        if (reward <= 0) return 0;
+        var account = await GetOrOpenAccountAsync(customerId, ct);
+        return account.EarnForReview(letterId, reward)?.Points ?? 0;
     }
 
     internal async Task<LoyaltyAccount> GetOrOpenAccountAsync(Guid customerId, CancellationToken ct)

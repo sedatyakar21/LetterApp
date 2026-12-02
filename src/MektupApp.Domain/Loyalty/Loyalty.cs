@@ -21,7 +21,8 @@ public enum PointTransactionType
     [Display(Name = "Kullanıldı")] Spent = 1,
     [Display(Name = "İade edildi")] Refunded = 2,
     [Display(Name = "Düzeltme")] Adjusted = 3,
-    [Display(Name = "Referans kazancı")] ReferralEarned = 4
+    [Display(Name = "Referans kazancı")] ReferralEarned = 4,
+    [Display(Name = "Yorum kazancı")] ReviewEarned = 5
 }
 
 /// <summary>Puan kazanım kuralı. Sistemde tek kayıt; yönetim panelinden değiştirilir.</summary>
@@ -46,6 +47,24 @@ public sealed class LoyaltySettings : AggregateRoot
 
     public const decimal MinPointValue = 0.01m;
     public const decimal MaxPointValue = 1000m;
+
+    /// <summary>Ödemede puan kullanabilmek için gereken en az bakiye (puan). 0 = sınır yok.</summary>
+    public decimal MinRedeemBalance { get; private set; }
+
+    public const decimal MaxMinRedeemBalance = 1_000_000m;
+
+    /// <summary>Onaylanan her müşteri yorumu için verilen puan (mektup başına bir yorum). 0 = kapalı.</summary>
+    public decimal ReviewReward { get; private set; }
+
+    public const decimal MaxReviewReward = 10_000m;
+
+    public void UpdateReviewReward(decimal points, string updatedBy)
+    {
+        if (points is < 0 or > MaxReviewReward)
+            throw new DomainException($"Yorum puanı 0 ile {MaxReviewReward:N0} arasında olmalıdır.");
+        ReviewReward = decimal.Round(points, 2);
+        Touch(updatedBy);
+    }
 
     public DateTime UpdatedAt { get; private set; }
     public string? UpdatedBy { get; private set; }
@@ -92,6 +111,18 @@ public sealed class LoyaltySettings : AggregateRoot
         Touch(updatedBy);
     }
 
+    /// <summary>Ödemede puan kullanımı için en az bakiyeyi değiştirir (0 = sınır yok).</summary>
+    public void UpdateMinRedeemBalance(decimal minBalance, string updatedBy)
+    {
+        if (minBalance is < 0 or > MaxMinRedeemBalance)
+            throw new DomainException($"Puan kullanımı için en az bakiye 0 ile {MaxMinRedeemBalance:N0} puan arasında olmalıdır.");
+        MinRedeemBalance = decimal.Round(minBalance, 2);
+        Touch(updatedBy);
+    }
+
+    /// <summary>Bu bakiye ödemede kullanılabilir mi (en az bakiyeye ulaşılmış mı).</summary>
+    public bool CanRedeem(decimal balance) => balance > 0 && balance >= MinRedeemBalance;
+
     /// <summary>Puan miktarının TL karşılığı.</summary>
     public decimal ToMoney(decimal points) =>
         decimal.Round(points * PointValue, 2, MidpointRounding.AwayFromZero);
@@ -99,10 +130,11 @@ public sealed class LoyaltySettings : AggregateRoot
     /// <summary>
     /// Ödemede kullanılacak puanı hesaplar: bakiye yettiği kadar, toplam tutarı aşmayacak şekilde.
     /// Tutarın tamamını karşılamak için gereken puan yukarı yuvarlanır; indirim tutarı aşamaz.
+    /// Bakiye en az bakiyenin (<see cref="MinRedeemBalance"/>) altındaysa puan kullanılmaz.
     /// </summary>
     public PointRedemption Redeem(decimal total, decimal balance)
     {
-        if (total <= 0 || balance <= 0) return new PointRedemption(0, 0);
+        if (total <= 0 || !CanRedeem(balance)) return new PointRedemption(0, 0);
 
         var pointsForTotal = Math.Ceiling(total / PointValue * 100m) / 100m;
         var points = Math.Min(balance, pointsForTotal);
@@ -181,6 +213,16 @@ public sealed class LoyaltyAccount : AggregateRoot
         TotalEarned += points;
         return Add(PointTransactionType.ReferralEarned, points, letterId,
             $"Davet ettiğiniz {Guard.Required(referredName, "Ad", 100)} bir mektup gönderdi.");
+    }
+
+    /// <summary>Mektup için yazılan yorum onaylandı: puan ekler. Aynı mektubun yorumu için bir kez.</summary>
+    public PointTransaction? EarnForReview(Guid letterId, decimal points)
+    {
+        if (points <= 0) return null;
+        if (HasTransaction(letterId, PointTransactionType.ReviewEarned)) return null;
+
+        TotalEarned += points;
+        return Add(PointTransactionType.ReviewEarned, points, letterId, "Onaylanan yorumunuz için kazanıldı.");
     }
 
     /// <summary>

@@ -12,7 +12,8 @@ namespace MektupApp.Application.Customers;
 public sealed record PendingRegistrationDto(Guid Id, string Email, DateTime ExpiresAt, int RemainingAttempts);
 
 /// <summary>
-/// Üyelik: form bilgileri doğrulanır, e-postaya 6 haneli onay kodu gönderilir; üyelik ancak kod girilince oluşur.
+/// Üyelik: form bilgileri doğrulanır, e-postaya 6 haneli onay kodu gönderilir ve kişi onaysız üye olarak kaydedilir
+/// (giriş yapamaz, yönetimde "e-posta onaylanmadı" görünür). Kod girilince üyelik onaylanır.
 /// Google'ın doğruladığı e-postada kod istenmez (<see cref="AccountService.RegisterWithGoogleAsync"/>).
 /// Kod bildirim geçmişine yazılmaz, doğrudan gönderilir.
 /// </summary>
@@ -39,33 +40,54 @@ public sealed class RegistrationService(
 
         var address = new Email(cmd.Email);
         var phone = new PhoneNumber(cmd.Phone);
-        if (await customers.EmailExistsAsync(address, ct))
-            throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var.");
-        await EnsurePhoneFreeAsync(phone, ct);
+        var existing = await accounts.FindUnconfirmedOrThrowAsync(address, null,
+            "Bu e-posta adresi ile kayıtlı bir üyelik zaten var.", ct);
+        await EnsurePhoneFreeAsync(phone, existing?.Id, ct);
 
         var hash = hasher.Hash(cmd.Password);
         await ValidateAsync(() => Customer.Register(cmd.FullName, address, phone, hash, channel: cmd.Channel), cmd.Channel, cmd.ReferralCode, cmd.BirthDate, ct);
-        return await SendAsync((codeHash, now) => PendingRegistration.Create(cmd.FullName, address, phone, hash, null,
+        var sent = await SendAsync((codeHash, now) => PendingRegistration.Create(cmd.FullName, address, phone, hash, null,
             cmd.Channel, cmd.ReferralCode, cmd.BirthDate, codeHash, now), address, ct);
+        await SaveUnconfirmedAsync(existing, cmd.Channel, cmd.ReferralCode, cmd.BirthDate,
+            referrer => Customer.Register(cmd.FullName, address, phone, hash, channel: cmd.Channel, referrer: referrer),
+            (c, referrer) => c.UpdateUnconfirmedRegistration(cmd.FullName, phone, hash, null, cmd.Channel, referrer, cmd.BirthDate), ct);
+        return sent;
     }
 
     /// <summary>Google hesabının e-postası Google tarafından doğrulanmamışsa: önce onay kodu istenir.</summary>
     public async Task<PendingRegistrationDto> StartWithGoogleAsync(GoogleRegisterCommand cmd, CancellationToken ct = default)
     {
         if (cmd.Channel is null) throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
-        if (await customers.GetByGoogleSubjectAsync(cmd.Identity.Subject, ct) is not null)
-            throw new AppException("Bu Google hesabıyla zaten üyelik var. Lütfen giriş yapın.");
 
         var address = new Email(cmd.Identity.Email);
         var phone = new PhoneNumber(cmd.Phone);
-        if (await customers.EmailExistsAsync(address, ct))
-            throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Şifrenizle giriş yapıp Hesabım sayfasından Google'ı bağlayabilirsiniz.");
-        await EnsurePhoneFreeAsync(phone, ct);
+        var existing = await accounts.FindUnconfirmedOrThrowAsync(address, cmd.Identity.Subject,
+            "Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Şifrenizle giriş yapıp Hesabım sayfasından Google'ı bağlayabilirsiniz.", ct);
+        await EnsurePhoneFreeAsync(phone, existing?.Id, ct);
 
-        await ValidateAsync(() => Customer.RegisterWithGoogle(cmd.FullName, address, phone, cmd.Identity.Subject, cmd.Channel),
+        var subject = cmd.Identity.Subject;
+        await ValidateAsync(() => Customer.RegisterWithGoogle(cmd.FullName, address, phone, subject, cmd.Channel),
             cmd.Channel, cmd.ReferralCode, cmd.BirthDate, ct);
-        return await SendAsync((codeHash, now) => PendingRegistration.Create(cmd.FullName, address, phone, null, cmd.Identity.Subject,
+        var sent = await SendAsync((codeHash, now) => PendingRegistration.Create(cmd.FullName, address, phone, null, subject,
             cmd.Channel, cmd.ReferralCode, cmd.BirthDate, codeHash, now), address, ct);
+        await SaveUnconfirmedAsync(existing, cmd.Channel, cmd.ReferralCode, cmd.BirthDate,
+            referrer => Customer.RegisterWithGoogle(cmd.FullName, address, phone, subject, cmd.Channel, referrer),
+            (c, referrer) => c.UpdateUnconfirmedRegistration(cmd.FullName, phone, null, subject, cmd.Channel, referrer, cmd.BirthDate), ct);
+        return sent;
+    }
+
+    /// <summary>
+    /// E-postası onaylanmamış üye giriş yapmaya çalıştı: kayıtlı bilgileriyle yeni onay kodu gönderilir,
+    /// üye kod ekranına yönlendirilir.
+    /// </summary>
+    public async Task<PendingRegistrationDto> ResumeAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var c = await customers.GetAsync(customerId, ct) ?? throw new AppException(NotFound);
+        if (c.IsEmailConfirmed) throw new AppException("E-posta adresiniz zaten onaylı. Lütfen giriş yapın.");
+        var referralCode = c.ReferredByCustomerId is { } referrerId ? (await customers.GetAsync(referrerId, ct))?.ReferralCode : null;
+        return await SendAsync((codeHash, now) => PendingRegistration.Create(c.FullName, c.Email, c.Phone,
+            c.HasPassword ? c.PasswordHash : null, c.GoogleSubject, c.AcquisitionChannel, referralCode, c.BirthDate, codeHash, now),
+            c.Email, ct);
     }
 
     /// <summary>Aynı bilgilerle yeni kod gönderir; önceki kod geçersizleşir.</summary>
@@ -97,10 +119,10 @@ public sealed class RegistrationService(
         }
 
         var address = new Email(p.Email);
-        // Kod beklerken aynı e-posta / Google hesabıyla üyelik açılmış olabilir.
-        if (await customers.EmailExistsAsync(address, ct)
-            || (p.GoogleSubject is not null && await customers.GetByGoogleSubjectAsync(p.GoogleSubject, ct) is not null))
-            throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Lütfen giriş yapın.");
+        // Kod beklerken aynı e-posta / Google hesabıyla onaylı üyelik açılmış olabilir.
+        // Onaysız kayıt (form doldurulunca oluşan) varsa o kayıt onaylanır.
+        var existing = await accounts.FindUnconfirmedOrThrowAsync(address, p.GoogleSubject,
+            "Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Lütfen giriş yapın.", ct);
 
         // Davet eden bu arada engellenmişse üyelik yine de oluşur, davet bağı kurulmaz.
         Customer? referrer = null;
@@ -109,12 +131,22 @@ public sealed class RegistrationService(
 
         var phone = new PhoneNumber(p.Phone);
         // Kod beklerken numara başka bir üyelikte kullanılmaya başlamış olabilir.
-        await EnsurePhoneFreeAsync(phone, ct);
+        await EnsurePhoneFreeAsync(phone, existing?.Id, ct);
+        foreach (var old in await pending.ListByEmailAsync(p.Email, ct)) pending.Remove(old);
+
+        if (existing is not null)
+        {
+            // Kodu gönderilen form bilgileri geçerlidir (aynı adresle form birden çok kez doldurulmuş olabilir).
+            existing.UpdateUnconfirmedRegistration(p.FullName, phone, p.PasswordHash, p.GoogleSubject, p.Channel, referrer, p.BirthDate);
+            var auth = AccountService.Complete(existing);
+            await unitOfWork.SaveChangesAsync(ct);
+            return auth;
+        }
+
+        // Onaysız kayıt yoksa (ör. bu sürümden önce başlamış kayıt) üyelik şimdi oluşturulur.
         var customer = p.GoogleSubject is { } subject
             ? Customer.RegisterWithGoogle(p.FullName, address, phone, subject, p.Channel, referrer)
             : Customer.Register(p.FullName, address, phone, p.PasswordHash ?? "", channel: p.Channel, referrer: referrer);
-
-        foreach (var old in await pending.ListByEmailAsync(p.Email, ct)) pending.Remove(old);
         return await accounts.AddNewAsync(customer, p.BirthDate, ct);
     }
 
@@ -164,10 +196,34 @@ public sealed class RegistrationService(
         throw new AppException("Onay e-postası şu an gönderilemedi. Adresinizi kontrol edip biraz sonra tekrar deneyin.");
     }
 
-    private async Task EnsurePhoneFreeAsync(PhoneNumber phone, CancellationToken ct)
+    private async Task EnsurePhoneFreeAsync(PhoneNumber phone, Guid? exceptCustomerId, CancellationToken ct)
     {
-        if (await customers.PhoneExistsAsync(phone, ct: ct))
+        if (await customers.PhoneExistsAsync(phone, exceptCustomerId, ct))
             throw new AppException(AccountService.PhoneTaken);
+    }
+
+    /// <summary>
+    /// Kod gönderildi: kişi onaysız üye olarak kaydedilir (yönetimde görünür) ya da önceki onaysız kaydı güncellenir.
+    /// Kayıt başarısız olursa (ör. aynı anda iki form) kod yine geçerlidir; üyelik kod girilince oluşturulur.
+    /// </summary>
+    private async Task SaveUnconfirmedAsync(Customer? existing, AcquisitionChannel? channel, string? referralCode, DateOnly? birthDate,
+        Func<Customer?, Customer> create, Action<Customer, Customer?> update, CancellationToken ct)
+    {
+        try
+        {
+            var referrer = await accounts.FindReferrerAsync(channel, referralCode, ct);
+            if (existing is null)
+            {
+                await accounts.AddUnconfirmedAsync(create(referrer), birthDate, ct);
+                return;
+            }
+            update(existing, referrer);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Onaysız üye kaydedilemedi; üyelik onay kodu girilince oluşturulacak.");
+        }
     }
 
     private static PendingRegistrationDto ToDto(PendingRegistration p) => new(p.Id, p.Email, p.ExpiresAt, p.RemainingAttempts);

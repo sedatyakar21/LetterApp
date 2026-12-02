@@ -32,6 +32,7 @@ public sealed class CustomersIndexViewModel
     public MektupApp.Domain.Customers.AcquisitionChannel? Channel { get; init; }
     public Guid? ReferredBy { get; init; }
     public string? ReferredByName { get; init; }
+    public bool UnconfirmedOnly { get; init; }
 }
 
 public sealed class CustomerDetailsViewModel

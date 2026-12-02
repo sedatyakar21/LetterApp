@@ -61,6 +61,9 @@ public sealed class CheckoutCalculator(
         var vat = prices.VatFor(afterBankDiscount);
         var withVat = afterBankDiscount + vat;
 
+        // En az bakiyeye ulaşılmadıysa puan kullanılamaz (istek gelse de yok sayılır).
+        var redeemable = settings.CanRedeem(balance);
+        usePoints &= redeemable;
         var redemption = usePoints ? settings.Redeem(withVat, balance) : default;
         var amountToPay = withVat - redemption.Discount;
 
@@ -77,7 +80,8 @@ public sealed class CheckoutCalculator(
             PointsDiscount: redemption.Discount,
             PointValue: settings.PointValue,
             BalanceValue: settings.ToMoney(balance),
-            MobilePaymentAvailable: provider.SupportsMobilePayment,
+            // Ödeme altyapısı destekliyor ve yönetimde operatör farkı 0'dan büyük girildiyse sunulur.
+            MobilePaymentAvailable: provider.SupportsMobilePayment && prices.MobilePaymentOffered,
             ProviderLabel: provider.EnvironmentLabel,
             ProviderIsSimulation: provider.IsSimulation)
         {
@@ -92,7 +96,9 @@ public sealed class CheckoutCalculator(
             BankTransferDiscount = bankDiscount,
             VatRate = prices.VatRate,
             VatAmount = vat,
-            GrossTotal = price.Total.Amount + prices.VatFor(price.Total.Amount)
+            GrossTotal = price.Total.Amount + prices.VatFor(price.Total.Amount),
+            MinRedeemBalance = settings.MinRedeemBalance,
+            PointsRedeemable = redeemable
         };
         return (quote, account);
     }

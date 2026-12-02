@@ -249,6 +249,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime?>("EmailConfirmedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -292,13 +295,15 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("EmailConfirmedAt");
+
                     b.HasIndex("GoogleSubject")
                         .IsUnique()
                         .HasFilter("[GoogleSubject] IS NOT NULL");
 
                     b.HasIndex("Phone")
                         .IsUnique()
-                        .HasFilter("[DeletedAt] IS NULL");
+                        .HasFilter("[DeletedAt] IS NULL AND [EmailConfirmedAt] IS NOT NULL");
 
                     b.HasIndex("ReferralCode")
                         .IsUnique();
@@ -998,6 +1003,10 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<decimal>("MinRedeemBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("PointValue")
                         .HasPrecision(10, 4)
                         .HasColumnType("decimal(10,4)");
@@ -1013,6 +1022,10 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("ReferralValue")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("ReviewReward")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("RewardType")
                         .IsRequired()

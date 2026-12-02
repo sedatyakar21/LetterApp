@@ -49,7 +49,10 @@
             <tr><td>Renkli kağıt</td><td class="text-end">@M(Model.ColoredPaper)</td></tr>
             <tr><td>Renkli zarf</td><td class="text-end">@M(Model.ColoredEnvelope)</td></tr>
             <tr><td>Koku@(scentNames.Length > 0 ? $" ({scentNames})" : "")</td><td class="text-end">@M(Model.Scent)</td></tr>
-            <tr><td>Mobil ödeme operatör farkı</td><td class="text-end">%@((Model.MobilePaymentSurchargeRate * 100).ToString("0"))</td></tr>
+            @if (Model.MobilePaymentOffered)
+            {
+                <tr><td>Mobil ödeme operatör farkı</td><td class="text-end">%@((Model.MobilePaymentSurchargeRate * 100).ToString("0"))</td></tr>
+            }
         </tbody>
     </table>
 </div>

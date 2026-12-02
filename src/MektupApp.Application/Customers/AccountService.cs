@@ -43,6 +43,16 @@ public sealed record CustomerAccess(bool IsActive, bool IsAdmin, DateTime? Passw
 
 public sealed record ReferralInfoDto(string ReferralCode, int ReferredCount);
 
+/// <summary>
+/// Bilgileri doğru ama e-postası henüz onaylanmamış üye giriş yapmaya çalıştı. Giriş ekranı
+/// <see cref="RegistrationService.ResumeAsync"/> ile yeni kod gönderip onay ekranına yönlendirir.
+/// </summary>
+public sealed class EmailNotConfirmedException(Guid customerId)
+    : AppException("E-posta adresiniz henüz onaylanmadı. Size yeni bir onay kodu gönderdik.")
+{
+    public Guid CustomerId { get; } = customerId;
+}
+
 public sealed class AccountService(ICustomerRepository customers, IPasswordHasher hasher, IUnitOfWork unitOfWork)
 {
     public const int MinPasswordLength = 8;
@@ -53,14 +63,35 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
     {
         if (birthDate is { } birth) customer.SetBirthDate(birth);
         customer.AnnounceRegistered();
+        await AddAsync(customer, ct);
+        return ToAuth(customer);
+    }
 
+    /// <summary>Onay kodu ekranına gelen kişiyi onaysız üye olarak kaydeder (giriş yapamaz, hoş geldin bildirimi gitmez).</summary>
+    internal async Task AddUnconfirmedAsync(Customer customer, DateOnly? birthDate, CancellationToken ct)
+    {
+        if (birthDate is { } birth) customer.SetBirthDate(birth);
+        customer.RequireEmailConfirmation();
+        await AddAsync(customer, ct);
+    }
+
+    /// <summary>Onaysız üyenin e-postası onaylandı: üyelik tamamlanır, hoş geldin bildirimi yayınlanır. Kaydı çağıran yapar.</summary>
+    internal static AuthenticatedCustomer Complete(Customer customer)
+    {
+        if (customer.IsEmailConfirmed) return ToAuth(customer);
+        customer.ConfirmEmail(DateTime.UtcNow);
+        customer.AnnounceRegistered();
+        return ToAuth(customer);
+    }
+
+    private async Task AddAsync(Customer customer, CancellationToken ct)
+    {
         // Referans no rastgele üretilir; çakışma ihtimali çok düşük olsa da kontrol edilir.
         while (await customers.ReferralCodeExistsAsync(customer.ReferralCode, ct))
             customer.RegenerateReferralCode();
 
         customers.Add(customer);
         await unitOfWork.SaveChangesAsync(ct);
-        return ToAuth(customer);
     }
 
     public async Task<ReferralInfoDto?> GetReferralInfoAsync(Guid customerId, CancellationToken ct = default)
@@ -82,6 +113,7 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         if (customer is null || !hasher.Verify(customer.PasswordHash, password)) return null;
         if (!customer.IsActive)
             throw new AppException("Hesabınız askıya alınmıştır. Destek için bizimle iletişime geçin.");
+        if (!customer.IsEmailConfirmed) throw new EmailNotConfirmedException(customer.Id);
         return ToAuth(customer);
     }
 
@@ -137,6 +169,15 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         }
         if (!customer.IsActive)
             throw new AppException("Hesabınız askıya alınmıştır. Destek için bizimle iletişime geçin.");
+        if (!customer.IsEmailConfirmed)
+        {
+            // Google adresi doğruladıysa ve üyelikteki adresle aynıysa onay kodu gerekmez.
+            if (!id.EmailVerified || !string.Equals(id.Email, customer.Email.Value, StringComparison.OrdinalIgnoreCase))
+                throw new EmailNotConfirmedException(customer.Id);
+            if (await customers.PhoneExistsAsync(customer.Phone, customer.Id, ct)) throw new AppException(PhoneTaken);
+            Complete(customer);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
         return ToAuth(customer);
     }
 
@@ -146,20 +187,46 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         if (!cmd.Identity.EmailVerified) throw new AppException("E-posta adresinizin onaylanması gerekiyor.");
         if (cmd.Channel is null)
             throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
-        if (await customers.GetByGoogleSubjectAsync(cmd.Identity.Subject, ct) is not null)
-            throw new AppException("Bu Google hesabıyla zaten üyelik var. Lütfen giriş yapın.");
-
         var email = new Email(cmd.Identity.Email);
-        if (await customers.EmailExistsAsync(email, ct))
-            throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Şifrenizle giriş yapıp Hesabım sayfasından Google'ı bağlayabilirsiniz.");
+        var existing = await FindUnconfirmedOrThrowAsync(email, cmd.Identity.Subject,
+            "Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Şifrenizle giriş yapıp Hesabım sayfasından Google'ı bağlayabilirsiniz.", ct);
 
         var phone = new PhoneNumber(cmd.Phone);
-        if (await customers.PhoneExistsAsync(phone, ct: ct)) throw new AppException(PhoneTaken);
+        if (await customers.PhoneExistsAsync(phone, existing?.Id, ct)) throw new AppException(PhoneTaken);
 
         var referrer = await FindReferrerAsync(cmd.Channel, cmd.ReferralCode, ct);
+        if (existing is not null)
+        {
+            // Onay kodu bekleyen kayıt vardı; e-postayı Google doğruladığı için üyelik hemen tamamlanır.
+            existing.UpdateUnconfirmedRegistration(cmd.FullName, phone, null, cmd.Identity.Subject, cmd.Channel, referrer, cmd.BirthDate);
+            var auth = Complete(existing);
+            await unitOfWork.SaveChangesAsync(ct);
+            return auth;
+        }
         var customer = Customer.RegisterWithGoogle(cmd.FullName, email, phone, cmd.Identity.Subject,
             cmd.Channel, referrer);
         return await AddNewAsync(customer, cmd.BirthDate, ct);
+    }
+
+    /// <summary>
+    /// Kayıt formu için: e-posta veya Google hesabı onaylı bir üyelikte kullanılıyorsa hata verir; onaysız bir üyelikteyse
+    /// (kişi daha önce formu doldurup kodu girmemiş) o kaydı döner, form bilgileriyle güncellenecektir.
+    /// </summary>
+    internal async Task<Customer?> FindUnconfirmedOrThrowAsync(Email email, string? googleSubject, string emailTakenMessage, CancellationToken ct)
+    {
+        var byEmail = await customers.GetByEmailAsync(email, ct);
+        if (byEmail is { IsEmailConfirmed: true }) throw new AppException(emailTakenMessage);
+        if (googleSubject is not null && await customers.GetByGoogleSubjectAsync(googleSubject, ct) is { } bySubject
+            && bySubject.Id != byEmail?.Id)
+        {
+            if (bySubject.IsEmailConfirmed)
+                throw new AppException("Bu Google hesabıyla zaten üyelik var. Lütfen giriş yapın.");
+            // Aynı Google hesabıyla başka bir adrese açılmış onaysız kayıt: Google bağlantısı yeni kayda geçer.
+            // Benzersiz index yüzünden bağlantı hemen kaldırılıp kaydedilir.
+            bySubject.ReleaseUnconfirmedGoogle();
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        return byEmail;
     }
 
     /// <summary>Giriş yapmış üyenin hesabına Google bağlar (Hesabım sayfasından).</summary>

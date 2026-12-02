@@ -58,6 +58,26 @@ public sealed class Customer : AggregateRoot
     private static Customer Create(string fullName, Email email, PhoneNumber phone, bool isAdmin,
         AcquisitionChannel? channel, Customer? referrer)
     {
+        ValidateChannel(channel, referrer);
+        var name = Guard.Required(fullName, "Ad soyad", 100);
+        var now = DateTime.UtcNow;
+        return new Customer
+        {
+            FullName = name,
+            Email = email,
+            Phone = phone,
+            IsAdmin = isAdmin,
+            IsActive = true,
+            CreatedAt = now,
+            EmailConfirmedAt = now,
+            AcquisitionChannel = channel,
+            ReferredByCustomerId = referrer?.Id,
+            ReferralCode = Customers.ReferralCode.Generate(name)
+        };
+    }
+
+    private static void ValidateChannel(AcquisitionChannel? channel, Customer? referrer)
+    {
         if (channel is { } c && !Enum.IsDefined(c))
             throw new DomainException("Geçersiz seçim: bizi nereden duydunuz?");
         if (referrer is not null)
@@ -67,20 +87,56 @@ public sealed class Customer : AggregateRoot
             if (!referrer.IsActive)
                 throw new DomainException("Bu referans no artık geçerli değil.");
         }
+    }
 
-        var name = Guard.Required(fullName, "Ad soyad", 100);
-        return new Customer
-        {
-            FullName = name,
-            Email = email,
-            Phone = phone,
-            IsAdmin = isAdmin,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-            AcquisitionChannel = channel,
-            ReferredByCustomerId = referrer?.Id,
-            ReferralCode = Customers.ReferralCode.Generate(name)
-        };
+    // ---------------- E-posta onayı ----------------
+
+    /// <summary>
+    /// E-postasının onaylandığı an. Boşsa üye kayıt formunu doldurup onay kodu ekranına gelmiş ama kodu girmemiştir:
+    /// giriş yapamaz, yönetimde "onaylanmadı" olarak görünür.
+    /// </summary>
+    public DateTime? EmailConfirmedAt { get; private set; }
+    public bool IsEmailConfirmed => EmailConfirmedAt is not null;
+
+    /// <summary>Yeni oluşturulan üyeyi onay kodu bekleyen (onaysız) duruma alır.</summary>
+    public void RequireEmailConfirmation()
+    {
+        if (IsAdmin) throw new DomainException("Yönetici hesabı onaysız olamaz.");
+        EmailConfirmedAt = null;
+    }
+
+    /// <summary>Onaysız üye aynı e-postayla formu yeniden doldurdu: bilgileri son girilenlerle değiştirilir.</summary>
+    /// <param name="passwordHash">Şifreyle kayıtta dolu; Google ile kayıtta boş.</param>
+    /// <param name="googleSubject">Google ile kayıtta dolu; şifreyle kayıtta boş.</param>
+    public void UpdateUnconfirmedRegistration(string fullName, PhoneNumber phone, string? passwordHash, string? googleSubject,
+        AcquisitionChannel? channel, Customer? referrer, DateOnly? birthDate)
+    {
+        if (IsEmailConfirmed) throw new DomainException("Onaylanmış üyeliğin kayıt bilgileri bu yolla değiştirilemez.");
+        if (string.IsNullOrEmpty(passwordHash) && string.IsNullOrEmpty(googleSubject))
+            throw new DomainException("Şifre zorunludur.");
+        ValidateChannel(channel, referrer);
+        FullName = Guard.Required(fullName, "Ad soyad", 100);
+        Phone = phone ?? throw new DomainException("Cep telefonu zorunludur.");
+        PasswordHash = passwordHash ?? string.Empty;
+        GoogleSubject = string.IsNullOrEmpty(googleSubject) ? null : Guard.Required(googleSubject, "Google hesabı", 100);
+        AcquisitionChannel = channel;
+        ReferredByCustomerId = referrer?.Id;
+        BirthDate = null;
+        if (birthDate is { } birth) SetBirthDate(birth);
+    }
+
+    /// <summary>Onaysız kaydın Google bağlantısı, aynı Google hesabıyla açılan yeni kayda geçer.</summary>
+    public void ReleaseUnconfirmedGoogle()
+    {
+        if (IsEmailConfirmed) throw new DomainException("Onaylanmış üyeliğin Google bağlantısı bu yolla kaldırılamaz.");
+        GoogleSubject = null;
+    }
+
+    /// <summary>Onay kodu girildi (veya e-postayı Google doğruladı): üyelik tamamlanır.</summary>
+    public void ConfirmEmail(DateTime now)
+    {
+        if (IsEmailConfirmed) return;
+        EmailConfirmedAt = now;
     }
 
     /// <summary>Üyelik oluşturulduktan sonra (kayıt kaydedildiğinde) yayınlanır: hoş geldin bildirimi vb.</summary>
@@ -231,7 +287,10 @@ public interface ICustomerRepository
     Task<Customer?> GetByEmailAsync(Email email, CancellationToken ct = default);
     Task<Customer?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken ct = default);
     Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default);
-    /// <summary>Numara silinmemiş başka bir üyelikte kayıtlı mı? <paramref name="exceptCustomerId"/> hariç tutulur.</summary>
+    /// <summary>
+    /// Numara silinmemiş, e-postası onaylı başka bir üyelikte kayıtlı mı? <paramref name="exceptCustomerId"/> hariç tutulur.
+    /// Onaysız üyeler numarayı tutmaz (e-postayı yanlış yazıp başka adresle yeniden kayıt olabilsinler).
+    /// </summary>
     Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default);
     Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default);
     Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default);

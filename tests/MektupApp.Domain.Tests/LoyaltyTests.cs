@@ -121,4 +121,44 @@ public class LoyaltyTests
         acc.Adjust(-20, "Geri alındı");
         Assert.Equal(0m, acc.Balance);
     }
+
+    [Fact]
+    public void Points_cannot_be_redeemed_below_minimum_balance()
+    {
+        var s = LoyaltySettings.CreateDefault();
+        Assert.Equal(0m, s.MinRedeemBalance);
+        Assert.True(s.CanRedeem(5));
+
+        s.UpdateMinRedeemBalance(100, "test");
+        Assert.False(s.CanRedeem(99.99m));
+        Assert.Equal(new PointRedemption(0, 0), s.Redeem(250, 99.99m));
+
+        Assert.True(s.CanRedeem(100));
+        Assert.Equal(new PointRedemption(100, 100), s.Redeem(250, 100));
+    }
+
+    [Fact]
+    public void Review_reward_is_given_once_per_letter()
+    {
+        var acc = LoyaltyAccount.Open(Guid.NewGuid());
+        var letter = Guid.NewGuid();
+        Assert.NotNull(acc.EarnForReview(letter, 20));
+        Assert.Null(acc.EarnForReview(letter, 20)); // yeniden onaylansa da ikinci kez verilmez
+        Assert.Null(acc.EarnForReview(Guid.NewGuid(), 0)); // 0: kapalı
+        Assert.Equal(20m, acc.Balance);
+        Assert.Equal(20m, acc.TotalEarned);
+        Assert.Equal(PointTransactionType.ReviewEarned, Assert.Single(acc.Transactions).Type);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10_001)]
+    public void Review_reward_must_be_in_range(int value) =>
+        Assert.Throws<DomainException>(() => LoyaltySettings.CreateDefault().UpdateReviewReward(value, "test"));
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1_000_001)]
+    public void Minimum_redeem_balance_must_be_in_range(int value) =>
+        Assert.Throws<DomainException>(() => LoyaltySettings.CreateDefault().UpdateMinRedeemBalance(value, "test"));
 }

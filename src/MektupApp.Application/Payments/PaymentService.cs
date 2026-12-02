@@ -92,6 +92,9 @@ public sealed class PaymentService(
 
         var customer = await customers.GetAsync(cmd.CustomerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
         var (quote, account) = await checkout.CalculateAsync(letter, cmd.Method, cmd.UsePoints, ct, cmd.CouponCode);
+        // Operatör farkı yönetimde 0 yapıldıysa mobil ödeme kapalıdır.
+        if (cmd.Method == PaymentMethod.Mobile && !quote.MobilePaymentAvailable)
+            throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen kart ile ödeyin.");
         // Kupon girilmiş ama artık geçerli değilse (süresi doldu vb.) müşteri farklı tutarla karşılaşmasın.
         if (quote.CouponCode is not null && !quote.CouponApplied)
             throw new AppException($"\"{quote.CouponCode}\" kupon kodu geçerli değil veya bu sipariş için kullanılamıyor.");

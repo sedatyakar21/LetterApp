@@ -45,8 +45,10 @@ public class CommentsController(ReviewService reviews, BlogCommentService blogCo
     [HttpPost]
     public async Task<IActionResult> Approve(Guid id, string kind, CancellationToken ct)
     {
-        if (kind == "blog") await blogComments.ApproveAsync(id, ct); else await reviews.ApproveAsync(id, ct);
-        return BackWith("Yorum yayınlandı.", Url.Action(nameof(Index), new { tab = kind })!);
+        decimal reward = 0;
+        if (kind == "blog") await blogComments.ApproveAsync(id, ct); else reward = await reviews.ApproveAsync(id, ct);
+        return BackWith(reward > 0 ? $"Yorum yayınlandı. Yazana {reward:N2} MektupPuan verildi." : "Yorum yayınlandı.",
+            Url.Action(nameof(Index), new { tab = kind })!);
     }
 
     [HttpPost]

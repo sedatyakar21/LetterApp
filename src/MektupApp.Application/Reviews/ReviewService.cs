@@ -36,6 +36,7 @@ public sealed class ReviewService(
     ICustomerReviewRepository reviews,
     ILetterRepository letters,
     ICustomerRepository customers,
+    Loyalty.LoyaltyService loyalty,
     IUnitOfWork unitOfWork)
 {
     // ---------------- Ziyaretçi / üye ----------------
@@ -80,19 +81,29 @@ public sealed class ReviewService(
 
     public Task<int> CountPendingAsync(CancellationToken ct = default) => reviews.CountPendingAsync(ct);
 
-    public Task ApproveAsync(Guid id, CancellationToken ct = default) => ExecuteAsync(id, r => r.Approve(), ct);
+    /// <summary>Yorumu yayınlar ve yazana yorum puanını verir (Yönetim → MektupPuan; mektup başına bir kez).</summary>
+    /// <returns>Bu onayla verilen MektupPuan (verilmediyse 0).</returns>
+    public async Task<decimal> ApproveAsync(Guid id, CancellationToken ct = default)
+    {
+        var review = await LoadAsync(id, ct);
+        review.Approve();
+        // Silinmiş hesaba puan verilmez.
+        var reward = await customers.GetAsync(review.CustomerId, ct) is { IsDeleted: false }
+            ? await loyalty.RewardReviewAsync(review.CustomerId, review.LetterId, ct)
+            : 0;
+        await unitOfWork.SaveChangesAsync(ct);
+        return reward;
+    }
 
-    public Task RejectAsync(Guid id, string? reason, CancellationToken ct = default) => ExecuteAsync(id, r => r.Reject(reason), ct);
+    public async Task RejectAsync(Guid id, string? reason, CancellationToken ct = default)
+    {
+        (await LoadAsync(id, ct)).Reject(reason);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         reviews.Remove(await LoadAsync(id, ct));
-        await unitOfWork.SaveChangesAsync(ct);
-    }
-
-    private async Task ExecuteAsync(Guid id, Action<CustomerReview> action, CancellationToken ct)
-    {
-        action(await LoadAsync(id, ct));
         await unitOfWork.SaveChangesAsync(ct);
     }
 

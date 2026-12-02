@@ -30,6 +30,9 @@ public sealed record PendingRegistrationResponse(Guid Id, string Email, DateTime
 
 public sealed record RefreshRequest(string? RefreshToken);
 
+/// <summary>Girişte e-posta onaylanmamışsa (409): yeni kod gönderildi, <c>registration.id</c> ile onaylanır.</summary>
+public sealed record EmailNotConfirmedResponse(string Error, string Message, PendingRegistrationResponse Registration);
+
 public sealed record PasswordResetOptionsResponse(bool EmailEnabled, bool SmsEnabled, int CodeLength);
 public sealed record PasswordResetRequestBody(string? Email, PasswordResetMethod? Method);
 public sealed record PasswordResetConfirmBody(string? Email, string? Code, string? NewPassword);
@@ -52,9 +55,16 @@ public sealed class MobileAuthController(
     {
         if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrEmpty(req.Password))
             throw new AppException("E-posta ve şifre zorunludur.");
-        var customer = await accounts.AuthenticateAsync(req.Email, req.Password, ct)
-                       ?? throw new AppException("E-posta veya şifre hatalı.");
-        return Issue(customer);
+        AuthenticatedCustomer? customer;
+        try { customer = await accounts.AuthenticateAsync(req.Email, req.Password, ct); }
+        catch (EmailNotConfirmedException ex)
+        {
+            // E-posta onaylanmamış: yeni kod gönderilir. 409 + { error: "email_not_confirmed", message, registration },
+            // uygulama kod ekranını açıp register/confirm ile devam eder.
+            var pending = await registrations.ResumeAsync(ex.CustomerId, ct);
+            return Conflict(new EmailNotConfirmedResponse("email_not_confirmed", ex.Message, ToResponse(pending)));
+        }
+        return Issue(customer ?? throw new AppException("E-posta veya şifre hatalı."));
     }
 
     /// <summary>

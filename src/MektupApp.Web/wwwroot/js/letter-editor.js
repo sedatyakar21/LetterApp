@@ -671,7 +671,10 @@
 
         $("payPointsBox").classList.toggle("d-none", !(q.pointsBalance > 0));
         $("payUsePoints").checked = q.usePoints;
-        $("payPointsLabel").textContent = `MektupPuan kullan — bakiye ${q.pointsBalance.toLocaleString("tr-TR")} puan (= ${money(q.balanceValue)})`;
+        $("payUsePoints").disabled = !q.pointsRedeemable;
+        $("payPointsLabel").textContent = q.pointsRedeemable
+            ? `MektupPuan kullan — bakiye ${q.pointsBalance.toLocaleString("tr-TR")} puan (= ${money(q.balanceValue)})`
+            : `MektupPuan bakiyeniz ${q.pointsBalance.toLocaleString("tr-TR")} puan. Bakiyeniz en az ${q.minRedeemBalance.toLocaleString("tr-TR")} puana ulaşınca kullanabilirsiniz (${q.pointsNeededToRedeem.toLocaleString("tr-TR")} puan kaldı).`;
         $("payEarn").classList.toggle("d-none", !(q.pointsToEarn > 0));
         $("payEarn").textContent = `🎁 Bu mektup postaya verildiğinde ${q.pointsToEarn.toLocaleString("tr-TR")} MektupPuan (= ${money(q.pointsToEarnValue)}) kazanacaksınız.`;
         $("paySimulation").classList.toggle("d-none", bank || !q.providerIsSimulation);

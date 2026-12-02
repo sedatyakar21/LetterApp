@@ -30,14 +30,17 @@ public class RegistrationServiceTests
     private static string Wrong(string code) => code == "000000" ? "111111" : "000000";
 
     [Fact]
-    public async Task Member_is_created_only_after_code()
+    public async Task Unconfirmed_member_is_created_at_code_step_and_confirmed_with_code()
     {
         var p = await Service().StartAsync(Form());
-        Assert.Empty(_customers.Items);
+        var unconfirmed = Assert.Single(_customers.Items);
+        Assert.False(unconfirmed.IsEmailConfirmed);
+        Assert.DoesNotContain(unconfirmed.DomainEvents, e => e is CustomerRegistered); // hoş geldin bildirimi henüz yok
         Assert.Equal("ali@example.com", _mail.Sent.Single().To);
 
         var auth = await Service().ConfirmAsync(p.Id, LastCode);
         var c = Assert.Single(_customers.Items);
+        Assert.True(c.IsEmailConfirmed);
         Assert.Equal(auth.Id, c.Id);
         Assert.Equal("ali@example.com", c.Email.Value);
         Assert.Equal("5551234567", c.Phone.Value);
@@ -64,7 +67,62 @@ public class RegistrationServiceTests
         var firstCode = LastCode;
         await Service().ConfirmAsync((await Service().StartAsync(Form("iki@example.com"))).Id, LastCode);
         await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(first.Id, firstCode));
+        Assert.Equal("iki@example.com", Assert.Single(_customers.Items, c => c.IsEmailConfirmed).Email.Value);
+    }
+
+    [Fact]
+    public async Task Same_email_again_updates_the_unconfirmed_member()
+    {
+        await Service().StartAsync(Form());
+        await Service().StartAsync(new RegisterCommand("Ali Yeni", "ali@example.com", "0555 999 88 77", "yenisifre1",
+            AcquisitionChannel.Other, null, null));
+        var c = Assert.Single(_customers.Items);
+        Assert.Equal("Ali Yeni", c.FullName);
+        Assert.Equal("5559998877", c.Phone.Value);
+        Assert.Equal("hash:yenisifre1", c.PasswordHash);
+        Assert.Null(c.BirthDate);
+        Assert.False(c.IsEmailConfirmed);
+
+        await Service().ConfirmAsync((await Service().StartAsync(Form())).Id, LastCode);
+        Assert.True(Assert.Single(_customers.Items).IsEmailConfirmed);
+    }
+
+    [Fact]
+    public async Task Mistyped_email_does_not_block_the_phone()
+    {
+        await Service().StartAsync(Form("ali@exmple.com")); // yanlış yazılmış adres, kod hiç girilmedi
+        await Service().ConfirmAsync((await Service().StartAsync(Form("ali@example.com"))).Id, LastCode);
+        Assert.Equal(2, _customers.Items.Count);
+        Assert.Equal("ali@example.com", Assert.Single(_customers.Items, c => c.IsEmailConfirmed).Email.Value);
+    }
+
+    [Fact]
+    public async Task Email_of_a_confirmed_member_is_rejected()
+    {
+        await Service().ConfirmAsync((await Service().StartAsync(Form())).Id, LastCode);
+        await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(Form()));
+    }
+
+    [Fact]
+    public async Task Unconfirmed_member_cannot_sign_in_and_gets_a_new_code()
+    {
+        await Service().StartAsync(Form());
+        var accounts = new AccountService(_customers, new Hasher(), new UnitOfWork());
+        var ex = await Assert.ThrowsAsync<EmailNotConfirmedException>(() => accounts.AuthenticateAsync("ali@example.com", "sifre1234"));
+
+        var resumed = await Service().ResumeAsync(ex.CustomerId);
+        Assert.Equal(2, _mail.Sent.Count);
+        await Service().ConfirmAsync(resumed.Id, LastCode);
+        Assert.NotNull(await accounts.AuthenticateAsync("ali@example.com", "sifre1234"));
         Assert.Single(_customers.Items);
+    }
+
+    [Fact]
+    public async Task Failed_email_does_not_create_a_member()
+    {
+        _mail.Fail = true;
+        await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(Form()));
+        Assert.Empty(_customers.Items);
     }
 
     [Fact]
@@ -84,7 +142,7 @@ public class RegistrationServiceTests
         for (var i = 0; i < PendingRegistration.MaxFailedAttempts; i++)
             await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(p.Id, Wrong(right)));
         await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(p.Id, right));
-        Assert.Empty(_customers.Items);
+        Assert.False(Assert.Single(_customers.Items).IsEmailConfirmed);
     }
 
     [Fact]
@@ -131,8 +189,10 @@ public class RegistrationServiceTests
     public async Task Email_taken_while_waiting_is_rejected()
     {
         var p = await Service().StartAsync(Form());
-        _customers.Items.Add(Customer.Register("Başka", new Email("ali@example.com"), new PhoneNumber("05550000001"), "hash:x"));
-        await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(p.Id, LastCode));
+        var code = LastCode;
+        // Kod beklerken aynı adres başka yoldan onaylandı (ör. yeniden gönderilen kodla).
+        await Service().ConfirmAsync((await Service().ResendAsync(p.Id)).Id, LastCode);
+        await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(p.Id, code));
         Assert.Single(_customers.Items);
     }
 
@@ -167,7 +227,7 @@ public class RegistrationServiceTests
         public Task<Customer?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken ct = default) =>
             Task.FromResult(Items.FirstOrDefault(c => c.GoogleSubject == googleSubject));
         public Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Email == email));
-        public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Phone == phone && !c.IsDeleted && c.Id != exceptCustomerId));
+        public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Phone == phone && !c.IsDeleted && c.IsEmailConfirmed && c.Id != exceptCustomerId));
         public Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default) =>
             Task.FromResult(Items.FirstOrDefault(c => c.ReferralCode == referralCode));
         public Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default) => Task.FromResult(false);

@@ -75,8 +75,9 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             RevenueThisMonth: revenueMonth,
             RevenueTotal: revenueTotal,
             OrdersToday: today.Orders,
-            CustomerCount: await db.Customers.CountAsync(c => c.DeletedAt == null, ct),
-            NewCustomersLast7Days: await db.Customers.CountAsync(c => c.CreatedAt >= weekAgo && c.DeletedAt == null, ct),
+            // Üye sayıları yalnızca e-postası onaylı üyeleri kapsar (onay kodunu girmeyenler sayılmaz).
+            CustomerCount: await db.Customers.CountAsync(c => c.DeletedAt == null && c.EmailConfirmedAt != null, ct),
+            NewCustomersLast7Days: await db.Customers.CountAsync(c => c.CreatedAt >= weekAgo && c.DeletedAt == null && c.EmailConfirmedAt != null, ct),
             Last14Days: days,
             RecentOrders: recent,
             Acquisition: await GetAcquisitionAsync(ct));
@@ -85,6 +86,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
     private async Task<IReadOnlyList<ChannelCountDto>> GetAcquisitionAsync(CancellationToken ct)
     {
         var rows = await db.Customers.AsNoTracking()
+            .Where(c => c.EmailConfirmedAt != null)
             .GroupBy(c => c.AcquisitionChannel)
             .Select(g => new
             {
@@ -146,6 +148,8 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             customers = customers.Where(x => x.AcquisitionChannel == channel);
         if (c.ReferredBy is { } referrerId)
             customers = customers.Where(x => x.ReferredByCustomerId == referrerId);
+        if (c.UnconfirmedOnly)
+            customers = customers.Where(x => x.EmailConfirmedAt == null && x.DeletedAt == null);
 
         if (!string.IsNullOrWhiteSpace(c.Query))
         {
@@ -192,7 +196,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
     {
         var rows = await query.Select(c => new
         {
-            c.Id, c.FullName, c.Email, c.Phone, c.IsAdmin, c.IsActive, c.CreatedAt, c.DeletedAt,
+            c.Id, c.FullName, c.Email, c.Phone, c.IsAdmin, c.IsActive, c.CreatedAt, c.DeletedAt, c.EmailConfirmedAt,
             OrderCount = db.Letters.Count(l => l.CustomerId == c.Id && RevenueStatuses.Contains(l.Status)),
             TotalSpent = db.Letters
                 .Where(l => l.CustomerId == c.Id && RevenueStatuses.Contains(l.Status))
@@ -214,7 +218,8 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
         return rows.Select(r => new CustomerRowDto(
                 r.Id, r.FullName, r.Email.Value, r.Phone.ToString(), r.IsAdmin, r.IsActive,
                 r.OrderCount, r.TotalSpent, r.Points, r.CreatedAt,
-                r.AcquisitionChannel, r.ReferralCode, r.ReferredByCustomerId, r.ReferredByName, r.ReferredCount, r.DeletedAt is not null))
+                r.AcquisitionChannel, r.ReferralCode, r.ReferredByCustomerId, r.ReferredByName, r.ReferredCount, r.DeletedAt is not null,
+                r.EmailConfirmedAt is not null))
             .ToList();
     }
 

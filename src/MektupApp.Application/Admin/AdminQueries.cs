@@ -59,7 +59,9 @@ public sealed record CustomerSearchCriteria(
     AcquisitionChannel? Channel = null,
     Guid? ReferredBy = null,
     int Page = 1,
-    int PageSize = 20);
+    int PageSize = 20,
+    /// <summary>true: yalnızca e-posta onay kodunu girmemiş (onaysız) üyeler.</summary>
+    bool UnconfirmedOnly = false);
 
 public sealed record CustomerRowDto(
     Guid Id,
@@ -77,7 +79,8 @@ public sealed record CustomerRowDto(
     Guid? ReferredById,
     string? ReferredByName,
     int ReferredCount,
-    bool IsDeleted = false);
+    bool IsDeleted = false,
+    bool IsEmailConfirmed = true);
 
 public interface IAdminQueries
 {
