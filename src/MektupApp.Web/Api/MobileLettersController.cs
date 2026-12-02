@@ -130,7 +130,13 @@ public sealed record QuoteApiDto(
     bool BankTransferAvailable = false,
     decimal BankTransferPercent = 0,
     decimal BankTransferDiscount = 0,
-    BankAccountApiDto? BankAccount = null);
+    BankAccountApiDto? BankAccount = null)
+{
+    /// <summary>KDV oranı (yüzde); 0 ise KDV kalemi yok.</summary>
+    public decimal VatPercent { get; init; }
+    /// <summary>İndirimler sonrası tutara eklenen KDV (ayrı kalem).</summary>
+    public decimal VatAmount { get; init; }
+}
 
 public sealed record PayRequest(PaymentMethod Method, bool UsePoints, string? Coupon);
 
@@ -284,7 +290,11 @@ public sealed class MobileLettersController(
             q.BalanceValue, q.AmountToPay, q.PointsToEarn, q.LoyaltyEnabled, q.MobilePaymentAvailable, q.ProviderLabel,
             q.ProviderIsSimulation, q.CouponCode, q.CouponApplied, couponMessage,
             q.BankTransferAvailable, decimal.Round(q.BankTransferRate * 100, 2), q.BankTransferDiscount,
-            bank is null ? null : new BankAccountApiDto(bank.BankName, bank.AccountHolder, bank.IbanDisplay, bank.Note, bank.ValidDays));
+            bank is null ? null : new BankAccountApiDto(bank.BankName, bank.AccountHolder, bank.IbanDisplay, bank.Note, bank.ValidDays))
+        {
+            VatPercent = decimal.Round(q.VatRate * 100, 2),
+            VatAmount = q.VatAmount
+        };
     }
 
     /// <summary>

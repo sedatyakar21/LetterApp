@@ -241,6 +241,8 @@ class PaymentStepState extends State<PaymentStep> {
             if (q.method == 'BankTransfer' && q.bankTransferDiscount > 0)
               InfoRow('🏦 Havale / EFT indirimi (%${number(q.bankTransferPercent)})', '−${money(q.bankTransferDiscount)}',
                   valueColor: Brand.success),
+            // KDV indirimlerden sonraki tutara eklenir; MektupPuan KDV dahil tutardan düşer.
+            if (q.vatAmount > 0) InfoRow('KDV (%${number(q.vatPercent)})', money(q.vatAmount)),
             if (q.pointsDiscount > 0)
               InfoRow('MektupPuan (${number(q.pointsUsed)} puan)', '−${money(q.pointsDiscount)}', valueColor: Brand.success),
             const Divider(height: 20),
@@ -305,7 +307,7 @@ class PaymentStepState extends State<PaymentStep> {
     ]);
   }
 
-  /// Ön bilgilendirme formu ve mesafeli satış sözleşmesi (yönetim panelinden girilen metinler, sitede açılır).
+  /// Mesafeli satış sözleşmesi ile iptal ve iade koşulları (yönetim panelinden girilen metinler, sitede açılır).
   Widget _legalNotice() {
     final base = AppScope.read(context).api.client.baseUrl;
     TextSpan link(String text, String slug) => TextSpan(
@@ -317,10 +319,10 @@ class PaymentStepState extends State<PaymentStep> {
     return Text.rich(
       TextSpan(style: TextStyle(color: Brand.muted, fontSize: 12), children: [
         const TextSpan(text: 'Ödemeyi tamamlayarak '),
-        link('Ön Bilgilendirme Formu', 'on-bilgilendirme-formu'),
-        const TextSpan(text: '\'nu ve '),
         link('Mesafeli Satış Sözleşmesi', 'mesafeli-satis-sozlesmesi'),
-        const TextSpan(text: '\'ni okuduğunuzu ve kabul ettiğinizi onaylarsınız.'),
+        const TextSpan(text: '\'ni ve '),
+        link('İptal ve İade Koşulları', 'iptal-ve-iade-kosullari'),
+        const TextSpan(text: '\'nı okuduğunuzu ve kabul ettiğinizi onaylarsınız.'),
       ]),
     );
   }

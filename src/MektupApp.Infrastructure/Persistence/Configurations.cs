@@ -271,6 +271,7 @@ internal sealed class PricingSettingsConfiguration : IEntityTypeConfiguration<Pr
             p.Property(x => x.ColoredEnvelope).HasColumnName("ColoredEnvelope").HasPrecision(10, 2);
             p.Property(x => x.Scent).HasColumnName("Scent").HasPrecision(10, 2);
             p.Property(x => x.MobilePaymentSurchargeRate).HasColumnName("MobilePaymentSurchargeRate").HasPrecision(5, 4);
+            p.Property(x => x.VatRate).HasColumnName("VatRate").HasPrecision(5, 4);
         });
     }
 }

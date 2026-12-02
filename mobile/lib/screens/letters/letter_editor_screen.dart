@@ -23,7 +23,7 @@ class EditorOutcome {
   final bool checkout;
 }
 
-/// Mektup Yaz / Düzenle: Mektup → Ekstralar → İletişim (alıcı + gönderen) → Kontrol → Ödeme (sitedeki sekmelerle aynı).
+/// Mektup Yaz / Düzenle: Mektup → Ekstralar → Bilgiler (alıcı + gönderen) → Kontrol → Ödeme (sitedeki sekmelerle aynı).
 class LetterEditorScreen extends StatefulWidget {
   const LetterEditorScreen({super.key, this.letter});
   final Letter? letter;
@@ -33,8 +33,8 @@ class LetterEditorScreen extends StatefulWidget {
 }
 
 class _LetterEditorScreenState extends State<LetterEditorScreen> {
-  // Sitedeki sekmelerle aynı sıra: mektup → ekstralar → iletişim bilgileri (alıcı + gönderen) → kontrol → ödeme.
-  static const _steps = ['Mektup', 'Ekstralar', 'İletişim', 'Kontrol', 'Ödeme'];
+  // Sitedeki sekmelerle aynı sıra: mektup → ekstralar → bilgiler (alıcı + gönderen) → kontrol → ödeme.
+  static const _steps = ['Mektup', 'Ekstralar', 'Bilgiler', 'Kontrol', 'Ödeme'];
   static const _contentIndex = 0, _recipientIndex = 2, _senderIndex = 2, _reviewIndex = 3, _paymentIndex = 4;
   final _paymentKey = GlobalKey<PaymentStepState>();
 
@@ -502,14 +502,14 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       // Kağıt ve zarf rengi mektubun hemen üstünde (sitedeki formla aynı): kâğıdın rengi yazarken görülür.
       SectionCard(
         title: 'Kâğıt rengi',
-        trailing: Text('Renkli: +${money(p.coloredPaper)}', style: TextStyle(color: Brand.muted, fontSize: 12)),
+        trailing: Text('Renkli: +${money(p.coloredPaper)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
         child: _chips(s.paperColors, _draft.paper, (v) => _draft.paper = v,
             avatar: (v) => Swatch(LetterLook.paperColor(v))),
       ),
       const SizedBox(height: 12),
       SectionCard(
         title: 'Zarf rengi',
-        trailing: Text('Renkli: +${money(p.coloredEnvelope)}', style: TextStyle(color: Brand.muted, fontSize: 12)),
+        trailing: Text('Renkli: +${money(p.coloredEnvelope)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
         child: _chips(s.envelopeColors, _draft.envelope, (v) => _draft.envelope = v,
             avatar: (v) => Swatch(LetterLook.envelope[v] ?? Colors.white)),
       ),
@@ -595,13 +595,13 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
                   padding: const EdgeInsets.only(right: 6),
                   child: Icon(Icons.description_outlined, size: 16, color: Brand.muted.withValues(alpha: 0.9)),
                 )),
-            TextSpan(text: '$pages sayfa${pages > 1 ? ' (+${money((pages - 1) * s.prices.extraPage)})' : ''}'),
+            TextSpan(text: '$pages sayfa${pages > 1 ? ' (+${money((pages - 1) * s.prices.extraPage)}${s.prices.vat})' : ''}'),
           ])),
           Text('${_content.text.length} / ${s.maxContentLength}', style: TextStyle(color: Brand.muted, fontSize: 12)),
         ],
       ),
       const SizedBox(height: 4),
-      Text('İlk sayfa fiyata dahildir; her ek sayfa ${money(s.prices.extraPage)}.',
+      Text('İlk sayfa fiyata dahildir; her ek sayfa ${money(s.prices.extraPage)}${s.prices.vat}.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
       // Sitede kalın / italik / renk verilmiş mektup: uygulamada metin değişirse bu biçim kalkar (sunucu kuralı).
       if (widget.letter?.contentFormatted != null) ...[
@@ -661,7 +661,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionCard(
         title: 'Koku',
-        trailing: Text('+${money(p.scent)}', style: TextStyle(color: Brand.muted, fontSize: 12)),
+        trailing: Text('+${money(p.scent)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
         child: Wrap(spacing: 8, runSpacing: 8, children: [
           ChoiceChip(
             label: const Text('Kokusuz'),
@@ -681,7 +681,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       if (_postcardOptions(s).isNotEmpty) ...[
         SectionCard(
           title: 'Kartpostal',
-          trailing: Text('her biri +${money(p.postcard)}', style: TextStyle(color: Brand.muted, fontSize: 12)),
+          trailing: Text('her biri +${money(p.postcard)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
           child: _postcardPicker(s),
         ),
       ],
@@ -811,7 +811,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       title: 'Fotoğraf ve belge',
       trailing: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('📷 Fotoğraflar · her biri +${money(p.photo)} · en fazla ${s.maxPhotos}',
+        Text('📷 Fotoğraflar · her biri +${money(p.photo)}${p.vat} · en fazla ${s.maxPhotos}',
             style: TextStyle(color: Brand.muted, fontSize: 13)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -869,7 +869,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
           ),
         ]),
         const Divider(height: 24),
-        Text('📄 Belgeler · her biri +${money(p.document)} · en fazla ${s.maxDocuments} · PDF, JPG, PNG',
+        Text('📄 Belgeler · her biri +${money(p.document)}${p.vat} · en fazla ${s.maxDocuments} · PDF, JPG, PNG',
             style: TextStyle(color: Brand.muted, fontSize: 13)),
         for (final d in _documents)
           ListTile(
@@ -963,7 +963,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       Text(
         count == 0
             ? 'Birden fazla seçebilirsiniz (en fazla ${s.maxPostcards}). İstemiyorsanız hiçbirini seçmeyin.'
-            : '$count kartpostal seçildi · ${money(s.prices.postcard * count)}',
+            : '$count kartpostal seçildi · ${money(s.prices.postcard * count)}${s.prices.vat}',
         style: TextStyle(color: count == 0 ? Brand.muted : Brand.navy, fontSize: 13, fontWeight: count == 0 ? null : FontWeight.w600),
       ),
       if (count > 0)

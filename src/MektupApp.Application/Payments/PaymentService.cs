@@ -45,7 +45,12 @@ public sealed record PaymentRowDto(
     decimal? RefundedAmount,
     string? RefundError,
     DateTime CreatedAt,
-    DateTime? CompletedAt);
+    DateTime? CompletedAt)
+{
+    /// <summary>Tutara dahil KDV ve oranı.</summary>
+    public decimal VatAmount { get; init; }
+    public decimal VatRate { get; init; }
+}
 
 /// <summary>Havale / EFT talimatı: hesap bilgileri, gönderilecek tutar, açıklamaya yazılacak sipariş no ve son gün.</summary>
 public sealed record BankTransferInstructionsDto(string BankName, string AccountHolder, string Iban, decimal Amount,
@@ -100,6 +105,7 @@ public sealed class PaymentService(
             quote.AmountToPay, quote.PointsUsed, quote.PointsDiscount, quote.PointsToEarn, referrerId, referralPoints,
             quote.Campaign);
         payment.SetBankTransferDiscount(quote.BankTransferDiscount);
+        payment.SetVat(quote.VatRate, quote.VatAmount);
         payments.Add(payment);
 
         // Puan, ödeme başlarken ayrılır: aynı puan iki ayrı ödemede kullanılamaz.
@@ -276,7 +282,8 @@ public sealed class PaymentService(
     public async Task<IReadOnlyList<PaymentRowDto>> ListForLetterAsync(Guid letterId, CancellationToken ct = default) =>
         (await payments.ListForLetterAsync(letterId, ct))
             .Select(p => new PaymentRowDto(p.MerchantOid, p.Provider, p.Method, p.Status, p.Amount, p.PaidTotal, p.PointsUsed,
-                p.FailureReason, p.IsTest, p.RefundStatus, p.RefundedAmount, p.RefundError, p.CreatedAt, p.CompletedAt))
+                p.FailureReason, p.IsTest, p.RefundStatus, p.RefundedAmount, p.RefundError, p.CreatedAt, p.CompletedAt)
+            { VatAmount = p.VatAmount, VatRate = p.VatRate })
             .ToList();
 
     // ---------------- yardımcılar ----------------

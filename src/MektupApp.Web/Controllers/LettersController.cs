@@ -261,6 +261,7 @@ public class LettersController(LetterService letters, AccountService accounts, P
                 couponMessage = CouponMessage(q),
                 q.UsePoints, q.PointsBalance, q.BalanceValue, q.PointValue, q.PointsUsed, q.PointsDiscount,
                 q.Total, q.AmountToPay, q.PointsToEarn,
+                vatPercent = decimal.Round(q.VatRate * 100, 2), q.VatAmount, q.GrossTotal,
                 pointsToEarnValue = decimal.Round(q.PointsToEarn * q.PointValue, 2),
                 q.LoyaltyEnabled, q.ProviderIsSimulation
             });

@@ -28,6 +28,12 @@ class Prices {
   double get coloredEnvelope => _d(json['coloredEnvelope']);
   double get scent => _d(json['scent']);
   double get mobileSurchargeRate => _d(json['mobilePaymentSurchargeRate']);
+
+  /// KDV oranı (0,20 = %20); fiyatlar KDV hariçtir.
+  double get vatRate => _d(json['vatRate'] ?? 0);
+
+  /// Fiyatın yanına yazılan ek: KDV oranı girildiyse " + KDV".
+  String get vat => vatRate > 0 ? ' + KDV' : '';
 }
 
 class Support {
@@ -577,6 +583,8 @@ class Quote {
         bankTransferAvailable = j['bankTransferAvailable'] as bool? ?? false,
         bankTransferPercent = _d(j['bankTransferPercent'] ?? 0),
         bankTransferDiscount = _d(j['bankTransferDiscount'] ?? 0),
+        vatPercent = _d(j['vatPercent'] ?? 0),
+        vatAmount = _d(j['vatAmount'] ?? 0),
         bankAccount = j['bankAccount'] == null ? null : BankAccount.fromJson(j['bankAccount'] as Map<String, dynamic>);
 
   final String method, providerLabel;
@@ -586,6 +594,9 @@ class Quote {
   final bool usePoints, loyaltyEnabled, mobilePaymentAvailable, providerIsSimulation, couponApplied;
   final bool bankTransferAvailable;
   final double bankTransferPercent, bankTransferDiscount;
+
+  /// KDV oranı (yüzde) ve indirimler sonrası tutara eklenen KDV; 0 ise kalem gösterilmez.
+  final double vatPercent, vatAmount;
   final BankAccount? bankAccount;
 
   double get subtotal => lines.fold(0, (s, l) => s + l.amount);

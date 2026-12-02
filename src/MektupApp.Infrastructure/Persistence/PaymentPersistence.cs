@@ -30,6 +30,8 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
                      nameof(Payment.CampaignDiscount) })
             b.Property(money).HasPrecision(10, 2);
         b.Property(p => p.BankTransferDiscount).HasPrecision(10, 2);
+        b.Property(p => p.VatAmount).HasPrecision(10, 2);
+        b.Property(p => p.VatRate).HasPrecision(5, 4);
         b.Property(p => p.CampaignTitle).HasMaxLength(120);
         b.Ignore(p => p.IsBankTransfer);
 

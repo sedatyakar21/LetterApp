@@ -236,6 +236,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       const Divider(height: 16),
                       InfoRow('🎁 ${q.campaignTitle ?? 'Kampanya'}', '−${money(q.campaignDiscount)}', valueColor: Brand.success),
                     ],
+                    if (q.vatAmount > 0) InfoRow('KDV (%${number(q.vatPercent)})', money(q.vatAmount)),
                     if (q.pointsDiscount > 0)
                       InfoRow('MektupPuan (${number(q.pointsUsed)} puan)', '−${money(q.pointsDiscount)}', valueColor: Brand.success),
                     const Divider(height: 20),

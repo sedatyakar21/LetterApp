@@ -5,7 +5,7 @@
     ViewData["Title"] = "Sıkça Sorulan Sorular";
     // Fiyat satırında yönetim panelinden girilen aktif kokular listelenir.
     var scentNames = string.Join(", ", (await ScentCatalog.ListActiveAsync()).Select(s => s.Name.ToLower(new System.Globalization.CultureInfo("tr-TR"))));
-    Money M(decimal v) => new(v);
+    string M(decimal v) => new Money(v) + PriceText.Vat(Model);
     var faqs = new (string Q, string A)[]
     {
         ("BiMektubum nedir?", "Online olarak yazdığınız mektubu basıp zarflayan ve kayıtlı posta ile alıcıya ulaştıran bir hizmettir."),
@@ -38,7 +38,7 @@
     </div>
 
     <h2 class="h4" data-reveal>Fiyatlandırma</h2>
-    <p class="text-muted">Fiyat, seçtiğiniz özelliklere göre otomatik hesaplanır ve ödeme öncesinde size satır satır gösterilir.</p>
+    <p class="text-muted">Fiyat, seçtiğiniz özelliklere göre otomatik hesaplanır ve ödeme öncesinde size satır satır gösterilir.@(Model.VatRate > 0 ? $" Fiyatlara KDV dahil değildir; ödeme adımında %{Model.VatRate * 100:0.##} KDV ayrı kalem olarak eklenir." : "")</p>
     <table class="table" data-reveal>
         <tbody>
             <tr><td>Mektup (1 sayfa, zarf ve kayıtlı posta dahil)</td><td class="text-end">@M(Model.BasePrice)</td></tr>

@@ -109,6 +109,17 @@ public sealed class Payment : AggregateRoot
         BankTransferDiscount = decimal.Round(discount, 2);
     }
 
+    /// <summary>Tutara dahil KDV ve oranı (ödeme anında sabitlenir).</summary>
+    public decimal VatAmount { get; private set; }
+    public decimal VatRate { get; private set; }
+
+    public void SetVat(decimal rate, decimal amount)
+    {
+        if (rate is < 0 or > 1 || amount < 0) throw new DomainException("Geçersiz KDV.");
+        VatRate = rate;
+        VatAmount = decimal.Round(amount, 2);
+    }
+
     /// <summary>Sağlayıcı ödemenin alındığını bildirdi. Eksik tahsilat kabul edilmez.</summary>
     public void Succeed(decimal paidTotal, bool isTest)
     {

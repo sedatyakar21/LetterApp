@@ -169,6 +169,12 @@ public sealed record QuoteDto(
     public decimal BankTransferRate { get; init; }
     /// <summary>Seçilen yöntem Havale / EFT ise uygulanan indirim (kampanyadan sonra, puandan önce).</summary>
     public decimal BankTransferDiscount { get; init; }
+    /// <summary>KDV oranı (0,20 = %20); 0 ise KDV kalemi gösterilmez.</summary>
+    public decimal VatRate { get; init; }
+    /// <summary>İndirimler sonrası tutara eklenen KDV (ayrı kalem).</summary>
+    public decimal VatAmount { get; init; }
+    /// <summary>İndirimsiz, KDV dahil toplam (indirim varsa üstü çizili "ara toplam").</summary>
+    public decimal GrossTotal { get; init; }
 }
 
 public sealed record TrackingResultDto(string TrackingCode, string RecipientInitials, string City, LetterStatus Status, IReadOnlyList<StatusChangeDto> History);

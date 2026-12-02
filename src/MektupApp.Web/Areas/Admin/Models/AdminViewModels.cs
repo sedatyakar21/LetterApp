@@ -128,6 +128,10 @@ public sealed class PricingFormViewModel
     [Display(Name = "Mobil ödeme farkı (%)")]
     public decimal MobileSurchargePercent { get; set; }
 
+    [Range(0, 100, ErrorMessage = "0 ile 100 arasında bir oran girin.")]
+    [Display(Name = "KDV oranı (%)")]
+    public decimal VatPercent { get; set; }
+
     public DateTime? UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
 
@@ -141,7 +145,8 @@ public sealed class PricingFormViewModel
         ColoredPaper = ColoredPaper,
         ColoredEnvelope = ColoredEnvelope,
         Scent = Scent,
-        MobilePaymentSurchargeRate = MobileSurchargePercent / 100m
+        MobilePaymentSurchargeRate = MobileSurchargePercent / 100m,
+        VatRate = VatPercent / 100m
     };
 
     public static PricingFormViewModel From(PriceList p, DateTime updatedAt, string? updatedBy) => new()
@@ -155,6 +160,7 @@ public sealed class PricingFormViewModel
         ColoredEnvelope = p.ColoredEnvelope,
         Scent = p.Scent,
         MobileSurchargePercent = p.MobilePaymentSurchargeRate * 100m,
+        VatPercent = p.VatRate * 100m,
         UpdatedAt = updatedAt == DateTime.MinValue ? null : updatedAt,
         UpdatedBy = updatedBy
     };

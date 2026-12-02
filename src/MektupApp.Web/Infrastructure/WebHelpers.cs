@@ -16,6 +16,12 @@ public static class ClaimsPrincipalExtensions
                    ?? throw new InvalidOperationException("Kullanıcı oturum açmamış."));
 }
 
+public static class PriceText
+{
+    /// <summary>Fiyatlar KDV hariç girildiyse (oran &gt; 0) fiyatın yanına yazılan ek: " + KDV".</summary>
+    public static string Vat(MektupApp.Domain.Letters.PriceList prices) => prices.VatRate > 0 ? " + KDV" : "";
+}
+
 public static class EnumExtensions
 {
     public static string DisplayName(this Enum value) =>

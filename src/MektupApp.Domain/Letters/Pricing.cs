@@ -15,6 +15,11 @@ public sealed record PriceList
     public decimal ColoredEnvelope { get; init; } = 15m;
     public decimal Scent { get; init; } = 40m;
     public decimal MobilePaymentSurchargeRate { get; init; } = 0.30m;
+    /// <summary>KDV oranı (0,20 = %20). Fiyatlar KDV hariç girilir; KDV ödeme özetinde ayrı kalem olarak eklenir. 0: KDV eklenmez.</summary>
+    public decimal VatRate { get; init; }
+
+    /// <summary>Verilen (indirimler sonrası) tutarın KDV'si, kuruşa yuvarlanmış.</summary>
+    public decimal VatFor(decimal amount) => amount <= 0 ? 0 : decimal.Round(amount * VatRate, 2, MidpointRounding.AwayFromZero);
 
     public void Validate()
     {
@@ -23,6 +28,8 @@ public sealed record PriceList
             throw new DomainException("Ek ücretler negatif olamaz.");
         if (MobilePaymentSurchargeRate is < 0 or > 1)
             throw new DomainException("Mobil ödeme farkı %0 ile %100 arasında olmalıdır.");
+        if (VatRate is < 0 or > 1)
+            throw new DomainException("KDV oranı %0 ile %100 arasında olmalıdır.");
     }
 }
 

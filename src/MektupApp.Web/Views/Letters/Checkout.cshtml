@@ -48,6 +48,10 @@
             {
                 <tr class="text-success"><td>🏦 Havale / EFT indirimi <span class="small">(%@((q.BankTransferRate * 100).ToString("0.##")))</span></td><td class="text-end">−@(new Money(q.BankTransferDiscount))</td></tr>
             }
+            @if (q.VatAmount > 0)
+            {
+                <tr><td>KDV <span class="small">(%@((q.VatRate * 100).ToString("0.##")))</span></td><td class="text-end">@(new Money(q.VatAmount))</td></tr>
+            }
             @if (q.PointsUsed > 0)
             {
                 <tr class="text-success"><td>MektupPuan kullanımı <span class="small">(@q.PointsUsed.ToString("N2") puan)</span></td><td class="text-end">−@(new Money(q.PointsDiscount))</td></tr>
@@ -56,7 +60,7 @@
         <tfoot>
             @if (q.Campaign is not null || q.PointsUsed > 0 || q.BankTransferDiscount > 0)
             {
-                <tr class="text-muted small"><td>Ara toplam</td><td class="text-end text-decoration-line-through">@(new Money(q.Total))</td></tr>
+                <tr class="text-muted small"><td>Ara toplam</td><td class="text-end text-decoration-line-through">@(new Money(q.GrossTotal))</td></tr>
             }
             <tr class="fw-bold fs-5"><td>Ödenecek tutar</td><td class="text-end">@(new Money(q.AmountToPay))</td></tr>
         </tfoot>
@@ -156,8 +160,8 @@
 
     <p class="small text-muted">
         Ödemeyi tamamlayarak
-        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.PreInformationSlug" target="_blank">Ön Bilgilendirme Formu</a>'nu ve
-        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.DistanceSalesSlug" target="_blank">Mesafeli Satış Sözleşmesi</a>'ni
+        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.DistanceSalesSlug" target="_blank">Mesafeli Satış Sözleşmesi</a>'ni ve
+        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.CancellationSlug" target="_blank">İptal ve İade Koşulları</a>'nı
         okuduğunuzu ve kabul ettiğinizi onaylarsınız.
     </p>
     <form asp-action="Pay" asp-route-id="@l.Id" method="post">

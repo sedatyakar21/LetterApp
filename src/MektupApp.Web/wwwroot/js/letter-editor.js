@@ -197,7 +197,11 @@
         return lines;
     }
 
-    const estimate = (pages) => priceLines(pages).reduce((sum, l) => sum + l[1], 0);
+    // Tahmini tutar KDV dahil (fiyatlar KDV hariç; oran yönetimdeki Fiyatlar ekranından).
+    const estimate = (pages) => {
+        const net = priceLines(pages).reduce((sum, l) => sum + l[1], 0);
+        return net + Math.round(net * (cfg.prices.vatRate || 0) * 100) / 100;
+    };
 
     const selectedText = (name) => { const s = field(name); return s?.selectedOptions[0]?.text ?? ""; };
 
@@ -346,7 +350,7 @@
     }
 
     // ---------------- Adımlar (sekmeler) ----------------
-    // 1 Mektup → 2 Ekstralar → 3 İletişim bilgileri → 4 Kontrol → 5 Ödeme. "Devam et" o adımı doğrular; geri her zaman dönülebilir.
+    // 1 Mektup → 2 Ekstralar → 3 Bilgiler → 4 Kontrol → 5 Ödeme. "Devam et" o adımı doğrular; geri her zaman dönülebilir.
     const stepEls = [...form.querySelectorAll(".wizard-step")];
     const tabEls = [...form.querySelectorAll("[data-step-tab]")];
     let current = 1;
@@ -642,10 +646,12 @@
         if (q.campaign) rows.push(row(`🎉 Kampanya: ${q.campaign.title}${q.couponApplied ? ` (kupon ${q.couponCode})` : ""}`, `−${money(q.campaign.discount)}`, "text-success"));
         if (bank && q.bankTransferDiscount > 0)
             rows.push(row(`🏦 Havale / EFT indirimi (%${q.bankTransferPercent.toLocaleString("tr-TR")})`, `−${money(q.bankTransferDiscount)}`, "text-success"));
+        // KDV indirimlerden sonraki tutara eklenir; MektupPuan KDV dahil tutardan düşer.
+        if (q.vatAmount > 0) rows.push(row(`KDV (%${q.vatPercent.toLocaleString("tr-TR")})`, money(q.vatAmount)));
         if (q.pointsUsed > 0) rows.push(row(`MektupPuan (${q.pointsUsed.toLocaleString("tr-TR")} puan)`, `−${money(q.pointsDiscount)}`, "text-success"));
         $("payLines").replaceChildren(...rows);
         $("paySubtotalRow").classList.toggle("d-none", !(q.campaign || q.pointsUsed > 0 || (bank && q.bankTransferDiscount > 0)));
-        $("paySubtotal").textContent = money(q.total);
+        $("paySubtotal").textContent = money(q.grossTotal ?? q.total);
         $("payTotal").textContent = money(q.amountToPay);
 
         const message = $("payCouponMessage");

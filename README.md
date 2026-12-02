@@ -281,7 +281,7 @@ Web'deki mektup editörü seçili metne **kalın**, *italik*, altı çizili ve m
 Yönetim panelindeki **📜 Sözleşmeler** ekranından Markdown olarak girilir (önizlemeli), sitede `/sozlesme/{adres}` sayfasında yayınlanır; tüm liste `/sozlesmeler`. Alt bilgide "Alt bilgide göster" işaretli yayındaki belgeler listelenir. İçerik her değiştiğinde sürüm numarası artar.
 
 - **Sistem belgeleri** (ilk açılışta taslak yer tutucu metinle oluşturulur; adresleri sabit, silinemez): Üyelik Sözleşmesi, Mesafeli Satış Sözleşmesi, Ön Bilgilendirme Formu, İptal ve İade Koşulları, KVKK Aydınlatma Metni, Gizlilik ve Çerez Politikası. Yeni belgeler de eklenebilir.
-- Kayıt formu üyelik sözleşmesine, ödeme adımı (web ve mobil) ön bilgilendirme formu ve mesafeli satış sözleşmesine bağlantı verir. Eski `/uyelik-sozlesmesi` adresi yeni sayfaya yönlenir.
+- Kayıt formu üyelik sözleşmesi, KVKK aydınlatma metni ve gizlilik ve çerez politikası için ayrı onay kutuları içerir; ödeme adımı (web ve mobil) mesafeli satış sözleşmesi ile iptal ve iade koşullarına bağlantı verir. Eski `/uyelik-sozlesmesi` adresi yeni sayfaya yönlenir.
 
 ### Çerez yönetimi (KVKK)
 
@@ -291,6 +291,10 @@ Siteye ilk girişte alttaki bildirimde aynı boyut ve görünümde üç düğme 
 - **Zorunlu:** oturum, form güvenliği, işlem mesajı, Google girişi, tercih kaydı. **İşlevsel (izinle):** girişin tarayıcı kapanınca da hatırlanması (14 gün) ve görünüm seçimi. İzin geri alınırsa kalıcı giriş çerezi oturumluk olur, kayıtlı görünüm seçimi silinir.
 - Çerez listesi Gizlilik ve Çerez Politikası sayfasının altına kendiliğinden eklenir.
 - **Yeni çerez / izleme kodu eklerken** (ör. Google Analytics, Meta Pixel): `CookieConsent.Categories`'e kategori ekleyin, `Version`'ı artırın (herkese yeniden sorulur) ve kodu yalnızca izin varsa yükleyin (`bmCookies.allows`, `bm:consent` olayı).
+
+### KDV
+
+Yönetim → **Fiyatlar** ekranındaki **KDV oranı (%)** ile fiyatlar KDV hariç kabul edilir. Ödeme özetinde kampanya ve havale indiriminden sonraki tutara KDV ayrı kalem olarak eklenir (kuruşa yuvarlanır); MektupPuan KDV dahil tutardan düşer. Mobil ödeme farkı da KDV matrahına dahildir. Ödemedeki KDV tutarı ve oranı `Payments` tablosunda saklanır ve sipariş detayında gösterilir. 0 girilirse KDV kalemi çıkmaz (varsayılan).
 
 ### Havale / EFT ile ödeme
 

@@ -57,8 +57,12 @@ public sealed class CheckoutCalculator(
         var bankDiscount = method == PaymentMethod.BankTransfer && bank.IsAvailable ? bank.DiscountFor(afterCampaign) : 0;
         var afterBankDiscount = afterCampaign - bankDiscount;
 
-        var redemption = usePoints ? settings.Redeem(afterBankDiscount, balance) : default;
-        var amountToPay = afterBankDiscount - redemption.Discount;
+        // KDV: fiyatlar KDV hariçtir; indirimlerden sonraki tutara eklenir. MektupPuan KDV dahil tutardan düşer (ödeme aracı).
+        var vat = prices.VatFor(afterBankDiscount);
+        var withVat = afterBankDiscount + vat;
+
+        var redemption = usePoints ? settings.Redeem(withVat, balance) : default;
+        var amountToPay = withVat - redemption.Discount;
 
         var quote = new QuoteDto(
             letter.Id, method,
@@ -85,7 +89,10 @@ public sealed class CheckoutCalculator(
                                                  && !c.IsEligible(who, today)),
             BankTransferAvailable = bank.IsAvailable,
             BankTransferRate = bank.DiscountRate,
-            BankTransferDiscount = bankDiscount
+            BankTransferDiscount = bankDiscount,
+            VatRate = prices.VatRate,
+            VatAmount = vat,
+            GrossTotal = price.Total.Amount + prices.VatFor(price.Total.Amount)
         };
         return (quote, account);
     }

@@ -886,6 +886,11 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                                 .HasPrecision(10, 2)
                                 .HasColumnType("decimal(10,2)")
                                 .HasColumnName("Scent");
+
+                            b1.Property<decimal>("VatRate")
+                                .HasPrecision(5, 4)
+                                .HasColumnType("decimal(5,4)")
+                                .HasColumnName("VatRate");
                         });
 
                     b.HasKey("Id");
@@ -1306,6 +1311,14 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("VatRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
 
                     b.HasKey("Id");
 

@@ -10,8 +10,8 @@
     var scents = ((IReadOnlyList<MektupApp.Application.Scents.ScentDto>?)ViewBag.Scents ?? []).ToList();
     if (Model.ScentId is { } scentId && Model.ScentName is not null && scents.All(s => s.Id != scentId))
         scents.Add(new(scentId, Model.ScentName, false, int.MaxValue));
-    // Adımlar (mobil uygulamadakiyle aynı): mektup → ekstralar → iletişim bilgileri → kontrol → ödeme.
-    var steps = new[] { "Mektup", "Ekstralar", "İletişim Bilgileri", "Kontrol", "Ödeme" };
+    // Adımlar (mobil uygulamadakiyle aynı): mektup → ekstralar → bilgiler (alıcı ve gönderen) → kontrol → ödeme.
+    var steps = new[] { "Mektup", "Ekstralar", "Bilgiler", "Kontrol", "Ödeme" };
 }
 
 <div class="container py-4">
@@ -131,7 +131,7 @@
                                     <option value="@s.Id" selected="@(Model.ScentId == s.Id)">@s.Name</option>
                                 }
                             </select>
-                            <div class="form-text">Koku +@prices.Scent.ToString("N2") ₺</div>
+                            <div class="form-text">Koku +@prices.Scent.ToString("N2") ₺@PriceText.Vat(prices)</div>
                             @if (Model.ScentName is not null) { <input type="hidden" asp-for="ScentName" /> }
 
                             @* Yönetim panelinden eklenen aktif kartpostallar, kategoriye göre; birden fazla seçilebilir (her biri ayrı ücretli). *@
@@ -144,7 +144,7 @@
                             @if (postcards.Count > 0)
                             {
                                 <fieldset class="mt-3" id="postcardPicker" data-max="@Letter.MaxPostcards">
-                                    <legend class="form-label small mb-0">Kartpostal <span class="text-muted">(her biri +@prices.Postcard.ToString("N2") ₺)</span></legend>
+                                    <legend class="form-label small mb-0">Kartpostal <span class="text-muted">(her biri +@prices.Postcard.ToString("N2") ₺@PriceText.Vat(prices))</span></legend>
                                     <div class="form-text mt-0 mb-1">
                                         Birden fazla seçebilirsiniz (en fazla @Letter.MaxPostcards). İstemiyorsanız hiçbirini seçmeyin.
                                         <span id="postcardCount" class="fw-semibold"></span>
@@ -182,7 +182,7 @@
                                  data-max-photo-bytes="@MektupApp.Application.Letters.LetterService.MaxPhotoBytes"
                                  data-max-document-bytes="@MektupApp.Application.Letters.LetterService.MaxDocumentBytes">
                                 <div class="d-flex justify-content-between align-items-baseline">
-                                    <div class="form-label small mb-1">📷 Fotoğraflar <span class="text-muted">(her biri +@prices.Photo.ToString("N2") ₺ · en fazla @Letter.MaxPhotos · JPG, PNG, WEBP, 5 MB)</span></div>
+                                    <div class="form-label small mb-1">📷 Fotoğraflar <span class="text-muted">(her biri +@prices.Photo.ToString("N2") ₺@PriceText.Vat(prices) · en fazla @Letter.MaxPhotos · JPG, PNG, WEBP, 5 MB)</span></div>
                                 </div>
                                 <div class="attach-list" id="photoList" aria-live="polite" data-gallery>
                                     @foreach (var p in Model.Photos)
@@ -198,7 +198,7 @@
                                     </label>
                                 </div>
 
-                                <div class="form-label small mb-1 mt-3">📄 Belgeler <span class="text-muted">(her biri +@prices.Document.ToString("N2") ₺ · en fazla @Letter.MaxDocuments · PDF, JPG, PNG, 10 MB; basılıp zarfa konur)</span></div>
+                                <div class="form-label small mb-1 mt-3">📄 Belgeler <span class="text-muted">(her biri +@prices.Document.ToString("N2") ₺@PriceText.Vat(prices) · en fazla @Letter.MaxDocuments · PDF, JPG, PNG, 10 MB; basılıp zarfa konur)</span></div>
                                 <ul class="list-group list-group-flush attach-docs" id="documentList" aria-live="polite">
                                     @foreach (var d in Model.Documents)
                                     {
@@ -220,7 +220,7 @@
                     </div>
                     <div class="wizard-nav">
                         <button type="button" class="btn btn-outline-secondary" data-step-prev>← Geri</button>
-                        <button type="button" class="btn btn-primary" data-step-next>Devam et: İletişim Bilgileri →</button>
+                        <button type="button" class="btn btn-primary" data-step-next>Devam et: Bilgiler →</button>
                     </div>
                 </section>
 
@@ -377,8 +377,8 @@
                                     <div class="alert alert-success small mt-3 mb-0 d-none" id="payEarn"></div>
                                     <p class="small text-muted mt-3 mb-0">
                                         Ödemeyi tamamlayarak
-                                        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.PreInformationSlug" target="_blank">Ön Bilgilendirme Formu</a>'nu ve
-                                        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.DistanceSalesSlug" target="_blank">Mesafeli Satış Sözleşmesi</a>'ni
+                                        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.DistanceSalesSlug" target="_blank">Mesafeli Satış Sözleşmesi</a>'ni ve
+                                        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.CancellationSlug" target="_blank">İptal ve İade Koşulları</a>'nı
                                         okuduğunuzu ve kabul ettiğinizi onaylarsınız.
                                     </p>
                                 </div>
@@ -428,7 +428,7 @@
                     <div class="card">
                         <div class="card-body">
                             <div class="d-flex justify-content-between">
-                                <span>Tahmini tutar <span class="text-muted small">(kart ile)</span></span>
+                                <span>Tahmini tutar <span class="text-muted small">(kart ile@(prices.VatRate > 0 ? ", KDV dahil" : ""))</span></span>
                                 <strong id="estimate">—</strong>
                             </div>
                             <div class="text-muted small">Fotoğraf: <span id="photoCountText">@Model.PhotoCount</span> adet · Belge: <span id="documentCountText">@Model.DocumentCount</span> adet. Kesin tutar ödeme adımında gösterilir.</div>
