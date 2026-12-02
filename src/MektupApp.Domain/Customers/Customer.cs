@@ -231,6 +231,8 @@ public interface ICustomerRepository
     Task<Customer?> GetByEmailAsync(Email email, CancellationToken ct = default);
     Task<Customer?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken ct = default);
     Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default);
+    /// <summary>Numara silinmemiş başka bir üyelikte kayıtlı mı? <paramref name="exceptCustomerId"/> hariç tutulur.</summary>
+    Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default);
     Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default);
     Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default);
     Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default);

@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Customers;
 using MektupApp.Application.Notifications;
@@ -46,6 +46,34 @@ public class RegistrationServiceTests
         Assert.Contains(c.DomainEvents, e => e is CustomerRegistered);
         Assert.Empty(_pending.Items); // bekleyen kayıt (şifre özeti dahil) silinir
         await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(p.Id, LastCode));
+    }
+
+    [Fact]
+    public async Task Phone_already_used_by_a_member_is_rejected()
+    {
+        await Service().ConfirmAsync((await Service().StartAsync(Form())).Id, LastCode);
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(Form("baska@example.com")));
+        Assert.Equal(AccountService.PhoneTaken, ex.Message);
+        Assert.Single(_customers.Items);
+    }
+
+    [Fact]
+    public async Task Phone_taken_while_waiting_for_code_is_rejected_on_confirm()
+    {
+        var first = await Service().StartAsync(Form("bir@example.com"));
+        var firstCode = LastCode;
+        await Service().ConfirmAsync((await Service().StartAsync(Form("iki@example.com"))).Id, LastCode);
+        await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(first.Id, firstCode));
+        Assert.Single(_customers.Items);
+    }
+
+    [Fact]
+    public async Task Phone_of_a_deleted_account_can_be_reused()
+    {
+        await Service().ConfirmAsync((await Service().StartAsync(Form())).Id, LastCode);
+        _customers.Items[0].DeleteAccount(DateTime.UtcNow);
+        await Service().ConfirmAsync((await Service().StartAsync(Form("yeni@example.com"))).Id, LastCode);
+        Assert.Equal(2, _customers.Items.Count);
     }
 
     [Fact]
@@ -139,6 +167,7 @@ public class RegistrationServiceTests
         public Task<Customer?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken ct = default) =>
             Task.FromResult(Items.FirstOrDefault(c => c.GoogleSubject == googleSubject));
         public Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Email == email));
+        public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Phone == phone && !c.IsDeleted && c.Id != exceptCustomerId));
         public Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default) =>
             Task.FromResult(Items.FirstOrDefault(c => c.ReferralCode == referralCode));
         public Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default) => Task.FromResult(false);

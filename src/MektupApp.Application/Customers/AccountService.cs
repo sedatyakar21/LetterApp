@@ -46,6 +46,7 @@ public sealed record ReferralInfoDto(string ReferralCode, int ReferredCount);
 public sealed class AccountService(ICustomerRepository customers, IPasswordHasher hasher, IUnitOfWork unitOfWork)
 {
     public const int MinPasswordLength = 8;
+    public const string PhoneTaken = "Bu cep telefonu numarası başka bir üyelikte kayıtlı.";
 
     /// <summary>E-postası doğrulanmış yeni üyeyi kaydeder (e-posta onayı: <see cref="RegistrationService"/>).</summary>
     internal async Task<AuthenticatedCustomer> AddNewAsync(Customer customer, DateOnly? birthDate, CancellationToken ct)
@@ -152,8 +153,11 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         if (await customers.EmailExistsAsync(email, ct))
             throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Şifrenizle giriş yapıp Hesabım sayfasından Google'ı bağlayabilirsiniz.");
 
+        var phone = new PhoneNumber(cmd.Phone);
+        if (await customers.PhoneExistsAsync(phone, ct: ct)) throw new AppException(PhoneTaken);
+
         var referrer = await FindReferrerAsync(cmd.Channel, cmd.ReferralCode, ct);
-        var customer = Customer.RegisterWithGoogle(cmd.FullName, email, new PhoneNumber(cmd.Phone), cmd.Identity.Subject,
+        var customer = Customer.RegisterWithGoogle(cmd.FullName, email, phone, cmd.Identity.Subject,
             cmd.Channel, referrer);
         return await AddNewAsync(customer, cmd.BirthDate, ct);
     }

@@ -41,6 +41,7 @@ public sealed class RegistrationService(
         var phone = new PhoneNumber(cmd.Phone);
         if (await customers.EmailExistsAsync(address, ct))
             throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var.");
+        await EnsurePhoneFreeAsync(phone, ct);
 
         var hash = hasher.Hash(cmd.Password);
         await ValidateAsync(() => Customer.Register(cmd.FullName, address, phone, hash, channel: cmd.Channel), cmd.Channel, cmd.ReferralCode, cmd.BirthDate, ct);
@@ -59,6 +60,7 @@ public sealed class RegistrationService(
         var phone = new PhoneNumber(cmd.Phone);
         if (await customers.EmailExistsAsync(address, ct))
             throw new AppException("Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Şifrenizle giriş yapıp Hesabım sayfasından Google'ı bağlayabilirsiniz.");
+        await EnsurePhoneFreeAsync(phone, ct);
 
         await ValidateAsync(() => Customer.RegisterWithGoogle(cmd.FullName, address, phone, cmd.Identity.Subject, cmd.Channel),
             cmd.Channel, cmd.ReferralCode, cmd.BirthDate, ct);
@@ -106,6 +108,8 @@ public sealed class RegistrationService(
         catch (AppException ex) { logger.LogInformation("Üyelik onayında referans no kullanılamadı: {Reason}", ex.Message); }
 
         var phone = new PhoneNumber(p.Phone);
+        // Kod beklerken numara başka bir üyelikte kullanılmaya başlamış olabilir.
+        await EnsurePhoneFreeAsync(phone, ct);
         var customer = p.GoogleSubject is { } subject
             ? Customer.RegisterWithGoogle(p.FullName, address, phone, subject, p.Channel, referrer)
             : Customer.Register(p.FullName, address, phone, p.PasswordHash ?? "", channel: p.Channel, referrer: referrer);
@@ -158,6 +162,12 @@ public sealed class RegistrationService(
         created.Close(DateTime.UtcNow);
         await unitOfWork.SaveChangesAsync(ct);
         throw new AppException("Onay e-postası şu an gönderilemedi. Adresinizi kontrol edip biraz sonra tekrar deneyin.");
+    }
+
+    private async Task EnsurePhoneFreeAsync(PhoneNumber phone, CancellationToken ct)
+    {
+        if (await customers.PhoneExistsAsync(phone, ct: ct))
+            throw new AppException(AccountService.PhoneTaken);
     }
 
     private static PendingRegistrationDto ToDto(PendingRegistration p) => new(p.Id, p.Email, p.ExpiresAt, p.RemainingAttempts);

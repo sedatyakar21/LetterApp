@@ -61,6 +61,7 @@ public sealed class ContactChangeService(
         catch (DomainException) { throw new AppException("Geçerli bir cep telefonu numarası girin (5XX XXX XX XX)."); }
         if (parsed == customer.Phone) throw new AppException("Yeni numara mevcut numaranızla aynı.");
         VerifyPassword(customer, currentPassword);
+        if (await customers.PhoneExistsAsync(parsed, customer.Id, ct)) throw new AppException(AccountService.PhoneTaken);
 
         var (request, code) = await CreateAsync(customer, ContactChangeKind.Phone, parsed.Value, ct);
         await SendAsync(request, () => sms.SendAsync(parsed.Value, templates.PhoneChangeSms(code, ContactChangeRequest.Lifetime), ct),
@@ -104,7 +105,14 @@ public sealed class ContactChangeService(
         }
         else
         {
-            customer.ChangePhone(new PhoneNumber(request.NewValue));
+            var newPhone = new PhoneNumber(request.NewValue);
+            if (await customers.PhoneExistsAsync(newPhone, customer.Id, ct))
+            {
+                request.Close(now);
+                await unitOfWork.SaveChangesAsync(ct);
+                throw new AppException(AccountService.PhoneTaken);
+            }
+            customer.ChangePhone(newPhone);
         }
         request.Confirm(now);
         await unitOfWork.SaveChangesAsync(ct);

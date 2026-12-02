@@ -169,6 +169,8 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         b.Property(c => c.Email).HasConversion(e => e.Value, v => new Email(v)).HasMaxLength(200).IsRequired();
         b.HasIndex(c => c.Email).IsUnique();
         b.Property(c => c.Phone).HasConversion(p => p.Value, v => new PhoneNumber(v)).HasMaxLength(10).IsRequired();
+        // Silinen hesaplar aynı yer tutucu numarayı aldığından index yalnızca silinmemiş hesapları kapsar.
+        b.HasIndex(c => c.Phone).IsUnique().HasFilter("[DeletedAt] IS NULL");
         b.Property(c => c.PasswordHash).HasMaxLength(500).IsRequired();
         b.Property(c => c.IsActive);
         b.HasIndex(c => c.CreatedAt);

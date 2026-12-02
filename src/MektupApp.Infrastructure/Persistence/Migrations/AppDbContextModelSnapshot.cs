@@ -296,6 +296,10 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[GoogleSubject] IS NOT NULL");
 
+                    b.HasIndex("Phone")
+                        .IsUnique()
+                        .HasFilter("[DeletedAt] IS NULL");
+
                     b.HasIndex("ReferralCode")
                         .IsUnique();
 
