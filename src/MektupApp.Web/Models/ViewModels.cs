@@ -77,6 +77,12 @@ public sealed class RegisterViewModel
 
     public bool AcceptTerms { get; set; }
 
+    /// <summary>KVKK Aydınlatma Metni'ni okudum.</summary>
+    public bool AcceptPrivacyNotice { get; set; }
+
+    /// <summary>Gizlilik ve Çerez Politikası'nı okudum.</summary>
+    public bool AcceptPrivacyPolicy { get; set; }
+
     [Display(Name = "Bizi nereden duydunuz?")]
     public MektupApp.Domain.Customers.AcquisitionChannel? Channel { get; set; }
 

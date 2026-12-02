@@ -51,8 +51,8 @@ public class AccountController(AccountService accounts, ContactChangeService con
     [HttpPost("kayit"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken ct)
     {
-        if (!model.AcceptTerms)
-            ModelState.AddModelError(nameof(model.AcceptTerms), "Üyelik sözleşmesini onaylamalısınız.");
+        foreach (var (field, message) in RegistrationConsents.Missing(model.AcceptTerms, model.AcceptPrivacyNotice, model.AcceptPrivacyPolicy))
+            ModelState.AddModelError(field, message);
         if (model.Channel is null)
             ModelState.AddModelError(nameof(model.Channel), "Lütfen bizi nereden duyduğunuzu seçin.");
         if (!ModelState.IsValid) return View(model);

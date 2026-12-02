@@ -21,6 +21,8 @@ class BiMektupApi {
     String? referralCode,
     DateTime? birthDate,
     required bool acceptTerms,
+    required bool acceptPrivacyNotice,
+    required bool acceptPrivacyPolicy,
   }) async =>
       PendingRegistration.fromJson(await client.post('/api/mobile/auth/register', {
         'fullName': fullName,
@@ -31,6 +33,8 @@ class BiMektupApi {
         'referralCode': referralCode,
         'birthDate': birthDate == null ? null : _date(birthDate),
         'acceptTerms': acceptTerms,
+        'acceptPrivacyNotice': acceptPrivacyNotice,
+        'acceptPrivacyPolicy': acceptPrivacyPolicy,
       }));
 
   Future<void> confirmRegistration(String id, String code) async =>

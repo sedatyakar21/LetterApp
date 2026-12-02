@@ -31,6 +31,8 @@ public sealed class GoogleRegisterViewModel
     public DateOnly? BirthDate { get; set; }
 
     public bool AcceptTerms { get; set; }
+    public bool AcceptPrivacyNotice { get; set; }
+    public bool AcceptPrivacyPolicy { get; set; }
     public string? ReturnUrl { get; set; }
 }
 
@@ -114,8 +116,8 @@ public class GoogleAuthController(AccountService accounts, RegistrationService r
         if (identity is null) return Fail("Google oturumunun süresi doldu. Lütfen tekrar \"Google ile devam et\" deyin.");
         model.Email = identity.Email; // e-posta Google'dan gelir, formdan değiştirilemez
 
-        if (!model.AcceptTerms)
-            ModelState.AddModelError(nameof(model.AcceptTerms), "Üyelik sözleşmesini onaylamalısınız.");
+        foreach (var (field, message) in RegistrationConsents.Missing(model.AcceptTerms, model.AcceptPrivacyNotice, model.AcceptPrivacyPolicy))
+            ModelState.AddModelError(field, message);
         if (model.Channel is null)
             ModelState.AddModelError(nameof(model.Channel), "Lütfen bizi nereden duyduğunuzu seçin.");
         if (!ModelState.IsValid) return View(model);

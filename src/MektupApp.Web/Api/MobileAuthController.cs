@@ -20,7 +20,9 @@ public sealed record RegisterRequest(
     AcquisitionChannel? Channel,
     string? ReferralCode,
     DateOnly? BirthDate,
-    bool AcceptTerms);
+    bool AcceptTerms,
+    bool AcceptPrivacyNotice = false,
+    bool AcceptPrivacyPolicy = false);
 
 public sealed record ConfirmRegistrationRequest(Guid Id, string? Code);
 public sealed record ResendRegistrationRequest(Guid Id);
@@ -62,7 +64,8 @@ public sealed class MobileAuthController(
     [HttpPost("register"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(RegisterRequest req, CancellationToken ct)
     {
-        if (!req.AcceptTerms) throw new AppException("Üyelik sözleşmesini onaylamalısınız.");
+        if (RegistrationConsents.Missing(req.AcceptTerms, req.AcceptPrivacyNotice, req.AcceptPrivacyPolicy).FirstOrDefault() is { Message: { } missing })
+            throw new AppException(missing);
         if (string.IsNullOrWhiteSpace(req.FullName)) throw new AppException("Ad soyad zorunludur.");
         if (string.IsNullOrWhiteSpace(req.Phone)) throw new AppException("Cep telefonu zorunludur.");
         if (string.IsNullOrWhiteSpace(req.Email)) throw new AppException("E-posta zorunludur.");

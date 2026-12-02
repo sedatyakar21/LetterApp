@@ -24,6 +24,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _channel;
   DateTime? _birthDate;
   bool _accept = false;
+  bool _privacyNotice = false;
+  bool _privacyPolicy = false;
   bool _busy = false;
 
   @override
@@ -36,8 +38,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    if (!_accept) {
-      showMessage(context, 'Üyelik sözleşmesini onaylamalısınız.', error: true);
+    final missing = !_accept
+        ? 'Üyelik sözleşmesini onaylamalısınız.'
+        : !_privacyNotice
+            ? 'KVKK Aydınlatma Metni\'ni okuduğunuzu onaylamalısınız.'
+            : !_privacyPolicy
+                ? 'Gizlilik ve Çerez Politikası\'nı okuduğunuzu onaylamalısınız.'
+                : null;
+    if (missing != null) {
+      showMessage(context, missing, error: true);
       return;
     }
     setState(() => _busy = true);
@@ -52,6 +61,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         referralCode: _channel == 'Friend' ? _referral.text.trim() : null,
         birthDate: _birthDate,
         acceptTerms: _accept,
+        acceptPrivacyNotice: _privacyNotice,
+        acceptPrivacyPolicy: _privacyPolicy,
       );
       // Üyelik, e-postaya gelen kod girilince oluşur; geri dönülürse form dolu kalır.
       if (mounted) {
@@ -63,6 +74,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Yönetim panelinden girilen yasal metin (sitede açılır).
+  Widget _link(String text, String slug) => InkWell(
+        onTap: () => launchUrl(Uri.parse('${AppScope.read(context).api.client.baseUrl}/sozlesme/$slug'),
+            mode: LaunchMode.externalApplication),
+        child: Text(text, style: TextStyle(color: Brand.burgundy, decoration: TextDecoration.underline)),
+      );
 
   Future<void> _pickBirthDate() async {
     final now = DateTime.now();
@@ -168,13 +186,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               title: Wrap(children: [
-                InkWell(
-                  onTap: () => launchUrl(Uri.parse('${AppScope.read(context).api.client.baseUrl}/uyelik-sozlesmesi'),
-                      mode: LaunchMode.externalApplication),
-                  child: Text('Üyelik sözleşmesini',
-                      style: TextStyle(color: Brand.burgundy, decoration: TextDecoration.underline)),
-                ),
+                _link('Üyelik sözleşmesini', 'uyelik-sozlesmesi'),
                 const Text(' okudum, onaylıyorum.'),
+              ]),
+            ),
+            // KVKK aydınlatma metni ve gizlilik politikası: ayrı ayrı "okudum" onayı.
+            CheckboxListTile(
+              value: _privacyNotice,
+              onChanged: (v) => setState(() => _privacyNotice = v ?? false),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Wrap(children: [
+                _link('KVKK Aydınlatma Metni', 'kvkk-aydinlatma-metni'),
+                const Text('\'ni okudum, kişisel verilerimin bu metin kapsamında işleneceği konusunda bilgilendirildim.'),
+              ]),
+            ),
+            CheckboxListTile(
+              value: _privacyPolicy,
+              onChanged: (v) => setState(() => _privacyPolicy = v ?? false),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Wrap(children: [
+                _link('Gizlilik ve Çerez Politikası', 'gizlilik-ve-cerez-politikasi'),
+                const Text('\'nı okudum.'),
               ]),
             ),
             const SizedBox(height: 16),
