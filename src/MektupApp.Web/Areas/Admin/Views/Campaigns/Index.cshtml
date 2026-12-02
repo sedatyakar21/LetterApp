@@ -11,13 +11,13 @@
         <a class="btn btn-sm btn-primary" asp-action="Create">+ Yeni Kampanya</a>
     </div>
 </div>
-<p class="small text-muted mb-3">İndirim tanımlı kampanyalar ödeme ekranında uygulanır (kuponlu olanlar kod girilince). Siparişe en avantajlı tek kampanya uygulanır.</p>
+<p class="small text-muted mb-3">İndirim tanımlı kampanyalar ödeme ekranında uygulanır (kuponlu olanlar kod girilince). Siparişe en avantajlı tek kampanya uygulanır. Kampanyalar sayfasında "Sıra no"su küçük olan önce gösterilir.</p>
 
 <div class="admin-card overflow-hidden">
     <div class="table-responsive">
         <table class="table table-admin table-hover">
             <thead>
-                <tr><th>Kampanya</th><th>Durum</th><th>Tarihler</th><th>İndirim / Kod</th><th></th></tr>
+                <tr><th class="text-center" style="width: 4rem">Sıra</th><th>Kampanya</th><th>Durum</th><th>Tarihler</th><th>İndirim / Kod</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach (var c in Model)
@@ -30,6 +30,7 @@
                         _ => "bg-light text-dark border"
                     };
                     <tr>
+                        <td class="text-center text-muted">@c.SortOrder</td>
                         <td>
                             <a asp-action="Edit" asp-route-id="@c.Id" class="fw-semibold">@c.Title</a>
                             <div class="small text-muted font-monospace">/kampanyalar/@c.Slug</div>
@@ -55,7 +56,7 @@
                 }
                 @if (Model.Count == 0)
                 {
-                    <tr><td colspan="5" class="text-center text-muted py-4">Henüz kampanya yok. <a asp-action="Create">İlk kampanyayı ekle</a>.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">Henüz kampanya yok. <a asp-action="Create">İlk kampanyayı ekle</a>.</td></tr>
                 }
             </tbody>
         </table>

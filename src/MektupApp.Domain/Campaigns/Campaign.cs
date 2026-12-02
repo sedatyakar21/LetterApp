@@ -80,6 +80,17 @@ public sealed class Campaign : AggregateRoot
     public DateOnly? EndDate { get; private set; }
     public string? CoverImageKey { get; private set; }
     public bool IsPublished { get; private set; }
+    /// <summary>Kampanyalar sayfasındaki sıra (küçük numara önce). Eşitse devam edenler, sonra bitişi yakın olanlar önce.</summary>
+    public int SortOrder { get; private set; }
+
+    public const int MaxSortOrder = 9999;
+
+    public void SetSortOrder(int sortOrder)
+    {
+        if (sortOrder is < 0 or > MaxSortOrder) throw new DomainException($"Sıra no 0 ile {MaxSortOrder} arasında olmalıdır.");
+        SortOrder = sortOrder;
+        UpdatedAt = DateTime.UtcNow;
+    }
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 

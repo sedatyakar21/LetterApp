@@ -55,7 +55,7 @@ internal sealed class CampaignRepository(AppDbContext db) : ICampaignRepository
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Campaign>> ListAllAsync(CancellationToken ct = default) =>
-        await db.Set<Campaign>().AsNoTracking().OrderByDescending(c => c.StartDate).ToListAsync(ct);
+        await db.Set<Campaign>().AsNoTracking().OrderBy(c => c.SortOrder).ThenByDescending(c => c.StartDate).ToListAsync(ct);
 
     public async Task<IReadOnlyList<CampaignUse>> ListUsesAsync(Guid customerId, CancellationToken ct = default)
     {

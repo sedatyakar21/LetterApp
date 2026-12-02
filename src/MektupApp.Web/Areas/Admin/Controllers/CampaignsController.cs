@@ -55,13 +55,17 @@ public sealed class CampaignForm
     [Range(1, 100), Display(Name = "Üye başına kullanım")]
     public int? UsageLimitPerCustomer { get; set; }
 
+    [Range(0, Campaign.MaxSortOrder, ErrorMessage = "Sıra no 0 ile 9999 arasında olmalıdır.")]
+    [Display(Name = "Sıra no")]
+    public int SortOrder { get; set; }
+
     public bool IsPublished { get; set; }
     public bool HasCover { get; set; }
     public CampaignPhase Phase { get; set; }
 
     public SaveCampaignCommand ToCommand() =>
         new(Title, Slug, Summary, DescriptionMarkdown, BadgeText, CouponCode, StartDate, EndDate,
-            DiscountType, DiscountValue, MinOrderAmount, Audience, AudienceDays, UsageLimitPerCustomer);
+            DiscountType, DiscountValue, MinOrderAmount, Audience, AudienceDays, UsageLimitPerCustomer, SortOrder);
 }
 
 /// <summary>Kampanya yönetimi: duyuru ve ödeme ekranında uygulanan indirim kuralı.</summary>
@@ -97,7 +101,8 @@ public class CampaignsController(CampaignService campaigns) : AdminControllerBas
             BadgeText = c.BadgeText, CouponCode = c.CouponCode, StartDate = c.StartDate, EndDate = c.EndDate,
             IsPublished = c.IsPublished, HasCover = c.HasCover, Phase = c.Phase,
             DiscountType = c.DiscountType, DiscountValue = c.DiscountValue, MinOrderAmount = c.MinOrderAmount,
-            Audience = c.Audience, AudienceDays = c.AudienceDays, UsageLimitPerCustomer = c.UsageLimitPerCustomer
+            Audience = c.Audience, AudienceDays = c.AudienceDays, UsageLimitPerCustomer = c.UsageLimitPerCustomer,
+            SortOrder = c.SortOrder
         });
     }
 

@@ -35,9 +35,14 @@
             </div>
 
             <div class="row g-2 mb-3">
-                <div class="col-sm-6">
+                <div class="col-sm-4">
                     <label asp-for="BadgeText" class="form-label"></label>
                     <input asp-for="BadgeText" class="form-control" placeholder="ör. %20 İndirim, Ücretsiz Koku" />
+                </div>
+                <div class="col-sm-2">
+                    <label asp-for="SortOrder" class="form-label"></label>
+                    <input asp-for="SortOrder" type="number" min="0" max="@Campaign.MaxSortOrder" class="form-control" />
+                    <div class="form-text">Küçük numara önce.</div>
                 </div>
                 <div class="col-sm-6">
                     <label asp-for="CouponCode" class="form-label"></label>

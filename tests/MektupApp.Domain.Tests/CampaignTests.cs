@@ -170,4 +170,22 @@ public class CampaignTests
         Assert.Equal("Doğum günü", CampaignDiscountPolicy.Best(all, Cart, null, Nov10,
             Member(Nov10.AddYears(-1), new DateOnly(1990, 11, 12)))!.Title);
     }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(Campaign.MaxSortOrder + 1)]
+    public void Sort_order_must_be_in_range(int value)
+    {
+        var c = Sample(Nov10, Nov10.AddDays(5));
+        Assert.Throws<DomainException>(() => c.SetSortOrder(value));
+    }
+
+    [Fact]
+    public void Sort_order_defaults_to_zero_and_can_be_changed()
+    {
+        var c = Sample(Nov10, Nov10.AddDays(5));
+        Assert.Equal(0, c.SortOrder);
+        c.SetSortOrder(3);
+        Assert.Equal(3, c.SortOrder);
+    }
 }

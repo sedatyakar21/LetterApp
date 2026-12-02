@@ -19,7 +19,8 @@ public sealed record CampaignCardDto(
     CampaignDiscountType DiscountType = CampaignDiscountType.None,
     CampaignAudience Audience = CampaignAudience.Everyone,
     int? AudienceDays = null,
-    int? UsageLimitPerCustomer = null);
+    int? UsageLimitPerCustomer = null,
+    int SortOrder = 0);
 
 public sealed record CampaignDto(
     Guid Id,
@@ -41,7 +42,8 @@ public sealed record CampaignDto(
     decimal? MinOrderAmount,
     CampaignAudience Audience,
     int? AudienceDays,
-    int? UsageLimitPerCustomer);
+    int? UsageLimitPerCustomer,
+    int SortOrder = 0);
 
 public sealed record SaveCampaignCommand(
     string Title,
@@ -57,7 +59,8 @@ public sealed record SaveCampaignCommand(
     decimal? MinOrderAmount = null,
     CampaignAudience Audience = CampaignAudience.Everyone,
     int? AudienceDays = null,
-    int? UsageLimitPerCustomer = null);
+    int? UsageLimitPerCustomer = null,
+    int SortOrder = 0);
 
 /// <summary>"Bugün" Türkiye takvimine göre: kampanya günleri gece yarısı TR saatiyle değişir.</summary>
 public static class TurkeyCalendar
@@ -73,13 +76,17 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
 
     // ---------------- Ziyaretçi ----------------
 
-    /// <summary>Devam eden (önce bitişi yakın olanlar) ve yakında başlayacak kampanyalar.</summary>
+    /// <summary>
+    /// Devam eden ve yakında başlayacak kampanyalar: önce yönetimde verilen sıra no (küçük önce);
+    /// sıra no eşitse devam edenler (bitişi yakın olan önce), sonra yakında başlayacaklar.
+    /// </summary>
     public async Task<IReadOnlyList<CampaignCardDto>> ListCurrentAsync(CancellationToken ct = default)
     {
         var today = TurkeyCalendar.Today;
         return (await campaigns.ListCurrentAsync(today, ct))
             .Select(c => ToCard(c, today))
-            .OrderBy(c => c.Phase == CampaignPhase.Active ? 0 : 1)
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.Phase == CampaignPhase.Active ? 0 : 1)
             .ThenBy(c => c.Phase == CampaignPhase.Active ? (c.EndDate ?? DateOnly.MaxValue) : c.StartDate)
             .ToList();
     }
@@ -90,7 +97,9 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
     public async Task<IReadOnlyList<CampaignCardDto>> ListEndedAsync(int maxCount, CancellationToken ct = default)
     {
         var today = TurkeyCalendar.Today;
-        return (await campaigns.ListEndedAsync(today, maxCount, ct)).Select(c => ToCard(c, today)).ToList();
+        // Son bitenler alınır, kendi içinde sıra no'ya göre dizilir (eşitse son biten önce).
+        return (await campaigns.ListEndedAsync(today, maxCount, ct)).Select(c => ToCard(c, today))
+            .OrderBy(c => c.SortOrder).ThenByDescending(c => c.EndDate).ToList();
     }
 
     /// <param name="includeDrafts">Yönetici önizlemesi için true.</param>
@@ -125,6 +134,7 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
             cmd.BadgeText, cmd.CouponCode, cmd.Slug);
         c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
         c.SetAudience(cmd.Audience, cmd.AudienceDays, cmd.UsageLimitPerCustomer);
+        c.SetSortOrder(cmd.SortOrder);
         await EnsureUniqueSlugAsync(c, ct);
         if (publish) c.Publish();
         campaigns.Add(c);
@@ -138,6 +148,7 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
         c.Edit(cmd.Title, cmd.Summary, cmd.DescriptionMarkdown ?? string.Empty, cmd.StartDate, cmd.EndDate, cmd.BadgeText, cmd.CouponCode);
         c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
         c.SetAudience(cmd.Audience, cmd.AudienceDays, cmd.UsageLimitPerCustomer);
+        c.SetSortOrder(cmd.SortOrder);
         if (!string.IsNullOrWhiteSpace(cmd.Slug) && Slug.From(cmd.Slug) != c.Slug)
         {
             c.ChangeSlug(cmd.Slug);
@@ -203,10 +214,11 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
     private static CampaignCardDto ToCard(Campaign c, DateOnly today) =>
         new(c.Id, c.Title, c.Slug, c.Summary, c.BadgeText, c.CouponCode, c.StartDate, c.EndDate,
             c.CoverImageKey is not null, c.PhaseOn(today), c.DaysLeftOn(today), c.DiscountType,
-            c.Audience, c.AudienceDays, c.UsageLimitPerCustomer);
+            c.Audience, c.AudienceDays, c.UsageLimitPerCustomer, c.SortOrder);
 
     private static CampaignDto ToDto(Campaign c, DateOnly today) =>
         new(c.Id, c.Title, c.Slug, c.Summary, c.DescriptionMarkdown, c.BadgeText, c.CouponCode, c.StartDate, c.EndDate,
             c.CoverImageKey is not null, c.IsPublished, c.PhaseOn(today), c.DaysLeftOn(today), c.UpdatedAt,
-            c.DiscountType, c.DiscountValue, c.MinOrderAmount, c.Audience, c.AudienceDays, c.UsageLimitPerCustomer);
+            c.DiscountType, c.DiscountValue, c.MinOrderAmount, c.Audience, c.AudienceDays, c.UsageLimitPerCustomer,
+            c.SortOrder);
 }
