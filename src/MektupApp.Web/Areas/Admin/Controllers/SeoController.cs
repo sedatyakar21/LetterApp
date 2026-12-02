@@ -52,6 +52,9 @@ public sealed class SeoForm
     [StringLength(SeoSettings.UrlMax), Display(Name = "TikTok")] public string? TikTok { get; set; }
     [StringLength(SeoSettings.UrlMax), Display(Name = "LinkedIn")] public string? LinkedIn { get; set; }
 
+    [StringLength(SeoSettings.UrlMax), Display(Name = "App Store (iPhone)")] public string? AppStoreUrl { get; set; }
+    [StringLength(SeoSettings.UrlMax), Display(Name = "Google Play (Android)")] public string? PlayStoreUrl { get; set; }
+
     public List<SeoPageForm> Pages { get; set; } = [];
 
     // Sadece görüntüleme
@@ -66,6 +69,7 @@ public sealed class SeoForm
         YandexVerification = s.YandexVerification,
         Instagram = s.Social.Instagram, Facebook = s.Social.Facebook, X = s.Social.X,
         YouTube = s.Social.YouTube, TikTok = s.Social.TikTok, LinkedIn = s.Social.LinkedIn,
+        AppStoreUrl = s.AppStoreUrl, PlayStoreUrl = s.PlayStoreUrl,
         Pages = SeoSettings.Pages.Select(p =>
         {
             var o = s.PageFor(p.Key);
@@ -79,7 +83,8 @@ public sealed class SeoForm
     public UpdateSeoCommand ToCommand() => new(
         SiteName, DefaultDescription, Keywords, GoogleVerification, BingVerification, YandexVerification, AllowIndexing,
         new SocialLinks { Instagram = Instagram, Facebook = Facebook, X = X, YouTube = YouTube, TikTok = TikTok, LinkedIn = LinkedIn },
-        Pages.Select(p => (p.Key, p.Title, p.Description)).ToList());
+        Pages.Select(p => (p.Key, p.Title, p.Description)).ToList(),
+        AppStoreUrl, PlayStoreUrl);
 }
 
 /// <summary>Arama motoru ve sosyal paylaşım ayarları (başlık, açıklama, doğrulama kodları, site haritası).</summary>

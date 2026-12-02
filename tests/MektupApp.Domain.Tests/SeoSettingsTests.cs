@@ -83,6 +83,30 @@ public class SeoSettingsTests
     }
 
     [Fact]
+    public void App_links_are_optional_and_apple_id_is_extracted()
+    {
+        var s = SeoSettings.CreateDefault();
+        s.SetAppLinks(null, " ", "admin@test");
+        Assert.Null(s.AppStoreUrl);
+        Assert.Null(s.PlayStoreUrl);
+
+        s.SetAppLinks("https://apps.apple.com/tr/app/bimektubum/id1234567890",
+            "https://play.google.com/store/apps/details?id=com.bimektubum.bimektubum", "admin@test");
+        Assert.Equal("1234567890", SeoSettings.AppleAppId(s.AppStoreUrl));
+        Assert.StartsWith("https://play.google.com/", s.PlayStoreUrl);
+    }
+
+    [Theory]
+    [InlineData("https://example.com/app", null)]
+    [InlineData(null, "https://apps.apple.com/tr/app/x/id123456")]
+    [InlineData("http://apps.apple.com/tr/app/x/id123456", null)]
+    public void App_links_must_point_to_their_store(string? appStore, string? play)
+    {
+        var s = SeoSettings.CreateDefault();
+        Assert.Throws<DomainException>(() => s.SetAppLinks(appStore, play, "admin@test"));
+    }
+
+    [Fact]
     public void Blog_post_seo_fields_are_optional()
     {
         var post = BlogPost.CreateDraft("Başlık", "Özet", "İçerik", "Yazar");

@@ -20,6 +20,8 @@ internal sealed class SeoSettingsConfiguration : IEntityTypeConfiguration<SeoSet
         b.Property(s => s.BingVerification).HasMaxLength(SeoSettings.VerificationMax);
         b.Property(s => s.YandexVerification).HasMaxLength(SeoSettings.VerificationMax);
         b.Property(s => s.UpdatedBy).HasMaxLength(200);
+        b.Property(s => s.AppStoreUrl).HasMaxLength(SeoSettings.UrlMax);
+        b.Property(s => s.PlayStoreUrl).HasMaxLength(SeoSettings.UrlMax);
         b.ComplexProperty(s => s.Social, p =>
         {
             p.Property(x => x.Instagram).HasColumnName("Instagram").HasMaxLength(SeoSettings.UrlMax);

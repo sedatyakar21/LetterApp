@@ -16,16 +16,23 @@ public sealed record SeoSnapshot(
     SocialLinks Social,
     IReadOnlyDictionary<string, (string? Title, string? Description)> Pages,
     DateTime UpdatedAt,
-    string? UpdatedBy)
+    string? UpdatedBy,
+    string? AppStoreUrl = null,
+    string? PlayStoreUrl = null)
 {
     public (string? Title, string? Description) PageFor(string key) =>
         Pages.TryGetValue(key, out var p) ? p : (null, null);
+
+    /// <summary>En az bir mağaza adresi girilmişse indirme rozetleri gösterilir.</summary>
+    public bool HasApps => AppStoreUrl is not null || PlayStoreUrl is not null;
+
+    public string? AppleAppId => SeoSettings.AppleAppId(AppStoreUrl);
 
     public static SeoSnapshot From(SeoSettings s) => new(
         s.SiteName, s.DefaultDescription, s.Keywords, s.ShareImageKey is not null,
         s.GoogleVerification, s.BingVerification, s.YandexVerification, s.AllowIndexing, s.Social,
         s.PageOverrides.ToDictionary(p => p.Key, p => (p.Title, p.Description)),
-        s.UpdatedAt, s.UpdatedBy);
+        s.UpdatedAt, s.UpdatedBy, s.AppStoreUrl, s.PlayStoreUrl);
 }
 
 public sealed record UpdateSeoCommand(
@@ -37,7 +44,9 @@ public sealed record UpdateSeoCommand(
     string? YandexVerification,
     bool AllowIndexing,
     SocialLinks Social,
-    IReadOnlyList<(string Key, string? Title, string? Description)> Pages);
+    IReadOnlyList<(string Key, string? Title, string? Description)> Pages,
+    string? AppStoreUrl = null,
+    string? PlayStoreUrl = null);
 
 /// <summary>
 /// SEO ayarlarının önbelleği (uygulama ömrü boyunca tek). Ayarlar her sayfada okunduğu için veritabanına
@@ -75,6 +84,7 @@ public sealed class SeoService(ISeoSettingsRepository settings, IFileStorage fil
         s.Update(cmd.SiteName, cmd.DefaultDescription, cmd.Keywords,
             cmd.GoogleVerification, cmd.BingVerification, cmd.YandexVerification, cmd.AllowIndexing, cmd.Social, updatedBy);
         s.SetPages(cmd.Pages.Select(p => new SeoPageOverride(p.Key, p.Title, p.Description)), updatedBy);
+        s.SetAppLinks(cmd.AppStoreUrl, cmd.PlayStoreUrl, updatedBy);
         await unitOfWork.SaveChangesAsync(ct);
         cache.Invalidate();
     }

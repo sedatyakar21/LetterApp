@@ -1568,6 +1568,10 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AllowIndexing")
                         .HasColumnType("bit");
 
+                    b.Property<string>("AppStoreUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("BingVerification")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -1584,6 +1588,10 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<string>("Keywords")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PlayStoreUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<string>("ShareImageKey")
                         .HasMaxLength(300)

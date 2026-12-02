@@ -1,4 +1,5 @@
 ﻿@model PriceList
+@inject MektupApp.Application.Seo.SeoService SeoSettingsForApps
 @{
     ViewData["Title"] = "Online Mektup Gönder";
     var features = new (string Icon, string Title, string Text)[]
@@ -130,7 +131,20 @@ Seni çok özledim, mektubunu dört gözle bekliyorum. 💌</div>
 }
 
 @{
-    var latestPosts = ViewBag.LatestPosts as IReadOnlyList<MektupApp.Application.Blog.BlogPostSummaryDto> ?? [];
+    var seoForApps = await SeoSettingsForApps.GetAsync();
+}
+<section class="container py-4">
+    <div class="app-promo d-flex flex-column flex-md-row align-items-center justify-content-between gap-3 p-4" data-reveal>
+        <div class="text-center text-md-start">
+            <h2 class="h4 section-title mb-1">📱 BiMektubum cebinizde@(seoForApps.HasApps ? "" : " — çok yakında")</h2>
+            <p class="text-muted mb-0">Mektubunuzu telefondan yazın, fotoğraf ekleyin, gönderinizi anlık takip edin.</p>
+        </div>
+        <partial name="_AppBadges" model="seoForApps" />
+    </div>
+</section>
+
+@{
+    var latestPosts =ViewBag.LatestPosts as IReadOnlyList<MektupApp.Application.Blog.BlogPostSummaryDto> ?? [];
 }
 @if (latestPosts.Count > 0)
 {

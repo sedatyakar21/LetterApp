@@ -88,6 +88,26 @@
             </div>
 
             <div class="admin-card p-3 mb-3">
+                <div class="fw-semibold mb-1">📱 Mobil uygulama bağlantıları</div>
+                <p class="small text-muted mb-2">
+                    Rozetler sitenin alt bilgisinde ve ana sayfada görünür. Adresi girilen mağaza indirme bağlantısı olur; boş bırakılan "Yakında" olarak gösterilir.
+                    App Store adresindeki uygulama numarası (…/id1234567890) ile iPhone Safari'de "Uygulamada aç" bandı da gösterilir.
+                </p>
+                <div class="row g-2 align-items-center mb-2">
+                    <label asp-for="AppStoreUrl" class="col-sm-4 col-form-label"></label>
+                    <div class="col-sm-8">
+                        <input asp-for="AppStoreUrl" class="form-control" type="url" placeholder="https://apps.apple.com/tr/app/bimektubum/id…" />
+                    </div>
+                </div>
+                <div class="row g-2 align-items-center mb-2">
+                    <label asp-for="PlayStoreUrl" class="col-sm-4 col-form-label"></label>
+                    <div class="col-sm-8">
+                        <input asp-for="PlayStoreUrl" class="form-control" type="url" placeholder="https://play.google.com/store/apps/details?id=com.bimektubum.bimektubum" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-card p-3 mb-3">
                 <div class="fw-semibold mb-1">Sosyal medya hesapları</div>
                 <p class="small text-muted mb-2">Google'ın işletme bilgi kartında kullanılır (Organization yapısal verisi). Tam adres girin: https://instagram.com/…</p>
                 @foreach (var f in new[] { nameof(Model.Instagram), nameof(Model.Facebook), nameof(Model.X), nameof(Model.YouTube), nameof(Model.TikTok), nameof(Model.LinkedIn) })

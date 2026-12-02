@@ -87,6 +87,30 @@ public sealed class SeoSettings : AggregateRoot
     public bool AllowIndexing { get; private set; } = true;
 
     public SocialLinks Social { get; private set; } = new();
+
+    /// <summary>Mobil uygulamanın App Store sayfası (https://apps.apple.com/...). Boşsa indirme rozeti gösterilmez.</summary>
+    public string? AppStoreUrl { get; private set; }
+    /// <summary>Mobil uygulamanın Google Play sayfası (https://play.google.com/store/apps/details?id=...).</summary>
+    public string? PlayStoreUrl { get; private set; }
+
+    /// <summary>App Store adresindeki uygulama numarası (".../id1234567890"); Safari'nin akıllı uygulama bandı için.</summary>
+    public static string? AppleAppId(string? appStoreUrl) =>
+        appStoreUrl is null ? null : System.Text.RegularExpressions.Regex.Match(appStoreUrl, @"/id(\d{5,})").Groups[1].Value is { Length: > 0 } id ? id : null;
+
+    public void SetAppLinks(string? appStoreUrl, string? playStoreUrl, string updatedBy)
+    {
+        AppStoreUrl = StoreUrl(appStoreUrl, "App Store", "apps.apple.com");
+        PlayStoreUrl = StoreUrl(playStoreUrl, "Google Play", "play.google.com");
+        Touch(updatedBy);
+    }
+
+    private static string? StoreUrl(string? value, string name, string host)
+    {
+        var url = Url(value, name);
+        if (url is not null && !string.Equals(new Uri(url).Host, host, StringComparison.OrdinalIgnoreCase))
+            throw new DomainException($"{name} adresi {host} ile başlamalıdır (ör. https://{host}/...).");
+        return url;
+    }
     public IReadOnlyList<SeoPageOverride> PageOverrides => _pages;
 
     public DateTime UpdatedAt { get; private set; }

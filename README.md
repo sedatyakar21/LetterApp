@@ -304,6 +304,7 @@ Yönetim → **🔎 SEO** ekranından girilir; kayıt `SeoSettings` tablosunda, 
 - **Sayfa bazlı başlık / açıklama:** ana sayfa, SSS, blog, kampanyalar, yorumlar, takip, sözleşmeler, kayıt, giriş. Blog yazılarının SEO başlığı / açıklaması yazı düzenleme ekranındadır (boşsa başlık ve özet).
 - **Doğrulama kodları:** Google / Bing / Yandex; meta etiketinin tamamı yapıştırılırsa `content` değeri ayıklanır.
 - **Paylaşım görseli** (`/seo/paylasim-gorseli`, önerilen 1200×630) ve sosyal medya hesapları (Organization JSON-LD `sameAs`).
+- **Mobil uygulama bağlantıları:** App Store ve Google Play adresleri. Rozetler ana sayfada ve alt bilgide görünür; adresi girilmeyen mağaza "Yakında" gösterilir. App Store adresindeki `id…` numarasıyla iPhone Safari'de akıllı uygulama bandı (`apple-itunes-app`) çıkar.
 - **Otomatik:** `/sitemap.xml` (sabit sayfalar, yayındaki blog yazıları, güncel kampanyalar, sözleşmeler), `/robots.txt` (üye / yönetim / ödeme adresleri kapalı), canonical, Open Graph, Twitter kartı; ana sayfada Organization + WebSite, blog yazısında BlogPosting yapısal verisi. Üyeye özel sayfalar `noindex` alır.
 - Adresler `Notifications:SiteUrl` ayarından üretilir; canlıda doğru alan adı olmalı. Search Console'a `https://alanadi/sitemap.xml` gönderin.
 

@@ -796,3 +796,15 @@ a:hover { color: var(--burgundy); }
 /* Görünüm seçimi (Hesabım) */
 .theme-choice .btn { min-width: 6.5rem; }
 .theme-choice .btn-check:checked + .btn { background: var(--brand); border-color: var(--brand); color: #fff; }
+/* Mobil uygulama indirme rozetleri (adres yoksa "Yakında") */
+.app-badges { display: flex; flex-wrap: wrap; gap: .5rem; }
+.app-badge { display: inline-flex; align-items: center; gap: .55rem; min-width: 150px; padding: .4rem .95rem; border-radius: .6rem;
+    background: #000; color: #fff; border: 1px solid #a6a6a6; text-decoration: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    transition: transform .15s ease, box-shadow .15s ease; }
+a.app-badge:hover, a.app-badge:focus-visible { color: #fff; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.app-badge > span { display: flex; flex-direction: column; text-align: left; }
+.app-badge-top { font-size: .68rem; line-height: 1.1; opacity: .85; }
+.app-badge-name { font-size: 1.05rem; font-weight: 600; line-height: 1.15; }
+.app-badge.is-soon { opacity: .6; cursor: default; }
+.app-badge.is-soon .app-badge-name { font-size: .95rem; }
+.app-promo { background: var(--surface-2); border: 1px solid var(--line); border-radius: 1rem; }
