@@ -51,11 +51,10 @@ public class AccountController(AccountService accounts, ContactChangeService con
     [HttpPost("kayit"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken ct)
     {
-        foreach (var (field, message) in RegistrationConsents.Missing(model.AcceptTerms, model.AcceptPrivacyNotice, model.AcceptPrivacyPolicy))
-            ModelState.AddModelError(field, message);
+        // Onay kutuları [MustBeChecked] ile denetlenir.
         if (model.Channel is null)
             ModelState.AddModelError(nameof(model.Channel), "Lütfen bizi nereden duyduğunuzu seçin.");
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid) return RegisterError(model);
 
         try
         {
@@ -67,8 +66,17 @@ public class AccountController(AccountService accounts, ContactChangeService con
         catch (Exception ex) when (ex is DomainException or AppException)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
-            return View(model);
+            return RegisterError(model);
         }
+    }
+
+    /// <summary>
+    /// Formu hatayla geri gösterir. Yazılan şifreler alanlarda kalır (yeniden yazmak gerekmesin); sayfa önbelleğe alınmaz.
+    /// </summary>
+    private ViewResult RegisterError(RegisterViewModel model)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return View(nameof(Register), model);
     }
 
     // ---------------- Üyelikte e-posta onayı ----------------

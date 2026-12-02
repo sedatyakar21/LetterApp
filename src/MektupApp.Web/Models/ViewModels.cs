@@ -71,16 +71,19 @@ public sealed class RegisterViewModel
     [DataType(DataType.Password), Display(Name = "Şifre")]
     public string Password { get; set; } = string.Empty;
 
-    [Compare(nameof(Password), ErrorMessage = "Şifreler eşleşmiyor.")]
+    [Required(ErrorMessage = "Şifrenizi tekrar girin."), Compare(nameof(Password), ErrorMessage = "Şifreler eşleşmiyor.")]
     [DataType(DataType.Password), Display(Name = "Şifre (tekrar)")]
     public string ConfirmPassword { get; set; } = string.Empty;
 
+    [MektupApp.Web.Infrastructure.MustBeChecked(MektupApp.Web.Infrastructure.RegistrationConsents.TermsMessage)]
     public bool AcceptTerms { get; set; }
 
     /// <summary>KVKK Aydınlatma Metni'ni okudum.</summary>
+    [MektupApp.Web.Infrastructure.MustBeChecked(MektupApp.Web.Infrastructure.RegistrationConsents.PrivacyNoticeMessage)]
     public bool AcceptPrivacyNotice { get; set; }
 
     /// <summary>Gizlilik ve Çerez Politikası'nı okudum.</summary>
+    [MektupApp.Web.Infrastructure.MustBeChecked(MektupApp.Web.Infrastructure.RegistrationConsents.PrivacyPolicyMessage)]
     public bool AcceptPrivacyPolicy { get; set; }
 
     [Display(Name = "Bizi nereden duydunuz?")]

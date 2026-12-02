@@ -30,9 +30,9 @@ public sealed class GoogleRegisterViewModel
     [Display(Name = "Doğum tarihi")]
     public DateOnly? BirthDate { get; set; }
 
-    public bool AcceptTerms { get; set; }
-    public bool AcceptPrivacyNotice { get; set; }
-    public bool AcceptPrivacyPolicy { get; set; }
+    [MustBeChecked(RegistrationConsents.TermsMessage)] public bool AcceptTerms { get; set; }
+    [MustBeChecked(RegistrationConsents.PrivacyNoticeMessage)] public bool AcceptPrivacyNotice { get; set; }
+    [MustBeChecked(RegistrationConsents.PrivacyPolicyMessage)] public bool AcceptPrivacyPolicy { get; set; }
     public string? ReturnUrl { get; set; }
 }
 
@@ -116,8 +116,6 @@ public class GoogleAuthController(AccountService accounts, RegistrationService r
         if (identity is null) return Fail("Google oturumunun süresi doldu. Lütfen tekrar \"Google ile devam et\" deyin.");
         model.Email = identity.Email; // e-posta Google'dan gelir, formdan değiştirilemez
 
-        foreach (var (field, message) in RegistrationConsents.Missing(model.AcceptTerms, model.AcceptPrivacyNotice, model.AcceptPrivacyPolicy))
-            ModelState.AddModelError(field, message);
         if (model.Channel is null)
             ModelState.AddModelError(nameof(model.Channel), "Lütfen bizi nereden duyduğunuzu seçin.");
         if (!ModelState.IsValid) return View(model);
