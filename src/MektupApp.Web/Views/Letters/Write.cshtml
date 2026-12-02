@@ -198,7 +198,7 @@
                                     </label>
                                 </div>
 
-                                <div class="form-label small mb-1 mt-3">📄 Belgeler <span class="text-muted">(her biri +@prices.Document.ToString("N2") ₺@PriceText.Vat(prices) · en fazla @Letter.MaxDocuments · PDF, JPG, PNG, 10 MB; basılıp zarfa konur)</span></div>
+                                <div class="form-label small mb-1 mt-3">📄 Belgeler <span class="text-muted">(sayfa başı +@prices.Document.ToString("N2") ₺@PriceText.Vat(prices); PDF'in her sayfası ücretlenir · en fazla @Letter.MaxDocuments belge · PDF, JPG, PNG, 10 MB; basılıp zarfa konur)</span></div>
                                 <ul class="list-group list-group-flush attach-docs" id="documentList" aria-live="polite">
                                     @foreach (var d in Model.Documents)
                                     {
@@ -431,7 +431,7 @@
                                 <span>Tahmini tutar <span class="text-muted small">(kart ile@(prices.VatRate > 0 ? ", KDV dahil" : ""))</span></span>
                                 <strong id="estimate">—</strong>
                             </div>
-                            <div class="text-muted small">Fotoğraf: <span id="photoCountText">@Model.PhotoCount</span> adet · Belge: <span id="documentCountText">@Model.DocumentCount</span> adet. Kesin tutar ödeme adımında gösterilir.</div>
+                            <div class="text-muted small">Fotoğraf: <span id="photoCountText">@Model.PhotoCount</span> adet · Belge: <span id="documentCountText">@Model.DocumentCount</span> adet (<span id="documentPagesText">@Model.Documents.Sum(d => Math.Max(1, d.PageCount))</span> sayfa). Kesin tutar ödeme adımında gösterilir.</div>
                             @* Mektup sekmesinde gizli: orada taslak "Devam et" ile kaydedilir. *@
                             <div class="d-grid mt-3 d-none" id="saveDraftBox">
                                 <button type="submit" name="next" value="save" class="btn btn-outline-secondary">Taslak Kaydet</button>

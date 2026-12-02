@@ -29,12 +29,18 @@ public sealed class BlogPostForm
     [Required(ErrorMessage = "Yazar zorunludur."), StringLength(100), Display(Name = "Yazar")]
     public string AuthorName { get; set; } = "BiMektubum";
 
+    [StringLength(MektupApp.Domain.Seo.SeoSettings.TitleMax), Display(Name = "SEO başlığı")]
+    public string? SeoTitle { get; set; }
+
+    [StringLength(MektupApp.Domain.Seo.SeoSettings.DescriptionMax), Display(Name = "SEO açıklaması")]
+    public string? SeoDescription { get; set; }
+
     // Sadece düzenleme ekranında gösterilir
     public BlogPostStatus Status { get; set; }
     public bool HasCover { get; set; }
     public DateTime? PublishedAt { get; set; }
 
-    public SaveBlogPostCommand ToCommand() => new(Title, Slug, Excerpt, ContentMarkdown, AuthorName);
+    public SaveBlogPostCommand ToCommand() => new(Title, Slug, Excerpt, ContentMarkdown, AuthorName, SeoTitle, SeoDescription);
 }
 
 /// <summary>Blog yazısı yönetimi.</summary>
@@ -68,7 +74,7 @@ public class BlogController(BlogService blog) : AdminControllerBase
         return View(new BlogPostForm
         {
             Id = p.Id, Title = p.Title, Slug = p.Slug, Excerpt = p.Excerpt, ContentMarkdown = p.ContentMarkdown,
-            AuthorName = p.AuthorName, Status = p.Status, HasCover = p.HasCover, PublishedAt = p.PublishedAt
+            AuthorName = p.AuthorName, SeoTitle = p.SeoTitle, SeoDescription = p.SeoDescription, Status = p.Status, HasCover = p.HasCover, PublishedAt = p.PublishedAt
         });
     }
 

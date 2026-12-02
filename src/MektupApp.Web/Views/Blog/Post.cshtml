@@ -1,10 +1,25 @@
 @model MektupApp.Application.Blog.BlogPostDto
 @using MektupApp.Domain.Blog
 @{
-    ViewData["Title"] = Model.Title;
-    ViewData["Description"] = Model.Excerpt;
+    ViewData["Title"] = Model.SeoTitle ?? Model.Title;
+    ViewData["Description"] = Model.SeoDescription ?? Model.Excerpt;
     ViewData["OgType"] = "article";
     if (Model.HasCover) { ViewData["OgImage"] = Url.Action("Cover", "Blog", new { id = Model.Id }, Context.Request.Scheme); }
+    if (Model.Status != BlogPostStatus.Published) { ViewData["NoIndex"] = true; }
+    // Google için yapısal veri (makale başlığı, yazar, tarih, görsel).
+    var article = new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "BlogPosting",
+        ["headline"] = Model.Title,
+        ["description"] = Model.SeoDescription ?? Model.Excerpt,
+        ["author"] = new Dictionary<string, string> { ["@type"] = "Person", ["name"] = Model.AuthorName },
+        ["datePublished"] = Model.PublishedAt?.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+        ["dateModified"] = Model.UpdatedAt.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+        ["image"] = ViewData["OgImage"] as string,
+        ["inLanguage"] = "tr-TR"
+    };
+    ViewData["JsonLd"] = System.Text.Json.JsonSerializer.Serialize(article.Where(kv => kv.Value is not null).ToDictionary());
     var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
     var related = ViewBag.Related as IReadOnlyList<MektupApp.Application.Blog.BlogPostSummaryDto> ?? [];
     var comments = ViewBag.Comments as IReadOnlyList<MektupApp.Application.Reviews.BlogCommentDto> ?? [];

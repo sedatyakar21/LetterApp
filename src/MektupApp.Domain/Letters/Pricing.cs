@@ -8,7 +8,7 @@ public sealed record PriceList
     public decimal BasePrice { get; init; } = 290m;     // 1 sayfa + zarf + posta
     public decimal ExtraPage { get; init; } = 30m;
     public decimal Photo { get; init; } = 20m;
-    /// <summary>Basılıp zarfa konan belge (adet başı).</summary>
+    /// <summary>Basılıp zarfa konan belgenin sayfa başı ücreti (PDF'in her sayfası; görsel 1 sayfa).</summary>
     public decimal Document { get; init; } = 25m;
     public decimal Postcard { get; init; } = 35m;
     public decimal ColoredPaper { get; init; } = 15m;
@@ -89,8 +89,15 @@ public sealed class LetterPricingPolicy
         if (letter.Photos.Count > 0)
             lines.Add(new($"Fotoğraf × {letter.Photos.Count}", new Money(prices.Photo) * letter.Photos.Count));
 
+        // Belgeler basılan sayfa başına ücretlenir (PDF'in sayfa sayısı; görsel 1 sayfa).
         if (letter.Documents.Count > 0)
-            lines.Add(new($"Belge × {letter.Documents.Count}", new Money(prices.Document) * letter.Documents.Count));
+        {
+            var documentPages = letter.Documents.Sum(d => Math.Max(1, d.PageCount));
+            lines.Add(new(letter.Documents.Count == 1
+                    ? $"Belge ({documentPages} sayfa)"
+                    : $"Belge × {letter.Documents.Count} ({documentPages} sayfa)",
+                new Money(prices.Document) * documentPages));
+        }
 
         if (letter.Postcards.Count > 0)
             lines.Add(new(letter.Postcards.Count == 1 ? "Kartpostal" : $"Kartpostal × {letter.Postcards.Count}",

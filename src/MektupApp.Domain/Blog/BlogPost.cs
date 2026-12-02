@@ -31,6 +31,10 @@ public sealed class BlogPost : AggregateRoot
     public string ContentMarkdown { get; private set; } = string.Empty;
     public string AuthorName { get; private set; } = string.Empty;
     public string? CoverImageKey { get; private set; }
+    /// <summary>Arama sonuçlarındaki başlık (boşsa yazı başlığı).</summary>
+    public string? SeoTitle { get; private set; }
+    /// <summary>Arama sonuçlarındaki açıklama (boşsa özet).</summary>
+    public string? SeoDescription { get; private set; }
 
     public BlogPostStatus Status { get; private set; }
     public DateTime? PublishedAt { get; private set; }
@@ -58,6 +62,14 @@ public sealed class BlogPost : AggregateRoot
         Excerpt = Guard.Required(excerpt, "Özet", ExcerptMax);
         ContentMarkdown = Guard.Required(contentMarkdown, "İçerik", ContentMax);
         AuthorName = Guard.Required(authorName, "Yazar", 100);
+        Touch();
+    }
+
+    /// <summary>Arama motoru başlığı / açıklaması (boş bırakılırsa başlık ve özet kullanılır).</summary>
+    public void SetSeo(string? title, string? description)
+    {
+        SeoTitle = Guard.Optional(title, "SEO başlığı", Seo.SeoSettings.TitleMax);
+        SeoDescription = Guard.Optional(description, "SEO açıklaması", Seo.SeoSettings.DescriptionMax);
         Touch();
     }
 

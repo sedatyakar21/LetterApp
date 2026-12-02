@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<MektupApp.Domain.Postcards.IPostcardRepository, PostcardRepository>();
         services.AddScoped<MektupApp.Domain.Scents.IScentRepository, ScentRepository>();
         services.AddScoped<IPricingSettingsRepository, PricingSettingsRepository>();
+        services.AddScoped<MektupApp.Domain.Seo.ISeoSettingsRepository, SeoSettingsRepository>();
         services.AddScoped<IWeightSettingsRepository, WeightSettingsRepository>();
         services.AddScoped<IAdminQueries, AdminQueries>();
         services.AddScoped<MektupApp.Domain.Blog.IBlogPostRepository, BlogPostRepository>();

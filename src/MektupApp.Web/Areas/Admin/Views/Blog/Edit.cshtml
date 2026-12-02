@@ -63,6 +63,20 @@
                 <input asp-for="AuthorName" class="form-control" />
             </div>
 
+            <details class="mb-3" @(string.IsNullOrEmpty(Model.SeoTitle) && string.IsNullOrEmpty(Model.SeoDescription) ? "" : "open")>
+                <summary class="fw-semibold">🔎 Arama motoru (SEO)</summary>
+                <div class="mt-2">
+                    <label asp-for="SeoTitle" class="form-label"></label>
+                    <input asp-for="SeoTitle" class="form-control" maxlength="@MektupApp.Domain.Seo.SeoSettings.TitleMax" placeholder="boşsa yazı başlığı kullanılır" />
+                    <div class="form-text">Google'da mavi başlık olarak görünür; ideal 50–60 karakter.</div>
+                </div>
+                <div class="mt-2">
+                    <label asp-for="SeoDescription" class="form-label"></label>
+                    <textarea asp-for="SeoDescription" class="form-control" rows="2" maxlength="@MektupApp.Domain.Seo.SeoSettings.DescriptionMax" placeholder="boşsa özet kullanılır"></textarea>
+                    <div class="form-text">Arama sonucundaki açıklama; ideal 120–160 karakter.</div>
+                </div>
+            </details>
+
             <div class="d-flex flex-wrap gap-2">
                 <button type="submit" class="btn btn-outline-secondary">@(published ? "Kaydet" : "Taslak Olarak Kaydet")</button>
                 @if (!published)

@@ -607,7 +607,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
     return SectionCard(
       title: 'Belgeler (${l.documents.length}/${s.maxDocuments})',
       trailing: l.isEditable
-          ? Text('Adet: +${money(s.prices.document)}${s.prices.vat}', style: TextStyle(color: Brand.muted, fontSize: 12))
+          ? Text('Sayfa: +${money(s.prices.document)}${s.prices.vat}', style: TextStyle(color: Brand.muted, fontSize: 12))
           : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Dilekçe, vekaletname, okul belgesi gibi evraklar basılıp mektubunuzla aynı zarfa konur.',

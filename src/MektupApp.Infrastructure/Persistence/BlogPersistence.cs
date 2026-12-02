@@ -21,6 +21,8 @@ internal sealed class BlogPostConfiguration : IEntityTypeConfiguration<BlogPost>
         b.Property(p => p.ContentMarkdown).IsRequired(); // nvarchar(max)
         b.Property(p => p.AuthorName).HasMaxLength(100).IsRequired();
         b.Property(p => p.CoverImageKey).HasMaxLength(300);
+        b.Property(p => p.SeoTitle).HasMaxLength(MektupApp.Domain.Seo.SeoSettings.TitleMax);
+        b.Property(p => p.SeoDescription).HasMaxLength(MektupApp.Domain.Seo.SeoSettings.DescriptionMax);
         b.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
         b.HasIndex(p => new { p.Status, p.PublishedAt });
     }

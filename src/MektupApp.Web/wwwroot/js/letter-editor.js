@@ -188,7 +188,9 @@
         const lines = [["Mektup (1 sayfa, zarf ve kayıtlı posta)", p.basePrice]];
         if (pages > 1) lines.push([`Ek sayfa × ${pages - 1}`, (pages - 1) * p.extraPage]);
         if (cfg.photoCount > 0) lines.push([`Fotoğraf × ${cfg.photoCount}`, cfg.photoCount * p.photo]);
-        if (cfg.documentCount > 0) lines.push([`Belge × ${cfg.documentCount}`, cfg.documentCount * p.document]);
+        // Belgeler sayfa başına ücretlenir (PDF'in sayfa sayısı; görsel 1 sayfa).
+        const docPages = documentPages();
+        if (cfg.documentCount > 0) lines.push([cfg.documentCount === 1 ? `Belge (${docPages} sayfa)` : `Belge × ${cfg.documentCount} (${docPages} sayfa)`, docPages * p.document]);
         const cards = selectedPostcards().length;
         if (cards > 0) lines.push([cards === 1 ? "Kartpostal" : `Kartpostal × ${cards}`, cards * p.postcard]);
         if (field("Paper").value !== "0") lines.push(["Renkli kâğıt", p.coloredPaper]);
@@ -198,6 +200,11 @@
     }
 
     // Tahmini tutar KDV dahil (fiyatlar KDV hariç; oran yönetimdeki Fiyatlar ekranından).
+    // Eklenen belgelerin toplam sayfa sayısı (listedeki data-pages; görsel 1 sayfa).
+    function documentPages() {
+        return [...document.querySelectorAll("#documentList li")].reduce((sum, li) => sum + Math.max(1, Number(li.dataset.pages) || 1), 0);
+    }
+
     const estimate = (pages) => {
         const net = priceLines(pages).reduce((sum, l) => sum + l[1], 0);
         return net + Math.round(net * (cfg.prices.vatRate || 0) * 100) / 100;
@@ -289,7 +296,7 @@
     // + belge yaprakları (PDF'in sayfa sayısı, görsel 1); yukarı yuvarlanır.
     function estimateWeight() {
         const w = cfg.weights;
-        const docSheets = [...document.querySelectorAll("#documentList li")].reduce((sum, li) => sum + (Number(li.dataset.pages) || 1), 0);
+        const docSheets = documentPages();
         const grams = w.envelope + pageCount(syncContent().text) * w.letterSheet + cfg.photoCount * w.photo
             + selectedPostcards().length * w.postcard + docSheets * w.documentSheet;
         return Math.ceil(grams - 1e-9);
@@ -516,6 +523,7 @@
         cfg.documentCount = documents.length;
         $("photoCountText").textContent = photos.length;
         $("documentCountText").textContent = documents.length;
+        $("documentPagesText").textContent = documentPages();
         addPhoto.classList.toggle("disabled", photos.length >= Number(attach.dataset.maxPhotos));
         $("documentAdd").classList.toggle("disabled", documents.length >= Number(attach.dataset.maxDocuments));
         render();

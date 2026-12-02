@@ -1,4 +1,4 @@
-using MektupApp.Application.Abstractions;
+﻿using MektupApp.Application.Abstractions;
 using MektupApp.Application.Admin;
 using MektupApp.Domain.Blog;
 using MektupApp.Domain.Common;
@@ -28,10 +28,13 @@ public sealed record BlogPostDto(
     BlogPostStatus Status,
     DateTime? PublishedAt,
     DateTime UpdatedAt,
-    int ReadingMinutes);
+    int ReadingMinutes,
+    string? SeoTitle = null,
+    string? SeoDescription = null);
 
 /// <param name="Slug">Boşsa başlıktan üretilir.</param>
-public sealed record SaveBlogPostCommand(string Title, string? Slug, string Excerpt, string ContentMarkdown, string AuthorName);
+public sealed record SaveBlogPostCommand(string Title, string? Slug, string Excerpt, string ContentMarkdown, string AuthorName,
+    string? SeoTitle = null, string? SeoDescription = null);
 
 /// <summary>Blog use case'leri: ziyaretçiler için yayındaki yazılar, yönetim için yazı yönetimi.</summary>
 public sealed class BlogService(IBlogPostRepository posts, IFileStorage files, IUnitOfWork unitOfWork)
@@ -77,6 +80,7 @@ public sealed class BlogService(IBlogPostRepository posts, IFileStorage files, I
     public async Task<Guid> CreateAsync(SaveBlogPostCommand cmd, bool publish, CancellationToken ct = default)
     {
         var post = BlogPost.CreateDraft(cmd.Title, cmd.Excerpt, cmd.ContentMarkdown, cmd.AuthorName, cmd.Slug);
+        post.SetSeo(cmd.SeoTitle, cmd.SeoDescription);
         await EnsureUniqueSlugAsync(post, ct);
         if (publish) post.Publish();
         posts.Add(post);
@@ -88,6 +92,7 @@ public sealed class BlogService(IBlogPostRepository posts, IFileStorage files, I
     {
         var post = await LoadAsync(id, ct);
         post.Edit(cmd.Title, cmd.Excerpt, cmd.ContentMarkdown, cmd.AuthorName);
+        post.SetSeo(cmd.SeoTitle, cmd.SeoDescription);
         if (!string.IsNullOrWhiteSpace(cmd.Slug) && BlogSlug.From(cmd.Slug) != post.Slug)
         {
             post.ChangeSlug(cmd.Slug);
@@ -159,5 +164,6 @@ public sealed class BlogService(IBlogPostRepository posts, IFileStorage files, I
         new(p.Id, p.Title, p.Slug, p.Excerpt, p.AuthorName, p.CoverImageKey is not null, p.Status, p.PublishedAt, p.UpdatedAt, p.ReadingMinutes);
 
     private static BlogPostDto ToDto(BlogPost p) =>
-        new(p.Id, p.Title, p.Slug, p.Excerpt, p.ContentMarkdown, p.AuthorName, p.CoverImageKey is not null, p.Status, p.PublishedAt, p.UpdatedAt, p.ReadingMinutes);
+        new(p.Id, p.Title, p.Slug, p.Excerpt, p.ContentMarkdown, p.AuthorName, p.CoverImageKey is not null, p.Status, p.PublishedAt, p.UpdatedAt, p.ReadingMinutes,
+            p.SeoTitle, p.SeoDescription);
 }

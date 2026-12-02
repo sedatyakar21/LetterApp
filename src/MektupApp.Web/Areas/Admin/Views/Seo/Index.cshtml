@@ -1,0 +1,175 @@
+@model MektupApp.Web.Areas.Admin.Controllers.SeoForm
+@using MektupApp.Domain.Seo
+@inject MektupApp.Application.Notifications.NotificationOptions SiteOptions
+@{
+    ViewData["Title"] = "SEO";
+    var site = SiteOptions.SiteUrl.TrimEnd('/');
+}
+
+<h1 class="h4 mb-1">🔎 SEO ve Paylaşım</h1>
+<p class="text-muted small mb-3">
+    Arama motorlarında ve sosyal medyada sitenin nasıl görüneceğini belirler. Boş bırakılan alanlarda varsayılanlar kullanılır.
+    @if (Model.UpdatedAt is { } at)
+    {
+        <br />@:Son güncelleme: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
+    }
+</p>
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <form asp-action="Index" method="post" id="seoForm">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+
+            <div class="admin-card p-3 mb-3">
+                <div class="fw-semibold mb-2">Genel</div>
+                <div class="mb-3" style="max-width: 320px">
+                    <label asp-for="SiteName" class="form-label"></label>
+                    <input asp-for="SiteName" class="form-control" maxlength="60" />
+                    <div class="form-text">Sayfa başlıklarının sonuna eklenir: "Blog | @Model.SiteName".</div>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="DefaultDescription" class="form-label"></label>
+                    <textarea asp-for="DefaultDescription" class="form-control" rows="2" maxlength="@SeoSettings.DescriptionMax" data-counter="160"></textarea>
+                    <div class="form-text">Kendi açıklaması olmayan sayfalarda Google sonucunun altındaki metin. İdeal 120–160 karakter. <span data-count-for="DefaultDescription"></span></div>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Keywords" class="form-label"></label>
+                    <input asp-for="Keywords" class="form-control" maxlength="@SeoSettings.KeywordsMax" placeholder="online mektup, askere mektup, cezaevine mektup" />
+                    <div class="form-text">Virgülle ayırın. Google bu etiketi sıralamada kullanmaz; Yandex gibi bazı motorlar okuyabilir.</div>
+                </div>
+                <div class="form-check form-switch">
+                    <input asp-for="AllowIndexing" class="form-check-input" role="switch" />
+                    <label asp-for="AllowIndexing" class="form-check-label"></label>
+                </div>
+                <div class="form-text">
+                    Kapatırsanız tüm sayfalara "noindex" eklenir ve robots.txt taramayı engeller (test / yayın öncesi site için).
+                    @if (!Model.AllowIndexing) { <span class="text-danger fw-semibold">Şu an site arama motorlarına kapalı.</span> }
+                </div>
+            </div>
+
+            <div class="admin-card p-3 mb-3">
+                <div class="fw-semibold mb-1">Sayfa başlık ve açıklamaları</div>
+                <p class="small text-muted mb-2">
+                    Boş bırakılan sayfada mevcut başlık ve varsayılan açıklama kullanılır. Başlığın sonuna site adı otomatik eklenir.
+                    Blog yazılarının SEO bilgileri yazı düzenleme ekranındadır.
+                </p>
+                @for (var i = 0; i < Model.Pages.Count; i++)
+                {
+                    var p = Model.Pages[i];
+                    <div class="border-top pt-2 mt-2">
+                        <input type="hidden" asp-for="Pages[i].Key" />
+                        <div class="small mb-1"><span class="fw-semibold">@p.Label</span> <a class="text-muted" href="@p.Path" target="_blank">@p.Path ↗</a></div>
+                        <div class="row g-2">
+                            <div class="col-md-5">
+                                <input asp-for="Pages[i].Title" class="form-control form-control-sm" maxlength="@SeoSettings.TitleMax" placeholder="Başlık" aria-label="@p.Label başlığı" />
+                            </div>
+                            <div class="col-md-7">
+                                <textarea asp-for="Pages[i].Description" class="form-control form-control-sm" rows="1" maxlength="@SeoSettings.DescriptionMax" placeholder="Açıklama" aria-label="@p.Label açıklaması"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="admin-card p-3 mb-3">
+                <div class="fw-semibold mb-1">Arama motoru doğrulama kodları</div>
+                <p class="small text-muted mb-2">
+                    Search Console vb. "HTML etiketi" yöntemiyle verilen <code>content="…"</code> değerini girin; etiketin tamamını yapıştırırsanız değer otomatik ayıklanır.
+                </p>
+                @foreach (var f in new[] { nameof(Model.GoogleVerification), nameof(Model.BingVerification), nameof(Model.YandexVerification) })
+                {
+                    <div class="row g-2 align-items-center mb-2">
+                        <label class="col-sm-4 col-form-label" for="@f">@Html.DisplayName(f)</label>
+                        <div class="col-sm-8">
+                            <input class="form-control font-monospace" id="@f" name="@f" value="@(typeof(MektupApp.Web.Areas.Admin.Controllers.SeoForm).GetProperty(f)!.GetValue(Model))" />
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="admin-card p-3 mb-3">
+                <div class="fw-semibold mb-1">Sosyal medya hesapları</div>
+                <p class="small text-muted mb-2">Google'ın işletme bilgi kartında kullanılır (Organization yapısal verisi). Tam adres girin: https://instagram.com/…</p>
+                @foreach (var f in new[] { nameof(Model.Instagram), nameof(Model.Facebook), nameof(Model.X), nameof(Model.YouTube), nameof(Model.TikTok), nameof(Model.LinkedIn) })
+                {
+                    <div class="row g-2 align-items-center mb-2">
+                        <label class="col-sm-4 col-form-label" for="@f">@Html.DisplayName(f)</label>
+                        <div class="col-sm-8">
+                            <input class="form-control" type="url" id="@f" name="@f" placeholder="https://" value="@(typeof(MektupApp.Web.Areas.Admin.Controllers.SeoForm).GetProperty(f)!.GetValue(Model))" />
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+        </form>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="admin-card p-3 mb-3">
+            <div class="fw-semibold mb-2">Paylaşım görseli</div>
+            <p class="small text-muted">WhatsApp, Facebook, X vb. bağlantı paylaşıldığında görünür (kendi kapağı olan blog / kampanya sayfaları hariç).</p>
+            @if (Model.HasShareImage)
+            {
+                <img src="/seo/paylasim-gorseli?v=@(Model.UpdatedAt?.Ticks)" alt="Paylaşım görseli" class="img-fluid rounded mb-2" />
+                <form asp-action="RemoveShareImage" method="post" class="mb-2">
+                    <button class="btn btn-sm btn-link text-danger p-0">Görseli kaldır</button>
+                </form>
+            }
+            else
+            {
+                <div class="small text-muted mb-2">Görsel yok; site logosu kullanılır.</div>
+            }
+            <form asp-action="ShareImage" method="post" enctype="multipart/form-data" class="d-flex gap-2">
+                <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm" required />
+                <button class="btn btn-sm btn-outline-primary">Yükle</button>
+            </form>
+            <div class="form-text">JPG, PNG, WEBP · en fazla 4 MB · önerilen 1200×630</div>
+        </div>
+
+        <div class="admin-card p-3 mb-3">
+            <div class="fw-semibold mb-2">Google önizlemesi</div>
+            <div class="small" style="font-family: Arial, sans-serif">
+                <div class="text-muted">@site</div>
+                <div id="serpTitle" style="color:#1a0dab; font-size: 1.1rem"></div>
+                <div id="serpDesc" class="text-body-secondary"></div>
+                <div class="text-muted mt-1" style="font-size: .75rem">Ana sayfanın görünümü (aşağıdaki "Ana sayfa" satırı ve varsayılan açıklama).</div>
+            </div>
+        </div>
+
+        <div class="admin-card p-3">
+            <div class="fw-semibold mb-2">Otomatik üretilenler</div>
+            <ul class="small mb-2 ps-3">
+                <li><a href="/sitemap.xml" target="_blank">/sitemap.xml</a> — ana sayfalar, yayındaki blog yazıları, kampanyalar ve sözleşmeler</li>
+                <li><a href="/robots.txt" target="_blank">/robots.txt</a> — üye / yönetim sayfaları kapalı, site haritası adresi</li>
+                <li>Her sayfada canonical adres, Open Graph ve Twitter kartı etiketleri</li>
+                <li>Ana sayfada Organization / WebSite yapısal verisi, blog yazılarında BlogPosting</li>
+            </ul>
+            <div class="small text-muted">Site haritasını Search Console'da <code>@site/sitemap.xml</code> olarak gönderin. Site adresi <code>appsettings → Notifications:SiteUrl</code> ayarından gelir.</div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Karakter sayacı ve Google önizlemesi
+        (function () {
+            const siteName = document.getElementById("SiteName");
+            const homeTitle = document.getElementById("Pages_0__Title");
+            const homeDesc = document.getElementById("Pages_0__Description");
+            const desc = document.getElementById("DefaultDescription");
+            const update = () => {
+                document.querySelectorAll("[data-count-for]").forEach(s => {
+                    const input = document.getElementById(s.dataset.countFor);
+                    const ideal = +input.dataset.counter;
+                    s.textContent = `(${input.value.length} karakter)`;
+                    s.classList.toggle("text-warning", input.value.length > ideal);
+                });
+                document.getElementById("serpTitle").textContent = `${homeTitle.value.trim() || "Online Mektup Gönder"} | ${siteName.value.trim()}`;
+                document.getElementById("serpDesc").textContent = homeDesc.value.trim() || desc.value.trim();
+            };
+            [siteName, homeTitle, homeDesc, desc].forEach(el => el.addEventListener("input", update));
+            update();
+        })();
+    </script>
+}

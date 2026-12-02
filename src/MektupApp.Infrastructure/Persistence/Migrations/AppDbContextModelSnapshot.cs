@@ -53,6 +53,14 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(70)
+                        .HasColumnType("nvarchar(70)");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1552,6 +1560,91 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.ToTable("Scents", (string)null);
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Seo.SeoSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AllowIndexing")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("BingVerification")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DefaultDescription")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("GoogleVerification")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Keywords")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ShareImageKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("SiteName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("YandexVerification")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Social", "MektupApp.Domain.Seo.SeoSettings.Social#SocialLinks", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Facebook")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Facebook");
+
+                            b1.Property<string>("Instagram")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Instagram");
+
+                            b1.Property<string>("LinkedIn")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("LinkedIn");
+
+                            b1.Property<string>("TikTok")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("TikTok");
+
+                            b1.Property<string>("X")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("X");
+
+                            b1.Property<string>("YouTube")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("YouTube");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SeoSettings", (string)null);
+                });
+
             modelBuilder.Entity("MektupApp.Infrastructure.Carriers.BarcodeCounter", b =>
                 {
                     b.Property<string>("Carrier")
@@ -1674,6 +1767,38 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MektupApp.Domain.Seo.SeoSettings", b =>
+                {
+                    b.OwnsMany("MektupApp.Domain.Seo.SeoPageOverride", "PageOverrides", b1 =>
+                        {
+                            b1.Property<Guid>("SeoSettingsId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Description");
+
+                            b1.Property<string>("Key")
+                                .IsRequired()
+                                .HasMaxLength(60);
+
+                            b1.Property<string>("Title");
+
+                            b1.HasKey("SeoSettingsId", "__synthesizedOrdinal");
+
+                            b1.ToTable("SeoSettings");
+
+                            b1
+                                .ToJson("Pages")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SeoSettingsId");
+                        });
+
+                    b.Navigation("PageOverrides");
                 });
 
             modelBuilder.Entity("MektupApp.Domain.Letters.Letter", b =>

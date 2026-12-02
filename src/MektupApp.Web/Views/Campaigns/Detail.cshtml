@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = Model.Title;
     ViewData["Description"] = Model.Summary;
+    if (!Model.IsPublished) { ViewData["NoIndex"] = true; }
     if (Model.HasCover) { ViewData["OgImage"] = Url.Action("Cover", "Campaigns", new { id = Model.Id }, Context.Request.Scheme); }
     var others = ViewBag.Others as IReadOnlyList<MektupApp.Application.Campaigns.CampaignCardDto> ?? [];
     var isOver = Model.Phase == CampaignPhase.Ended;

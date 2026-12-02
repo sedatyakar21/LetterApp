@@ -869,7 +869,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
           ),
         ]),
         const Divider(height: 24),
-        Text('📄 Belgeler · her biri +${money(p.document)}${p.vat} · en fazla ${s.maxDocuments} · PDF, JPG, PNG',
+        Text('📄 Belgeler · sayfa başı +${money(p.document)}${p.vat} · en fazla ${s.maxDocuments} · PDF, JPG, PNG',
             style: TextStyle(color: Brand.muted, fontSize: 13)),
         for (final d in _documents)
           ListTile(

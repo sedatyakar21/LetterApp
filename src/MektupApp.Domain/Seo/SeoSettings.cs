@@ -1,0 +1,180 @@
+using MektupApp.Domain.Common;
+
+namespace MektupApp.Domain.Seo;
+
+/// <summary>Başlığı / açıklaması yönetim panelinden değiştirilebilen sabit sayfa.</summary>
+/// <param name="Key">"Controller/Action" (ör. "Home/Index"); sayfa düzeni bu anahtarla eşleştirir.</param>
+/// <param name="Path">Sayfanın adresi.</param>
+/// <param name="InSitemap">Site haritasına (sitemap.xml) eklensin mi.</param>
+public sealed record SeoPage(string Key, string Label, string Path, bool InSitemap = true);
+
+/// <summary>Sayfaya özel arama motoru başlığı ve açıklaması (boş alan varsayılanı kullanır).</summary>
+public sealed class SeoPageOverride
+{
+    private SeoPageOverride() { } // EF Core
+
+    public SeoPageOverride(string key, string? title, string? description)
+    {
+        Key = Guard.Required(key, "Sayfa", 60);
+        Title = Guard.Optional(title, "Sayfa başlığı", SeoSettings.TitleMax);
+        Description = Guard.Optional(description, "Sayfa açıklaması", SeoSettings.DescriptionMax);
+    }
+
+    public string Key { get; private set; } = string.Empty;
+    public string? Title { get; private set; }
+    public string? Description { get; private set; }
+}
+
+/// <summary>Sosyal medya hesapları (Google bilgi kartı / JSON-LD "sameAs" için).</summary>
+public sealed record SocialLinks
+{
+    public string? Instagram { get; init; }
+    public string? Facebook { get; init; }
+    public string? X { get; init; }
+    public string? YouTube { get; init; }
+    public string? TikTok { get; init; }
+    public string? LinkedIn { get; init; }
+
+    public IEnumerable<string> All() =>
+        new[] { Instagram, Facebook, X, YouTube, TikTok, LinkedIn }.Where(u => !string.IsNullOrWhiteSpace(u))!;
+}
+
+/// <summary>
+/// Arama motoru ve sosyal paylaşım ayarları (sistemde tek kayıt): site adı, varsayılan başlık / açıklama,
+/// paylaşım görseli, arama motoru doğrulama kodları, indeksleme izni, sosyal hesaplar ve sayfa bazlı başlıklar.
+/// </summary>
+public sealed class SeoSettings : AggregateRoot
+{
+    public static readonly Guid SingletonId = new("00000000-0000-0000-0000-000000000006");
+
+    public const int TitleMax = 70;
+    public const int DescriptionMax = 300;
+    public const int KeywordsMax = 500;
+    public const int VerificationMax = 200;
+    public const int UrlMax = 300;
+
+    /// <summary>Başlığı / açıklaması panelden yönetilebilen herkese açık sayfalar.</summary>
+    public static readonly IReadOnlyList<SeoPage> Pages =
+    [
+        new("Home/Index", "Ana sayfa", "/"),
+        new("Home/Faq", "Sıkça Sorulan Sorular", "/sss"),
+        new("Blog/Index", "Blog", "/blog"),
+        new("Campaigns/Index", "Kampanyalar", "/kampanyalar"),
+        new("Reviews/Index", "Müşteri Yorumları", "/yorumlar"),
+        new("Tracking/Index", "Gönderi Takibi", "/takip"),
+        new("Legal/Index", "Sözleşmeler", "/sozlesmeler"),
+        new("Account/Register", "Kayıt Ol", "/kayit"),
+        new("Account/Login", "Giriş Yap", "/giris", InSitemap: false)
+    ];
+
+    private readonly List<SeoPageOverride> _pages = [];
+
+    private SeoSettings() { } // EF Core
+
+    public string SiteName { get; private set; } = "BiMektubum";
+    /// <summary>Kendi açıklaması olmayan sayfaların meta description'ı.</summary>
+    public string DefaultDescription { get; private set; } =
+        "BiMektubum ile online mektup yazın; biz basıp zarflayalım ve kayıtlı posta ile gönderelim.";
+    public string? Keywords { get; private set; }
+    /// <summary>Sosyal medyada paylaşılınca görünen varsayılan görsel (dosya anahtarı).</summary>
+    public string? ShareImageKey { get; private set; }
+
+    public string? GoogleVerification { get; private set; }
+    public string? BingVerification { get; private set; }
+    public string? YandexVerification { get; private set; }
+
+    /// <summary>Kapalıysa tüm sayfalar "noindex" olur ve robots.txt taramayı engeller (yayın öncesi / test sitesi).</summary>
+    public bool AllowIndexing { get; private set; } = true;
+
+    public SocialLinks Social { get; private set; } = new();
+    public IReadOnlyList<SeoPageOverride> PageOverrides => _pages;
+
+    public DateTime UpdatedAt { get; private set; }
+    public string? UpdatedBy { get; private set; }
+
+    public static SeoSettings CreateDefault() => new() { Id = SingletonId, UpdatedAt = DateTime.UtcNow, UpdatedBy = "sistem" };
+
+    public void Update(string siteName, string defaultDescription, string? keywords,
+        string? googleVerification, string? bingVerification, string? yandexVerification,
+        bool allowIndexing, SocialLinks social, string updatedBy)
+    {
+        SiteName = Guard.Required(siteName, "Site adı", 60);
+        DefaultDescription = Guard.Required(defaultDescription, "Varsayılan açıklama", DescriptionMax);
+        Keywords = Guard.Optional(keywords, "Anahtar kelimeler", KeywordsMax);
+        GoogleVerification = Verification(googleVerification, "Google");
+        BingVerification = Verification(bingVerification, "Bing");
+        YandexVerification = Verification(yandexVerification, "Yandex");
+        AllowIndexing = allowIndexing;
+        Social = new SocialLinks
+        {
+            Instagram = Url(social.Instagram, "Instagram"),
+            Facebook = Url(social.Facebook, "Facebook"),
+            X = Url(social.X, "X (Twitter)"),
+            YouTube = Url(social.YouTube, "YouTube"),
+            TikTok = Url(social.TikTok, "TikTok"),
+            LinkedIn = Url(social.LinkedIn, "LinkedIn")
+        };
+        Touch(updatedBy);
+    }
+
+    /// <summary>Sayfa başlık / açıklamalarını değiştirir; ikisi de boş olan sayfa varsayılana döner.</summary>
+    public void SetPages(IEnumerable<SeoPageOverride> overrides, string updatedBy)
+    {
+        var list = overrides.Where(o => o.Title is not null || o.Description is not null).ToList();
+        var unknown = list.FirstOrDefault(o => Pages.All(p => p.Key != o.Key));
+        if (unknown is not null) throw new DomainException($"Bilinmeyen sayfa: {unknown.Key}");
+        if (list.GroupBy(o => o.Key).Any(g => g.Count() > 1)) throw new DomainException("Bir sayfa birden fazla kez girilemez.");
+        _pages.Clear();
+        _pages.AddRange(list);
+        Touch(updatedBy);
+    }
+
+    public SeoPageOverride? PageFor(string key) => _pages.FirstOrDefault(p => p.Key == key);
+
+    /// <returns>Varsa eski görselin anahtarı (silinmesi için).</returns>
+    public string? SetShareImage(string? key, string updatedBy)
+    {
+        var old = ShareImageKey;
+        ShareImageKey = Guard.Optional(key, "Paylaşım görseli", 300);
+        Touch(updatedBy);
+        return old == ShareImageKey ? null : old;
+    }
+
+    private void Touch(string updatedBy)
+    {
+        UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Doğrulama kodu: sadece "content" değeri saklanır. Yönetici tüm meta etiketini yapıştırırsa
+    /// (&lt;meta name="google-site-verification" content="..." /&gt;) içinden değer ayıklanır.
+    /// </summary>
+    private static string? Verification(string? value, string name)
+    {
+        value = value?.Trim();
+        if (string.IsNullOrEmpty(value)) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(value, "content\\s*=\\s*[\"']([^\"']*)[\"']",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) value = m.Groups[1].Value.Trim();
+        if (value.Length == 0) return null;
+        if (value.Length > VerificationMax || value.Any(c => char.IsWhiteSpace(c) || c is '<' or '>' or '"' or '\''))
+            throw new DomainException($"{name} doğrulama kodu geçersiz. Sadece content=\"…\" içindeki değeri girin.");
+        return value;
+    }
+
+    private static string? Url(string? value, string name)
+    {
+        value = value?.Trim();
+        if (string.IsNullOrEmpty(value)) return null;
+        if (value.Length > UrlMax || !Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new DomainException($"{name} adresi https:// ile başlayan geçerli bir bağlantı olmalıdır.");
+        return uri.ToString();
+    }
+}
+
+public interface ISeoSettingsRepository
+{
+    Task<SeoSettings?> GetAsync(CancellationToken ct = default);
+    void Add(SeoSettings settings);
+}

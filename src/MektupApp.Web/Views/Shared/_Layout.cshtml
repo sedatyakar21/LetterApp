@@ -1,20 +1,72 @@
 ﻿@inject MektupApp.Application.Legal.LegalDocumentService LegalDocuments
+@inject MektupApp.Application.Seo.SeoService SeoSettings
+@inject MektupApp.Application.Notifications.NotificationOptions SiteOptions
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] | BiMektubum</title>
     @{
-        var metaDescription = ViewData["Description"] as string
-            ?? "BiMektubum ile online mektup yazın; biz basıp zarflayalım ve kayıtlı posta ile gönderelim.";
+        // SEO: yönetim panelindeki ayarlar (sayfa bazlı başlık / açıklama, doğrulama kodları, indeksleme izni).
+        var seo = await SeoSettings.GetAsync();
+        var siteUrl = SiteOptions.SiteUrl.TrimEnd('/');
+        var routeKey = $"{ViewContext.RouteData.Values["controller"]}/{ViewContext.RouteData.Values["action"]}";
+        var pageSeo = seo.PageFor(routeKey);
+        var pageTitle = pageSeo.Title ?? ViewData["Title"] as string ?? seo.SiteName;
+        var fullTitle = pageTitle == seo.SiteName ? pageTitle : $"{pageTitle} | {seo.SiteName}";
+        var metaDescription = pageSeo.Description ?? ViewData["Description"] as string ?? seo.DefaultDescription;
+        // Arama sonuçlarına girmesi anlamlı sayfalar; üyeye özel / işlem sayfaları "noindex" alır.
+        var indexable = ViewData["NoIndex"] is not true && Context.Response.StatusCode < 400
+            && (MektupApp.Domain.Seo.SeoSettings.Pages.Any(p => p.Key == routeKey)
+                || routeKey is "Blog/Post" or "Campaigns/Detail" or "Legal/Show");
+        var robots = !seo.AllowIndexing ? "noindex, nofollow" : indexable ? "index, follow" : "noindex, follow";
+        var page = Context.Request.Query["sayfa"].ToString();
+        var canonical = siteUrl + Context.Request.Path + (int.TryParse(page, out var pn) && pn > 1 ? $"?sayfa={pn}" : "");
+        var ogImage = ViewData["OgImage"] as string
+            ?? (seo.HasShareImage ? $"{siteUrl}/seo/paylasim-gorseli?v={seo.UpdatedAt.Ticks}" : $"{siteUrl}/img/bimektubum-mark.png");
     }
+    <title>@fullTitle</title>
     <meta name="description" content="@metaDescription" />
-    <meta property="og:site_name" content="BiMektubum" />
-    <meta property="og:title" content="@ViewData["Title"]" />
+    @if (seo.Keywords is not null) { <meta name="keywords" content="@seo.Keywords" /> }
+    <meta name="robots" content="@robots" />
+    @if (indexable) { <link rel="canonical" href="@canonical" /> }
+    @if (seo.GoogleVerification is not null) { <meta name="google-site-verification" content="@seo.GoogleVerification" /> }
+    @if (seo.BingVerification is not null) { <meta name="msvalidate.01" content="@seo.BingVerification" /> }
+    @if (seo.YandexVerification is not null) { <meta name="yandex-verification" content="@seo.YandexVerification" /> }
+    <meta property="og:site_name" content="@seo.SiteName" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:title" content="@pageTitle" />
     <meta property="og:description" content="@metaDescription" />
     <meta property="og:type" content="@(ViewData["OgType"] as string ?? "website")" />
-    @if (ViewData["OgImage"] is string ogImage) { <meta property="og:image" content="@ogImage" /> }
+    <meta property="og:url" content="@canonical" />
+    <meta property="og:image" content="@ogImage" />
+    <meta name="twitter:card" content="@(ViewData["OgImage"] is string || seo.HasShareImage ? "summary_large_image" : "summary")" />
+    <meta name="twitter:title" content="@pageTitle" />
+    <meta name="twitter:description" content="@metaDescription" />
+    <meta name="twitter:image" content="@ogImage" />
+    @if (routeKey == "Home/Index")
+    {
+        var org = new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org",
+            ["@graph"] = new object[]
+            {
+                new Dictionary<string, object>
+                {
+                    ["@type"] = "Organization", ["@id"] = siteUrl + "/#organization", ["name"] = seo.SiteName, ["url"] = siteUrl + "/",
+                    ["logo"] = siteUrl + "/img/bimektubum-mark.png", ["sameAs"] = seo.Social.All().ToArray()
+                },
+                new Dictionary<string, object>
+                {
+                    ["@type"] = "WebSite", ["@id"] = siteUrl + "/#website", ["name"] = seo.SiteName, ["url"] = siteUrl + "/",
+                    ["inLanguage"] = "tr-TR", ["publisher"] = new Dictionary<string, string> { ["@id"] = siteUrl + "/#organization" }
+                }
+            }
+        };
+        ViewData["JsonLd"] = System.Text.Json.JsonSerializer.Serialize(org);
+    }
+    @* JSON varsayılan kodlayıcıyla serileştirilir (<, >, & kaçışlı), betik etiketinden taşamaz. *@
+    @if (ViewData["JsonLd"] is string jsonLd) { @Html.Raw($"<script type=\"application/ld+json\">{jsonLd}</script>") }
     <meta name="theme-color" content="#26304E" />
     <partial name="_ThemeInit" />
     <link rel="icon" href="~/favicon-32.png" type="image/png" sizes="32x32" />

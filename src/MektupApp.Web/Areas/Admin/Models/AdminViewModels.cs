@@ -105,7 +105,7 @@ public sealed class PricingFormViewModel
     public decimal Photo { get; set; }
 
     [Range(0, 100000, ErrorMessage = "Geçerli bir tutar girin.")]
-    [Display(Name = "Belge (adet başı)")]
+    [Display(Name = "Belge (sayfa başı)")]
     public decimal Document { get; set; }
 
     [Range(0, 100000, ErrorMessage = "Geçerli bir tutar girin.")]

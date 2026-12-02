@@ -166,7 +166,7 @@ Dilekçe, vekaletname, okul belgesi gibi evraklar mektuba eklenir; basılıp mek
 - **Nereden:** mektup detay sayfasındaki "Belgeler" kartı (sitede ve mobilde). Mobilde dosya seçilir veya kâğıt belgenin fotoğrafı çekilir.
 - **Kurallar:** PDF, JPG veya PNG; en fazla 10 MB; mektup başına en fazla 20 belge (`Letter.MaxDocuments`). Yalnızca taslakta eklenip kaldırılabilir.
 - **Güvenlik:** dosyanın ilk baytları uzantısıyla karşılaştırılır (`DocumentSignature`); adı .pdf yapılmış HTML veya program dosyası reddedilir. Dosya `nosniff` ile, yalnızca sahibine ve yöneticiye sunulur.
-- **Ücret:** belge başı, varsayılan 25 ₺ (`Pricing:Document`); yönetim panelindeki Fiyatlar sayfasından değiştirilir. Ödeme özetinde "Belge × n" satırı olarak görünür.
+- **Ücret:** basılan sayfa başı, varsayılan 25 ₺ (`Pricing:Document`); PDF'in her sayfası ücretlenir, görsel 1 sayfa sayılır. Yönetim panelindeki Fiyatlar sayfasından değiştirilir. Ödeme özetinde "Belge (8 sayfa)" / "Belge × 2 (9 sayfa)" satırı olarak görünür.
 - **Basım:** yönetici sipariş detayında belgeleri listeler; baskı sayfası aşağıda.
 
 ### Sipariş yazdırma (`/yonetim/Orders/Print`)
@@ -295,6 +295,17 @@ Siteye ilk girişte alttaki bildirimde aynı boyut ve görünümde üç düğme 
 ### KDV
 
 Yönetim → **Fiyatlar** ekranındaki **KDV oranı (%)** ile fiyatlar KDV hariç kabul edilir. Ödeme özetinde kampanya ve havale indiriminden sonraki tutara KDV ayrı kalem olarak eklenir (kuruşa yuvarlanır); MektupPuan KDV dahil tutardan düşer. Mobil ödeme farkı da KDV matrahına dahildir. Ödemedeki KDV tutarı ve oranı `Payments` tablosunda saklanır ve sipariş detayında gösterilir. 0 girilirse KDV kalemi çıkmaz (varsayılan).
+
+### SEO (`/yonetim/Seo`)
+
+Yönetim → **🔎 SEO** ekranından girilir; kayıt `SeoSettings` tablosunda, 5 dk önbellekli.
+
+- **Genel:** site adı (başlık sonuna eklenir), varsayılan meta açıklama, anahtar kelimeler, "Arama motorları siteyi indekslesin" anahtarı (kapalıyken tüm sayfalar `noindex` ve robots.txt `Disallow: /`).
+- **Sayfa bazlı başlık / açıklama:** ana sayfa, SSS, blog, kampanyalar, yorumlar, takip, sözleşmeler, kayıt, giriş. Blog yazılarının SEO başlığı / açıklaması yazı düzenleme ekranındadır (boşsa başlık ve özet).
+- **Doğrulama kodları:** Google / Bing / Yandex; meta etiketinin tamamı yapıştırılırsa `content` değeri ayıklanır.
+- **Paylaşım görseli** (`/seo/paylasim-gorseli`, önerilen 1200×630) ve sosyal medya hesapları (Organization JSON-LD `sameAs`).
+- **Otomatik:** `/sitemap.xml` (sabit sayfalar, yayındaki blog yazıları, güncel kampanyalar, sözleşmeler), `/robots.txt` (üye / yönetim / ödeme adresleri kapalı), canonical, Open Graph, Twitter kartı; ana sayfada Organization + WebSite, blog yazısında BlogPosting yapısal verisi. Üyeye özel sayfalar `noindex` alır.
+- Adresler `Notifications:SiteUrl` ayarından üretilir; canlıda doğru alan adı olmalı. Search Console'a `https://alanadi/sitemap.xml` gönderin.
 
 ### Havale / EFT ile ödeme
 

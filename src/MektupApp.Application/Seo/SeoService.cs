@@ -1,0 +1,122 @@
+using MektupApp.Application.Abstractions;
+using MektupApp.Domain.Seo;
+
+namespace MektupApp.Application.Seo;
+
+/// <summary>Sayfa düzeninin her istekte okuduğu SEO ayarlarının değişmez kopyası.</summary>
+public sealed record SeoSnapshot(
+    string SiteName,
+    string DefaultDescription,
+    string? Keywords,
+    bool HasShareImage,
+    string? GoogleVerification,
+    string? BingVerification,
+    string? YandexVerification,
+    bool AllowIndexing,
+    SocialLinks Social,
+    IReadOnlyDictionary<string, (string? Title, string? Description)> Pages,
+    DateTime UpdatedAt,
+    string? UpdatedBy)
+{
+    public (string? Title, string? Description) PageFor(string key) =>
+        Pages.TryGetValue(key, out var p) ? p : (null, null);
+
+    public static SeoSnapshot From(SeoSettings s) => new(
+        s.SiteName, s.DefaultDescription, s.Keywords, s.ShareImageKey is not null,
+        s.GoogleVerification, s.BingVerification, s.YandexVerification, s.AllowIndexing, s.Social,
+        s.PageOverrides.ToDictionary(p => p.Key, p => (p.Title, p.Description)),
+        s.UpdatedAt, s.UpdatedBy);
+}
+
+public sealed record UpdateSeoCommand(
+    string SiteName,
+    string DefaultDescription,
+    string? Keywords,
+    string? GoogleVerification,
+    string? BingVerification,
+    string? YandexVerification,
+    bool AllowIndexing,
+    SocialLinks Social,
+    IReadOnlyList<(string Key, string? Title, string? Description)> Pages);
+
+/// <summary>
+/// SEO ayarlarının önbelleği (uygulama ömrü boyunca tek). Ayarlar her sayfada okunduğu için veritabanına
+/// kısa aralıklarla gidilir; panelden kaydedilince hemen temizlenir.
+/// </summary>
+public sealed class SeoCache
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
+    private volatile Entry? _entry;
+
+    private sealed record Entry(SeoSnapshot Value, DateTime ExpiresAt);
+
+    internal SeoSnapshot? Get() => _entry is { } e && e.ExpiresAt > DateTime.UtcNow ? e.Value : null;
+    internal void Set(SeoSnapshot value) => _entry = new Entry(value, DateTime.UtcNow + Ttl);
+    public void Invalidate() => _entry = null;
+}
+
+/// <summary>SEO ayarlarını okur ve yönetim panelinden güncellenmesini sağlar.</summary>
+public sealed class SeoService(ISeoSettingsRepository settings, IFileStorage files, IUnitOfWork unitOfWork, SeoCache cache)
+{
+    private static readonly HashSet<string> AllowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+    public const long MaxImageBytes = 4 * 1024 * 1024;
+
+    public async Task<SeoSnapshot> GetAsync(CancellationToken ct = default)
+    {
+        if (cache.Get() is { } cached) return cached;
+        var snapshot = SeoSnapshot.From(await settings.GetAsync(ct) ?? SeoSettings.CreateDefault());
+        cache.Set(snapshot);
+        return snapshot;
+    }
+
+    public async Task UpdateAsync(UpdateSeoCommand cmd, string updatedBy, CancellationToken ct = default)
+    {
+        var s = await LoadOrCreateAsync(ct);
+        s.Update(cmd.SiteName, cmd.DefaultDescription, cmd.Keywords,
+            cmd.GoogleVerification, cmd.BingVerification, cmd.YandexVerification, cmd.AllowIndexing, cmd.Social, updatedBy);
+        s.SetPages(cmd.Pages.Select(p => new SeoPageOverride(p.Key, p.Title, p.Description)), updatedBy);
+        await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate();
+    }
+
+    public async Task SetShareImageAsync(Stream content, string fileName, long length, string updatedBy, CancellationToken ct = default)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        if (!AllowedImageExtensions.Contains(ext)) throw new AppException("Paylaşım görseli JPG, PNG veya WEBP olmalıdır.");
+        if (length is <= 0 or > MaxImageBytes) throw new AppException("Paylaşım görseli en fazla 4 MB olabilir.");
+
+        var s = await LoadOrCreateAsync(ct);
+        var key = await files.SaveAsync(content, ext, ct);
+        var old = s.SetShareImage(key, updatedBy);
+        await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate();
+        if (old is not null) await files.DeleteAsync(old, ct);
+    }
+
+    public async Task RemoveShareImageAsync(string updatedBy, CancellationToken ct = default)
+    {
+        var s = await settings.GetAsync(ct);
+        if (s is null) return;
+        var old = s.SetShareImage(null, updatedBy);
+        await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate();
+        if (old is not null) await files.DeleteAsync(old, ct);
+    }
+
+    public async Task<(Stream Stream, string Key)?> OpenShareImageAsync(CancellationToken ct = default)
+    {
+        var key = (await settings.GetAsync(ct))?.ShareImageKey;
+        if (key is null) return null;
+        var stream = await files.OpenAsync(key, ct);
+        return stream is null ? null : (stream, key);
+    }
+
+    private async Task<SeoSettings> LoadOrCreateAsync(CancellationToken ct)
+    {
+        var s = await settings.GetAsync(ct);
+        if (s is not null) return s;
+        s = SeoSettings.CreateDefault();
+        settings.Add(s);
+        return s;
+    }
+}
