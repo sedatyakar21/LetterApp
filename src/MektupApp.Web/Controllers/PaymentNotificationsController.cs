@@ -3,6 +3,7 @@ using MektupApp.Application.Payments;
 using MektupApp.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MektupApp.Web.Controllers;
 
@@ -49,6 +50,67 @@ public class PaymentNotificationsController(
             logger.LogError("Geç gelen ödeme iade edilemedi, elle iade gerekiyor: {Oid}", notification.MerchantOid);
 
         return Content("OK", "text/plain");
+    }
+
+    /// <summary>
+    /// PTT Akıllı Esnaf ortak ödeme sayfasının dönüş adresi (CallbackUrl; ödeme başlarken otomatik verilir).
+    /// Sonuç müşterinin tarayıcısıyla gelir, bu yüzden formdaki sonuca güvenilmez: sipariş PTT'ye sorgulanır
+    /// (ConfirmReturnAsync → inquiry). Ardından müşteri ödeme sonucu sayfasına (next) yönlenir.
+    /// Oturum çerezi gerekmez (istek PTT sayfasından, çerçeve içinden gelir).
+    /// </summary>
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting(PasswordResetRateLimit.PaymentReturnPolicy)]
+    [AcceptVerbs("GET", "POST", Route = "odeme/ptt/donus")]
+    public async Task<IActionResult> PttReturn(string? oid, string? next, CancellationToken ct)
+    {
+        var data = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (Request.HasFormContentType)
+            foreach (var (key, value) in await Request.ReadFormAsync(ct))
+                data[key] = value.ToString();
+        if (!string.IsNullOrWhiteSpace(oid)) data.TryAdd("oid", oid);
+
+        PaymentNotification? notification = null;
+        try
+        {
+            notification = await provider.ConfirmReturnAsync(data, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "PTT dönüşü doğrulanamadı: {Oid}", oid);
+        }
+
+        if (notification is null)
+            // Sonuç henüz kesin değil (sorgu başarısız / kayıt yok): sonuç sayfası durumu yoklar,
+            // kalan belirsizliği süresi dolan ödeme kontrolü PTT'ye sorarak kapatır.
+            logger.LogWarning("PTT dönüşü sorgulamayla doğrulanamadı: {Oid}", oid);
+        else
+        {
+            try
+            {
+                var result = await payments.CompleteAsync(notification, ct);
+                logger.LogInformation("PTT dönüşü: {Oid} başarı={Success} → {Result}", notification.MerchantOid, notification.Success, result);
+                if (result == PaymentCompletion.LateSuccessRefundFailed)
+                    logger.LogError("Geç gelen ödeme iade edilemedi, elle iade gerekiyor: {Oid}", notification.MerchantOid);
+            }
+            catch (Domain.Common.DomainException ex)
+            {
+                logger.LogCritical(ex, "PTT ödemesi işlenemedi, elle incelenmeli: {Oid}", notification.MerchantOid);
+            }
+        }
+
+        return Redirect(SafeLocalUrl(next));
+    }
+
+    /// <summary>Açık yönlendirmeyi önler: yalnızca göreli adres veya bu sitenin adresi kabul edilir.</summary>
+    private string SafeLocalUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return "/";
+        if (Url.IsLocalUrl(url)) return url;
+        return Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+               && string.Equals(u.Host, Request.Host.Host, StringComparison.OrdinalIgnoreCase)
+            ? u.ToString()
+            : "/";
     }
 
     // ---------------- Simülasyon (sadece Payment:Provider = Simulation) ----------------

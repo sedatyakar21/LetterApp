@@ -3,7 +3,7 @@ namespace MektupApp.Application.Abstractions;
 // Ödeme sağlayıcısı portu. Ödeme asenkrondur: müşteri sağlayıcının formunda (PayTR iFrame) öder,
 // kesin sonuç sağlayıcının sunucumuza gönderdiği bildirimle gelir. Müşterinin geri yönlendirildiği
 // "başarılı / başarısız" sayfaları sonuç kabul edilmez.
-// Uygulamaları Infrastructure'da: PayTrPaymentProvider ve SimulatedPaymentProvider.
+// Uygulamaları Infrastructure'da: PayTrPaymentProvider, PttAkilliEsnafPaymentProvider ve SimulatedPaymentProvider.
 
 public sealed record PaymentBuyer(string FullName, string Email, string Phone, string Address, string IpAddress);
 
@@ -55,4 +55,18 @@ public interface IPaymentProvider
     PaymentNotification? VerifyNotification(IReadOnlyDictionary<string, string> form);
 
     Task<PaymentRefundResult> RefundAsync(string merchantOid, decimal amount, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sonucu müşterinin tarayıcısı üzerinden dönen sağlayıcılar (PTT Akıllı Esnaf) için dönüş formunu doğrular.
+    /// Varsayılan: imzalı bildirim gibi doğrular.
+    /// </summary>
+    Task<PaymentNotification?> ConfirmReturnAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default) =>
+        Task.FromResult(VerifyNotification(form));
+
+    /// <summary>
+    /// Ödemenin sağlayıcıdaki son durumunu sorar (sonucu gelmeyen deneme kapatılmadan önce).
+    /// Sağlayıcı desteklemiyorsa veya sonuç henüz belli değilse null.
+    /// </summary>
+    Task<PaymentNotification?> QueryAsync(string merchantOid, CancellationToken ct = default) =>
+        Task.FromResult<PaymentNotification?>(null);
 }

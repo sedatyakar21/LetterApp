@@ -212,6 +212,15 @@ public sealed class PaymentService(
         var closed = 0;
         foreach (var payment in stale)
         {
+            // Sonucu tarayıcıyla dönen sağlayıcıda (PTT) müşteri dönüş sayfasına gelmeden çıkmış olabilir:
+            // kapatmadan önce sağlayıcıya sorulur; para çekildiyse ödeme tamamlanır.
+            if (!payment.IsBankTransfer && payment.Provider == provider.Name
+                && await provider.QueryAsync(payment.MerchantOid, ct) is { Success: true } paid)
+            {
+                await CompleteAsync(paid, ct);
+                continue;
+            }
+
             var letter = await letters.GetAsync(payment.LetterId, ct);
             await CloseUnpaidAsync(payment, letter, p => p.Expire(payment.IsBankTransfer
                     ? $"Havale / EFT {bank.ValidDays} gün içinde gelmedi." : "Ödeme süresi doldu."),

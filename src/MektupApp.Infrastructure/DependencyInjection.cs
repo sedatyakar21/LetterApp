@@ -94,7 +94,7 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Payment:Provider = "PayTR" ise gerçek PayTR, değilse simülasyon. Süresi dolan ödeme denemeleri
+    /// Payment:Provider = "PayTR" ise PayTR, "PttAkilliEsnaf" ise PTT Akıllı Esnaf sanal POS, değilse simülasyon. Süresi dolan ödeme denemeleri
     /// her iki durumda da arka planda kapatılır.
     /// </summary>
     private static void AddPaymentProvider(IServiceCollection services, IConfiguration config)
@@ -115,6 +115,17 @@ public static class DependencyInjection
                     "Bilgileri user-secrets veya ortam değişkeni ile verin (Payment__PayTR__MerchantKey vb.).");
 
             services.AddHttpClient<IPaymentProvider, PayTrPaymentProvider>(c =>
+                c.Timeout = TimeSpan.FromSeconds(Math.Max(5, p.HttpTimeoutSeconds)));
+        }
+        else if (payment.UsePttAkilliEsnaf)
+        {
+            var p = payment.PttAkilliEsnaf;
+            if (!long.TryParse(p.ClientId, out _) || string.IsNullOrWhiteSpace(p.ApiUser) || string.IsNullOrWhiteSpace(p.ApiPass))
+                throw new InvalidOperationException(
+                    "Payment:Provider = PttAkilliEsnaf ama Payment:PttAkilliEsnaf:ClientId (sayı) / ApiUser / ApiPass tanımlı değil. " +
+                    "ApiPass'i user-secrets veya ortam değişkeni ile verin (Payment__PttAkilliEsnaf__ApiPass).");
+
+            services.AddHttpClient<IPaymentProvider, PttAkilliEsnafPaymentProvider>(c =>
                 c.Timeout = TimeSpan.FromSeconds(Math.Max(5, p.HttpTimeoutSeconds)));
         }
         else

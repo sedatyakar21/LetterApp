@@ -1,7 +1,9 @@
 @model MektupApp.Application.Payments.PaymentStatusDto
 @using MektupApp.Domain.Common
+@inject MektupApp.Application.Payments.PaymentService Payments
 @{
     ViewData["Title"] = "Güvenli Ödeme";
+    var isPayTr = Payments.ProviderName == "PayTR";
 }
 <div class="container py-4" style="max-width: 760px">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -12,12 +14,22 @@
         </form>
     </div>
     <p class="small text-muted">
-        🔒 Kart bilgileriniz PayTR'nin güvenli ödeme sayfasında alınır. Ödeme tamamlandığında otomatik olarak yönlendirileceksiniz.
+        🔒 Kart bilgileriniz @(Payments.ProviderName)'@(isPayTr ? "nin" : "ın") güvenli ödeme sayfasında alınır; bize iletilmez.
+        Ödeme tamamlandığında otomatik olarak yönlendirileceksiniz.
     </p>
 
-    @* PayTR iFrame API: iframeResizer + /odeme/guvenli/{token} *@
-    <script src="https://www.paytr.com/js/iframeResizer.min.js"></script>
-    <iframe src="@Model.FormUrl" id="paytriframe" title="PayTR güvenli ödeme formu"
-            frameborder="0" scrolling="no" style="width: 100%; min-height: 600px;"></iframe>
-    <script>iFrameResize({}, '#paytriframe');</script>
+    @if (isPayTr)
+    {
+        @* PayTR iFrame API: iframeResizer + /odeme/guvenli/{token} *@
+        <script src="https://www.paytr.com/js/iframeResizer.min.js"></script>
+        <iframe src="@Model.FormUrl" id="paytriframe" title="PayTR güvenli ödeme formu"
+                frameborder="0" scrolling="no" style="width: 100%; min-height: 600px;"></iframe>
+        <script>iFrameResize({}, '#paytriframe');</script>
+    }
+    else
+    {
+        @* PTT Akıllı Esnaf ortak ödeme sayfası: {BaseUrl}/threeDSecure/{threeDSessionId}; banka 3D sayfası da bu çerçevede açılır. *@
+        <iframe src="@Model.FormUrl" title="@Payments.ProviderName güvenli ödeme sayfası"
+                style="width: 100%; min-height: 640px; border: 0;"></iframe>
+    }
 </div>

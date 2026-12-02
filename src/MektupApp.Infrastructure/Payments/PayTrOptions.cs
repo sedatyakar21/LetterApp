@@ -9,7 +9,7 @@ public sealed class PaymentOptions
 {
     public const string Section = "Payment";
 
-    /// <summary>"Simulation" (varsayılan, gerçek tahsilat yok) veya "PayTR".</summary>
+    /// <summary>"Simulation" (varsayılan, gerçek tahsilat yok), "PayTR" veya "PttAkilliEsnaf".</summary>
     public string Provider { get; set; } = "Simulation";
 
     /// <summary>Sonucu gelmeyen ödeme denemesi bu süreden sonra kapatılır (PayTR timeout_limit'ten uzun olmalı).</summary>
@@ -17,7 +17,37 @@ public sealed class PaymentOptions
 
     public PayTrOptions PayTR { get; set; } = new();
 
+    public PttAkilliEsnafOptions PttAkilliEsnaf { get; set; } = new();
+
     public bool UsePayTr => Provider.Equals("PayTR", StringComparison.OrdinalIgnoreCase);
+
+    public bool UsePttAkilliEsnaf => Provider.Equals("PttAkilliEsnaf", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// PTT Akıllı Esnaf sanal POS (akilliesnaf.ptt.gov.tr/developer). ClientId / ApiUser / ApiPass entegrasyon
+/// tamamlanınca PTT tarafından verilir. ApiPass'i appsettings.json'a yazmayın: Payment__PttAkilliEsnaf__ApiPass.
+/// Test ortamı için sunucu IP'sinin PTT'ye (destek@akilliesnaf.ptt.gov.tr) tanımlatılması gerekir.
+/// </summary>
+public sealed class PttAkilliEsnafOptions
+{
+    public const string TestBaseUrl = "https://prepaeo.ptt.gov.tr/api/Payment";
+
+    /// <summary>Test: https://prepaeo.ptt.gov.tr/api/Payment · Canlı adres PTT'nin ilettiği adres (ör. https://aeo.ptt.gov.tr/api/Payment).</summary>
+    public string BaseUrl { get; set; } = TestBaseUrl;
+    public string ClientId { get; set; } = string.Empty;
+    public string ApiUser { get; set; } = string.Empty;
+    public string ApiPass { get; set; } = string.Empty;
+
+    /// <summary>0: tek çekim.</summary>
+    public int InstallmentCount { get; set; }
+
+    /// <summary>949: Türk lirası.</summary>
+    public int Currency { get; set; } = 949;
+
+    public int HttpTimeoutSeconds { get; set; } = 20;
+
+    public bool IsTest => BaseUrl.Contains("prepaeo", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed class PayTrOptions

@@ -336,6 +336,18 @@ Yönetim panelindeki **🏦 Havale / EFT** sayfasından açılıp kapatılır; i
 4. Uygulama bir proxy (Nginx, yük dengeleyici) arkasındaysa proxy adresini `ForwardedHeadersOptions.KnownProxies`'e ekleyin; PayTR müşterinin gerçek IP'sini (`user_ip`) ister.
 5. PayTR iFrame kart ödemesi içindir; PayTR açıkken "Mobil Ödeme" seçeneği gizlenir.
 
+### PTT Akıllı Esnaf sanal POS
+
+PayTR yerine kullanılabilir (`Payment:Provider = "PttAkilliEsnaf"`). Doküman: https://akilliesnaf.ptt.gov.tr/developer/ · destek: destek@akilliesnaf.ptt.gov.tr
+
+- **Akış:** Ortak Ödeme Sayfası. `threeDPayment` ile 3D oturumu açılır, müşteri `{BaseUrl}/threeDSecure/{threeDSessionId}` sayfasında (sitede çerçevede, mobilde uygulama içi tarayıcıda) öder; kart bilgisi sunucumuza gelmez.
+- **Sonuç:** PTT sonucu müşterinin tarayıcısıyla `https://<alan-adınız>/odeme/ptt/donus` adresine POST eder (adres ödeme başlarken otomatik gönderilir, panelde tanımlama gerekmez). Bu form tarayıcıdan geldiği için güvenilmez: sipariş `inquiry` ile PTT'ye sorulur, sadece `BankResponseCode = 00` olan satış işlemi ödendi sayılır. Müşteri dönmeden çıkarsa, süresi dolan ödeme kapatılmadan önce yine PTT'ye sorulur.
+- **İptal / iade:** aynı gün tam tutar `void`, sonrası veya kısmi tutar `refund` (iptal edilen siparişlerde otomatik).
+- **Sipariş no:** PTT en fazla 20 karakter kabul eder; `MK20…` ödeme numarasının baştaki `MK20` kısmı atılarak gönderilir.
+- **Ayarlar:** `Payment:PttAkilliEsnaf` → `BaseUrl` (test: `https://prepaeo.ptt.gov.tr/api/Payment`, canlı adresi PTT iletir), `ClientId`, `ApiUser`, `InstallmentCount` (0 = tek çekim), `Currency` (949 = TL). **ApiPass** dosyaya yazılmaz: `Payment__PttAkilliEsnaf__ApiPass` ortam değişkeni veya user-secrets. Eksikse uygulama açılışta hata verir.
+- **PTT tarafında yapılacaklar:** test ortamı için sunucunuzun çıkış IP'sini destek adresine bildirip tanımlatın; entegrasyon tamamlanınca canlı ClientId / ApiUser / ApiPass ve canlı adres PTT'den gelir. Test kartları geliştirici sayfasındadır.
+- Kart ödemesi içindir; açıkken "Mobil Ödeme" seçeneği gizlenir.
+
 ### PTT entegrasyonu
 
 PTT'nin SOAP web servisleri kullanılır (`pttws.ptt.gov.tr`); istekler PTT'nin yayınladığı WSDL'lere göre yazılmış ve testlerde bu WSDL şemalarına karşı doğrulanır (`tests/MektupApp.Infrastructure.Tests/Fixtures`).

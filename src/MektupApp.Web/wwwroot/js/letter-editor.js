@@ -701,7 +701,7 @@
         return json;
     }
 
-    // PayTR formu çerçeve yüksekliğini kendisi bildirir (iframeResizer); test modunda gerekmez.
+    // PayTR formu çerçeve yüksekliğini kendisi bildirir (iframeResizer); simülasyon ve PTT'de kullanılmaz.
     let resizerLoaded = null;
     function loadResizer() {
         resizerLoaded ??= new Promise(resolve => {
@@ -760,9 +760,12 @@
             if (started.completed) { dirty = false; location.href = started.redirectUrl; return; }
             pay.oid = started.merchantOid;
             const frame = $("payFrame");
-            if (!started.formUrl.startsWith("/")) {
+            if (/^https:\/\/(www\.)?paytr\.com\//i.test(started.formUrl)) {
                 await loadResizer();
                 frame.addEventListener("load", () => window.iFrameResize?.({}, "#payFrame"), { once: true });
+            } else if (!started.formUrl.startsWith("/")) {
+                // PTT Akıllı Esnaf ortak ödeme sayfası yüksekliğini bildirmez; banka 3D sayfasına yer bırakılır.
+                frame.style.minHeight = "640px";
             }
             frame.src = started.formUrl;
             $("payFrameBox").classList.remove("d-none");
