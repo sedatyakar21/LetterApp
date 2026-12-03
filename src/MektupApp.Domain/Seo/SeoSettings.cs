@@ -106,6 +106,18 @@ public sealed class SeoSettings : AggregateRoot
         Touch(updatedBy);
     }
 
+    /// <summary>Footer ve ödeme sayfalarında PayTR logosu gösterilsin mi.</summary>
+    public bool ShowPayTrLogo { get; private set; } = true;
+    /// <summary>Footer ve ödeme sayfalarında "iyzico ile Öde" logosu gösterilsin mi (kart logoları her zaman görünür).</summary>
+    public bool ShowIyzicoLogo { get; private set; } = true;
+
+    public void SetPaymentLogos(bool showPayTr, bool showIyzico, string updatedBy)
+    {
+        ShowPayTrLogo = showPayTr;
+        ShowIyzicoLogo = showIyzico;
+        Touch(updatedBy);
+    }
+
     private static string? StoreUrl(string? value, string name, string host)
     {
         var url = Url(value, name);

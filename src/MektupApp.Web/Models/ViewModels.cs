@@ -78,10 +78,6 @@ public sealed class RegisterViewModel
     [MektupApp.Web.Infrastructure.MustBeChecked(MektupApp.Web.Infrastructure.RegistrationConsents.TermsMessage)]
     public bool AcceptTerms { get; set; }
 
-    /// <summary>KVKK Aydınlatma Metni'ni okudum.</summary>
-    [MektupApp.Web.Infrastructure.MustBeChecked(MektupApp.Web.Infrastructure.RegistrationConsents.PrivacyNoticeMessage)]
-    public bool AcceptPrivacyNotice { get; set; }
-
     /// <summary>Gizlilik ve Çerez Politikası'nı okudum.</summary>
     [MektupApp.Web.Infrastructure.MustBeChecked(MektupApp.Web.Infrastructure.RegistrationConsents.PrivacyPolicyMessage)]
     public bool AcceptPrivacyPolicy { get; set; }

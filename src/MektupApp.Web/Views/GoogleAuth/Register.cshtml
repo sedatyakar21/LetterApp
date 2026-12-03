@@ -54,21 +54,14 @@
             </label>
             <span asp-validation-for="AcceptTerms" class="text-danger small d-block"></span>
         </div>
-        @* KVKK aydınlatma metni ve gizlilik politikası: ayrı ayrı "okudum" onayı (sözleşme onayından bağımsız). *@
         <div class="form-check mb-2">
-            <input asp-for="AcceptPrivacyNotice" class="form-check-input" />
-            <label asp-for="AcceptPrivacyNotice" class="form-check-label small">
-                <a asp-area="" asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.PrivacyNoticeSlug" target="_blank">KVKK Aydınlatma Metni</a>'ni okudum, kişisel verilerimin bu metin kapsamında işleneceği konusunda bilgilendirildim.
-            </label>
-            <span asp-validation-for="AcceptPrivacyNotice" class="text-danger small d-block"></span>
-        </div>
-        <div class="form-check mb-3">
             <input asp-for="AcceptPrivacyPolicy" class="form-check-input" />
             <label asp-for="AcceptPrivacyPolicy" class="form-check-label small">
                 <a asp-area="" asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.PrivacyPolicySlug" target="_blank">Gizlilik ve Çerez Politikası</a>'nı okudum.
             </label>
             <span asp-validation-for="AcceptPrivacyPolicy" class="text-danger small d-block"></span>
         </div>
+        <partial name="_PrivacyNoticeInfo" />
         <button type="submit" class="btn btn-primary w-100">Üyeliği Tamamla</button>
     </form>
 </div>

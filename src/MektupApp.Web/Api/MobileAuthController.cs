@@ -77,7 +77,9 @@ public sealed class MobileAuthController(
     [HttpPost("register"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(RegisterRequest req, CancellationToken ct)
     {
-        if (RegistrationConsents.Missing(req.AcceptTerms, req.AcceptPrivacyNotice, req.AcceptPrivacyPolicy).FirstOrDefault() is { Message: { } missing })
+        // AcceptPrivacyNotice artık zorunlu değil (eski uygulama sürümleri göndermeye devam edebilir):
+        // KVKK Aydınlatma Metni için uygulama kayıt düğmesinin üstünde RegistrationConsents.PrivacyNoticeText bilgisini gösterir.
+        if (RegistrationConsents.Missing(req.AcceptTerms, req.AcceptPrivacyPolicy).FirstOrDefault() is { Message: { } missing })
             throw new AppException(missing);
         if (string.IsNullOrWhiteSpace(req.FullName)) throw new AppException("Ad soyad zorunludur.");
         if (string.IsNullOrWhiteSpace(req.Phone)) throw new AppException("Cep telefonu zorunludur.");

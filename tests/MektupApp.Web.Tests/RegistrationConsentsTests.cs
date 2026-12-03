@@ -5,15 +5,12 @@ namespace MektupApp.Web.Tests;
 public class RegistrationConsentsTests
 {
     [Fact]
-    public void All_three_boxes_are_required() =>
-        Assert.Equal(["AcceptTerms", "AcceptPrivacyNotice", "AcceptPrivacyPolicy"],
-            RegistrationConsents.Missing(false, false, false).Select(m => m.Field));
-
-    [Fact]
-    public void Each_box_is_checked_separately()
+    public void Reports_each_unchecked_box()
     {
-        Assert.Equal("AcceptPrivacyNotice", Assert.Single(RegistrationConsents.Missing(true, false, true)).Field);
-        Assert.Equal("AcceptPrivacyPolicy", Assert.Single(RegistrationConsents.Missing(true, true, false)).Field);
-        Assert.Empty(RegistrationConsents.Missing(true, true, true));
+        Assert.Equal(["AcceptTerms", "AcceptPrivacyPolicy"],
+            RegistrationConsents.Missing(false, false).Select(m => m.Field));
+        Assert.Equal("AcceptTerms", Assert.Single(RegistrationConsents.Missing(false, true)).Field);
+        Assert.Equal("AcceptPrivacyPolicy", Assert.Single(RegistrationConsents.Missing(true, false)).Field);
+        Assert.Empty(RegistrationConsents.Missing(true, true));
     }
 }

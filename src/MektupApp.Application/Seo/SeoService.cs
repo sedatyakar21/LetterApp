@@ -18,7 +18,9 @@ public sealed record SeoSnapshot(
     DateTime UpdatedAt,
     string? UpdatedBy,
     string? AppStoreUrl = null,
-    string? PlayStoreUrl = null)
+    string? PlayStoreUrl = null,
+    bool ShowPayTrLogo = true,
+    bool ShowIyzicoLogo = true)
 {
     public (string? Title, string? Description) PageFor(string key) =>
         Pages.TryGetValue(key, out var p) ? p : (null, null);
@@ -32,7 +34,7 @@ public sealed record SeoSnapshot(
         s.SiteName, s.DefaultDescription, s.Keywords, s.ShareImageKey is not null,
         s.GoogleVerification, s.BingVerification, s.YandexVerification, s.AllowIndexing, s.Social,
         s.PageOverrides.ToDictionary(p => p.Key, p => (p.Title, p.Description)),
-        s.UpdatedAt, s.UpdatedBy, s.AppStoreUrl, s.PlayStoreUrl);
+        s.UpdatedAt, s.UpdatedBy, s.AppStoreUrl, s.PlayStoreUrl, s.ShowPayTrLogo, s.ShowIyzicoLogo);
 }
 
 public sealed record UpdateSeoCommand(
@@ -85,6 +87,15 @@ public sealed class SeoService(ISeoSettingsRepository settings, IFileStorage fil
             cmd.GoogleVerification, cmd.BingVerification, cmd.YandexVerification, cmd.AllowIndexing, cmd.Social, updatedBy);
         s.SetPages(cmd.Pages.Select(p => new SeoPageOverride(p.Key, p.Title, p.Description)), updatedBy);
         s.SetAppLinks(cmd.AppStoreUrl, cmd.PlayStoreUrl, updatedBy);
+        await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate();
+    }
+
+    /// <summary>Footer ve ödeme sayfalarındaki PayTR / iyzico logolarını açar-kapatır.</summary>
+    public async Task SetPaymentLogosAsync(bool showPayTr, bool showIyzico, string updatedBy, CancellationToken ct = default)
+    {
+        var s = await LoadOrCreateAsync(ct);
+        s.SetPaymentLogos(showPayTr, showIyzico, updatedBy);
         await unitOfWork.SaveChangesAsync(ct);
         cache.Invalidate();
     }

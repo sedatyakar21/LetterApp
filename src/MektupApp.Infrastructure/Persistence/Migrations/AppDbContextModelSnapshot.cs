@@ -1689,6 +1689,12 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<bool>("ShowIyzicoLogo")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowPayTrLogo")
+                        .HasColumnType("bit");
+
                     b.Property<string>("SiteName")
                         .IsRequired()
                         .HasMaxLength(60)

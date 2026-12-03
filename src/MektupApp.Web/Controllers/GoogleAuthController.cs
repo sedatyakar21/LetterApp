@@ -31,7 +31,6 @@ public sealed class GoogleRegisterViewModel
     public DateOnly? BirthDate { get; set; }
 
     [MustBeChecked(RegistrationConsents.TermsMessage)] public bool AcceptTerms { get; set; }
-    [MustBeChecked(RegistrationConsents.PrivacyNoticeMessage)] public bool AcceptPrivacyNotice { get; set; }
     [MustBeChecked(RegistrationConsents.PrivacyPolicyMessage)] public bool AcceptPrivacyPolicy { get; set; }
     public string? ReturnUrl { get; set; }
 }

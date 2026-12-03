@@ -59,6 +59,8 @@ public sealed class SeoForm
 
     // Sadece görüntüleme
     public bool HasShareImage { get; set; }
+    public bool ShowPayTrLogo { get; set; } = true;
+    public bool ShowIyzicoLogo { get; set; } = true;
     public DateTime? UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
 
@@ -76,6 +78,8 @@ public sealed class SeoForm
             return new SeoPageForm { Key = p.Key, Label = p.Label, Path = p.Path, Title = o.Title, Description = o.Description };
         }).ToList(),
         HasShareImage = s.HasShareImage,
+        ShowPayTrLogo = s.ShowPayTrLogo,
+        ShowIyzicoLogo = s.ShowIyzicoLogo,
         UpdatedAt = s.UpdatedBy == "sistem" ? null : s.UpdatedAt,
         UpdatedBy = s.UpdatedBy
     };
@@ -114,11 +118,22 @@ public class SeoController(SeoService seo) : AdminControllerBase
         // Sayfa adları formdan gelmez; tanımlı listeden tamamlanır.
         var current = await seo.GetAsync(ct);
         form.HasShareImage = current.HasShareImage;
+        form.ShowPayTrLogo = current.ShowPayTrLogo;
+        form.ShowIyzicoLogo = current.ShowIyzicoLogo;
         form.UpdatedAt = SeoForm.From(current).UpdatedAt;
         form.UpdatedBy = current.UpdatedBy;
         foreach (var p in form.Pages)
             if (SeoSettings.Pages.FirstOrDefault(x => x.Key == p.Key) is { } def) { p.Label = def.Label; p.Path = def.Path; }
         return View(form);
+    }
+
+    /// <summary>Footer ve ödeme sayfalarındaki PayTR / iyzico logoları.</summary>
+    [HttpPost]
+    public async Task<IActionResult> PaymentLogos(bool showPayTr, bool showIyzico, CancellationToken ct)
+    {
+        await seo.SetPaymentLogosAsync(showPayTr, showIyzico, By, ct);
+        TempData["Success"] = $"Ödeme logoları kaydedildi: PayTR {(showPayTr ? "görünür" : "gizli")}, iyzico {(showIyzico ? "görünür" : "gizli")}.";
+        return Redirect(Url.Action(nameof(Index))! + "#payment-logos");
     }
 
     [HttpPost]

@@ -19,18 +19,23 @@ public sealed class MustBeCheckedAttribute(string message) : ValidationAttribute
     }
 }
 
-/// <summary>Kayıtta işaretlenmesi zorunlu üç kutu: üyelik sözleşmesi, KVKK aydınlatma metni, gizlilik ve çerez politikası.</summary>
+/// <summary>
+/// Kayıtta işaretlenmesi zorunlu iki kutu: üyelik sözleşmesi ve gizlilik ve çerez politikası.
+/// KVKK Aydınlatma Metni için kutu yoktur: formun altında "Kayıt olarak … kabul ediyorum." bilgisi gösterilir
+/// (<see cref="PrivacyNoticeText"/>); kayıt olan kişi bu bilgiyi görmüş sayılır.
+/// </summary>
 public static class RegistrationConsents
 {
     public const string TermsMessage = "Üyelik sözleşmesini onaylamalısınız.";
-    public const string PrivacyNoticeMessage = "KVKK Aydınlatma Metni'ni okuduğunuzu onaylamalısınız.";
     public const string PrivacyPolicyMessage = "Gizlilik ve Çerez Politikası'nı okuduğunuzu onaylamalısınız.";
 
+    /// <summary>Kayıt formlarının altındaki bilgi (mobil uygulama da aynı metni göstermelidir).</summary>
+    public const string PrivacyNoticeText = "Kayıt olarak KVKK Aydınlatma Metni'ni okuduğumu ve onayladığımı kabul ediyorum.";
+
     /// <summary>İşaretlenmeyen kutuların (alan adı, mesaj) listesi; hepsi işaretliyse boş.</summary>
-    public static IEnumerable<(string Field, string Message)> Missing(bool terms, bool privacyNotice, bool privacyPolicy)
+    public static IEnumerable<(string Field, string Message)> Missing(bool terms, bool privacyPolicy)
     {
         if (!terms) yield return ("AcceptTerms", TermsMessage);
-        if (!privacyNotice) yield return ("AcceptPrivacyNotice", PrivacyNoticeMessage);
         if (!privacyPolicy) yield return ("AcceptPrivacyPolicy", PrivacyPolicyMessage);
     }
 }

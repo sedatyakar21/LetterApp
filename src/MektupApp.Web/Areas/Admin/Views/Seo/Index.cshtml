@@ -126,6 +126,27 @@
     </div>
 
     <div class="col-xl-4">
+        <form asp-action="PaymentLogos" method="post" class="admin-card p-3 mb-3" id="payment-logos">
+            <div class="fw-semibold mb-1">💳 Ödeme logoları</div>
+            <p class="small text-muted mb-2">Sitenin alt bilgisinde ve ödeme sayfalarında gösterilir. Kart logoları (Mastercard, Visa, American Express, Troy) her zaman görünür.</p>
+            <div class="form-check form-switch">
+                @* Kutucuk gizli alandan önce gelmeli: işaretliyse ilk değer "true" bağlanır. *@
+                <input class="form-check-input" type="checkbox" role="switch" id="showPayTr" name="showPayTr" value="true" @(Model.ShowPayTrLogo ? "checked" : "") />
+                <input type="hidden" name="showPayTr" value="false" />
+                <label class="form-check-label" for="showPayTr">PayTR logosunu göster</label>
+            </div>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="showIyzico" name="showIyzico" value="true" @(Model.ShowIyzicoLogo ? "checked" : "") />
+                <input type="hidden" name="showIyzico" value="false" />
+                <label class="form-check-label" for="showIyzico">"iyzico ile Öde" logosunu göster</label>
+            </div>
+            <div class="p-2 mb-2 rounded border bg-white payment-logos-preview">
+                <div class="small text-muted mb-1">Şu anki görünüm</div>
+                <partial name="~/Views/Shared/_PaymentLogos.cshtml" />
+            </div>
+            <button class="btn btn-sm btn-primary">Kaydet</button>
+        </form>
+
         <div class="admin-card p-3 mb-3">
             <div class="fw-semibold mb-2">Paylaşım görseli</div>
             <p class="small text-muted">WhatsApp, Facebook, X vb. bağlantı paylaşıldığında görünür (kendi kapağı olan blog / kampanya sayfaları hariç).</p>

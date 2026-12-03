@@ -812,7 +812,7 @@ a.app-badge:hover, a.app-badge:focus-visible { color: #fff; transform: translate
 /* PayTR yazısı banttaki logolardan iri durmasın */
 .payment-logos .payment-logo-paytr { height: 22px; width: auto; }
 .payment-logos-footer .payment-logos { background: #fff; padding: .5rem .8rem; border-radius: .6rem; justify-content: flex-start; }
-.payment-logos-footer .payment-logo-band { max-width: 320px; width: 100%; }
+.payment-logos-footer .payment-logos img { height: 24px; width: auto; }
 .payment-logos-footer .payment-logo-paytr { height: 18px; }
 /* Android tarayıcıda "uygulamayı indir / web'den devam et" penceresi (app-prompt.js) */
 .app-prompt { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: flex-end; justify-content: center;
