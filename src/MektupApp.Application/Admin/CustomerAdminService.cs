@@ -1,11 +1,29 @@
 using MektupApp.Application.Abstractions;
+using MektupApp.Application.Customers;
 using MektupApp.Domain.Customers;
 
 namespace MektupApp.Application.Admin;
 
 /// <summary>Yöneticinin müşteri hesapları üzerindeki işlemleri.</summary>
-public sealed class CustomerAdminService(ICustomerRepository customers, IUnitOfWork unitOfWork)
+public sealed class CustomerAdminService(ICustomerRepository customers, IPendingRegistrationRepository pending, IUnitOfWork unitOfWork)
 {
+    /// <summary>
+    /// Onay kodunu girmemiş üyeliği yönetici onaylar: üye kayıt formundaki şifresiyle (ya da Google ile) giriş yapabilir,
+    /// hoş geldin bildirimi gider, bekleyen onay kodları geçersizleşir.
+    /// </summary>
+    public async Task ConfirmMembershipAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var customer = await customers.GetAsync(customerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
+        if (customer.IsDeleted) throw new AppException("Silinmiş üyelik onaylanamaz.");
+        if (customer.IsEmailConfirmed) throw new AppException("Bu üyelik zaten onaylı.");
+        if (await customers.PhoneExistsAsync(customer.Phone, customer.Id, ct))
+            throw new AppException($"{AccountService.PhoneTaken} Önce diğer üyelikteki numarayı kontrol edin.");
+
+        AccountService.Complete(customer);
+        foreach (var p in await pending.ListByEmailAsync(customer.Email.Value, ct)) pending.Remove(p);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
     public Task BlockAsync(Guid customerId, Guid actingAdminId, CancellationToken ct = default) =>
         ExecuteAsync(customerId, actingAdminId, c => c.Block(), ct);
 

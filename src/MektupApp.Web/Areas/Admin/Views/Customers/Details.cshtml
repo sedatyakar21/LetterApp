@@ -16,9 +16,15 @@
 </h1>
 @if (!c.IsDeleted && !c.IsEmailConfirmed)
 {
-    <div class="alert alert-warning small">
-        Bu kişi kayıt formunu doldurup e-posta onay ekranına geldi ama kodu girmedi. Kodu girene kadar giriş yapamaz;
-        giriş yapmayı denediğinde e-postasına yeni kod gönderilir.
+    <div class="alert alert-warning small d-flex flex-wrap align-items-center gap-2" id="confirm-membership">
+        <div class="flex-grow-1">
+            Bu kişi kayıt formunu doldurup onay kodu ekranına geldi ama kodu girmedi. Kodu girene kadar giriş yapamaz;
+            giriş yapmayı denediğinde yeni kod gönderilir. Kimliğinden eminseniz üyeliği buradan onaylayabilirsiniz.
+        </div>
+        <form asp-action="ConfirmMembership" asp-route-id="@c.Id" method="post"
+              onsubmit="return confirm('Üyelik onay kodu girilmeden onaylansın mı? Üye, kayıtta belirlediği şifreyle giriş yapabilecek.')">
+            <button class="btn btn-sm btn-success">Üyeliği Onayla</button>
+        </form>
     </div>
 }
 

@@ -42,6 +42,14 @@ public class CustomersController(IAdminQueries queries, CustomerAdminService cus
         return BackWith(birthDate is null ? "Doğum tarihi silindi." : "Doğum tarihi güncellendi.", DetailsUrl(id));
     }
 
+    /// <summary>Onay kodunu girmemiş üyeliği yönetici onaylar.</summary>
+    [HttpPost]
+    public async Task<IActionResult> ConfirmMembership(Guid id, CancellationToken ct)
+    {
+        await customers.ConfirmMembershipAsync(id, ct);
+        return BackWith("Üyelik onaylandı; üye kayıt olurken belirlediği şifreyle giriş yapabilir.", DetailsUrl(id));
+    }
+
     [HttpPost]
     public async Task<IActionResult> Block(Guid id, CancellationToken ct)
     {

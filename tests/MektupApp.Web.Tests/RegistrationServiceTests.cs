@@ -54,6 +54,37 @@ public class RegistrationServiceTests
     }
 
     [Fact]
+    public async Task Admin_can_confirm_unconfirmed_member_and_pending_code_is_dropped()
+    {
+        var p = await Service().StartAsync(Form());
+        var code = LastCode;
+        var c = Assert.Single(_customers.Items);
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+
+        await admin.ConfirmMembershipAsync(c.Id);
+        Assert.True(c.IsEmailConfirmed);
+        Assert.Contains(c.DomainEvents, e => e is CustomerRegistered);
+        Assert.Empty(_pending.Items);
+        await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(p.Id, code));
+        await Assert.ThrowsAsync<AppException>(() => admin.ConfirmMembershipAsync(c.Id)); // zaten onaylı
+
+        var auth = await new AccountService(_customers, new Hasher(), new UnitOfWork()).AuthenticateAsync("ali@example.com", "sifre1234");
+        Assert.Equal(c.Id, auth!.Id);
+    }
+
+    [Fact]
+    public async Task Admin_confirm_is_rejected_when_phone_belongs_to_another_member()
+    {
+        await Service().StartAsync(Form("bir@example.com"));
+        var waiting = Assert.Single(_customers.Items);
+        await Service().ConfirmAsync((await Service().StartAsync(Form("iki@example.com"))).Id, LastCode);
+
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+        await Assert.ThrowsAsync<AppException>(() => admin.ConfirmMembershipAsync(waiting.Id));
+        Assert.False(waiting.IsEmailConfirmed);
+    }
+
+    [Fact]
     public async Task Phone_already_used_by_a_member_is_rejected()
     {
         await Service().ConfirmAsync((await Service().StartAsync(Form())).Id, LastCode);
