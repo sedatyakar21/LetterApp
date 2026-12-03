@@ -81,7 +81,7 @@
 </head>
 <body>
     <header class="site-header">
-        <nav class="navbar navbar-expand-lg py-2">
+        <nav class="navbar navbar-expand-xl py-2">
             <div class="container">
                 <a class="navbar-brand brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="BiMektubum ana sayfa">
                     <img src="~/img/bimektubum-mark.png" class="brand-mark" alt="" />
@@ -92,18 +92,19 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div id="mainNav" class="collapse navbar-collapse">
-                    <ul class="navbar-nav me-auto ms-lg-3">
+                    <ul class="navbar-nav me-auto ms-xl-3">
                         @if (User.Identity?.IsAuthenticated != true)
                         {
                             <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Letters" asp-action="Write">Mektup Yaz</a></li>
                         }
-                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Tracking" asp-action="Index">Gönderi Takibi</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Campaigns" asp-action="Index">Kampanyalar</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Blog" asp-action="Index">Blog</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Reviews" asp-action="Index">Yorumlar</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Faq">S.S.S.</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="About">Hakkımızda</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Contact">İletişim</a></li>
                     </ul>
-                    <ul class="navbar-nav align-items-lg-center">
+                    <ul class="navbar-nav align-items-xl-center">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Letters" asp-action="Index">Mektuplarım</a></li>
@@ -127,12 +128,12 @@
                                     </li>
                                 </ul>
                             </li>
-                            <li class="nav-item ms-lg-2"><a class="btn btn-primary btn-sm px-3" asp-area="" asp-controller="Letters" asp-action="Write">Mektup Yaz</a></li>
+                            <li class="nav-item ms-xl-2"><a class="btn btn-primary btn-sm px-3" asp-area="" asp-controller="Letters" asp-action="Write">Mektup Yaz</a></li>
                         }
                         else
                         {
                             <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Account" asp-action="Login">Giriş Yap</a></li>
-                            <li class="nav-item ms-lg-2"><a class="btn btn-primary btn-sm px-3" asp-area="" asp-controller="Account" asp-action="Register">Kayıt Ol</a></li>
+                            <li class="nav-item ms-xl-2"><a class="btn btn-primary btn-sm px-3" asp-area="" asp-controller="Account" asp-action="Register">Kayıt Ol</a></li>
                         }
                     </ul>
                 </div>

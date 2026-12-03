@@ -144,6 +144,13 @@ a:hover { color: var(--burgundy); }
 .feature h3 { font-family: var(--font-serif); }
 .features-band { background: var(--paper-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 
+/* Üst menü: bağlantılar tek satırda kalır (dar masaüstünde "Gönderi Takibi" bölünmesin); uzun kullanıcı adı kısaltılır.
+   Menü 1200px altında hamburger olur (navbar-expand-xl). */
+.site-header .navbar .nav-link, .site-header .navbar .btn { white-space: nowrap; }
+@media (min-width: 1200px) {
+    .site-header .navbar .dropdown-toggle { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+}
+
 /* ---------- Kaydırma efektleri (site.js) ---------- */
 .site-header .navbar { transition: padding .25s ease; }
 .site-header .brand-mark { transition: height .25s ease; }
