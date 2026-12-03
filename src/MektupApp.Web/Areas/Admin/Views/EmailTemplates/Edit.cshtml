@@ -1,0 +1,99 @@
+@model MektupApp.Web.Areas.Admin.Controllers.EmailTemplateForm
+@using MektupApp.Application.Notifications
+@using MektupApp.Domain.Notifications
+@{
+    var d = Model.Definition!;
+    ViewData["Title"] = "E-posta: " + d.Name;
+    var placeholders = d.Placeholders.Concat(EmailTemplateCatalog.Common).ToList();
+}
+
+<a asp-action="Index" class="small">← E-posta Şablonları</a>
+<h1 class="h4 mt-1 mb-1">@d.Name</h1>
+<p class="text-muted small mb-3">
+    @d.Group · @d.Description
+    <br />
+    @if (Model.IsCustomized)
+    {
+        <span class="badge bg-primary">Düzenlendi</span>
+        @: @Model.UpdatedAt?.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
+    }
+    else
+    {
+        <span class="badge bg-light text-dark border">Varsayılan metin</span>
+    }
+</p>
+
+<div class="row g-3">
+    <div class="col-xl-6">
+        <form asp-action="Edit" method="post" id="templateForm" class="admin-card p-3 mb-3">
+            <input type="hidden" asp-for="Key" />
+            <div asp-validation-summary="All" class="text-danger small"></div>
+
+            <div class="mb-3">
+                <label asp-for="Subject" class="form-label"></label>
+                <input asp-for="Subject" class="form-control" maxlength="@EmailTemplate.SubjectMax" />
+            </div>
+            <div class="mb-3">
+                <label asp-for="Heading" class="form-label"></label>
+                <input asp-for="Heading" class="form-control" maxlength="@EmailTemplate.HeadingMax" />
+            </div>
+            <div class="mb-3">
+                <label asp-for="Body" class="form-label"></label>
+                <textarea asp-for="Body" class="form-control font-monospace" rows="10" maxlength="@EmailTemplate.BodyMax" style="font-size:14px"></textarea>
+                <div class="form-text">
+                    Boş satır yeni paragraf başlatır, tek satır sonu alt satıra geçer. <code>**metin**</code> kalın yazılır. HTML kullanılamaz.
+                </div>
+            </div>
+            <div class="mb-3" style="max-width: 360px">
+                <label asp-for="ButtonText" class="form-label"></label>
+                <input asp-for="ButtonText" class="form-control" maxlength="@EmailTemplate.ButtonTextMax" />
+                <div class="form-text">Butonun gittiği adres ve e-postanın alt bilgisi sabittir.</div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary btn-sm">Kaydet</button>
+                <button class="btn btn-outline-secondary btn-sm" formaction="@Url.Action("Preview")" formtarget="onizleme">Önizle</button>
+            </div>
+
+            <hr />
+            <div class="small fw-semibold mb-1">Test gönder</div>
+            <div class="input-group input-group-sm" style="max-width: 420px">
+                <input asp-for="TestRecipient" type="email" class="form-control" placeholder="ornek@eposta.com" aria-label="Test adresi" />
+                <button class="btn btn-outline-secondary" formaction="@Url.Action("Test")">Gönder</button>
+            </div>
+            <div class="form-text">Formdaki metin (kaydedilmemiş olsa da) örnek değerlerle gönderilir.</div>
+        </form>
+
+        @if (Model.IsCustomized)
+        {
+            <form asp-action="Reset" asp-route-id="@Model.Key" method="post" class="mb-3"
+                  onsubmit="return confirm('Düzenlenen metin silinecek ve e-posta varsayılan metinle gidecek. Emin misiniz?')">
+                <button class="btn btn-outline-danger btn-sm">Varsayılana dön</button>
+            </form>
+        }
+
+        <div class="admin-card p-3">
+            <div class="fw-semibold mb-2">Kullanılabilecek yer tutucular</div>
+            <table class="table table-sm mb-0">
+                <tbody>
+                    @foreach (var p in placeholders)
+                    {
+                        <tr>
+                            <td class="text-nowrap"><code>{@p.Name}</code></td>
+                            <td class="small">@p.Description</td>
+                            <td class="small text-muted">ör. @p.Sample</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="col-xl-6">
+        <div class="admin-card p-2 position-sticky" style="top: 1rem">
+            <div class="small text-muted px-1 pb-2">Önizleme (örnek değerlerle). Değişikliği görmek için “Önizle”ye basın.</div>
+            <iframe name="onizleme" title="E-posta önizlemesi" src="@Url.Action("Preview", new { id = Model.Key })"
+                    style="width:100%;height:720px;border:1px solid #E3DFD2;border-radius:8px;background:#F7F6F0"></iframe>
+        </div>
+    </div>
+</div>

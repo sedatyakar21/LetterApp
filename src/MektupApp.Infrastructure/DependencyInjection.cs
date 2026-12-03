@@ -74,6 +74,8 @@ public static class DependencyInjection
         services.AddSingleton(config.GetSection(MektupApp.Application.Notifications.NotificationOptions.Section)
             .Get<MektupApp.Application.Notifications.NotificationOptions>() ?? new());
         services.AddScoped<MektupApp.Domain.Notifications.INotificationRepository, NotificationRepository>();
+        services.AddScoped<MektupApp.Domain.Notifications.IEmailTemplateRepository, EmailTemplateRepository>();
+        services.AddSingleton<MektupApp.Application.Notifications.IEmailTemplateOverrides, EmailTemplateOverrides>();
 
         var netgsmSection = config.GetSection(Notifications.NetgsmOptions.Section);
         services.Configure<Notifications.NetgsmOptions>(netgsmSection);
