@@ -1,0 +1,142 @@
+@model MektupApp.Web.Areas.Admin.Controllers.ShipmentEditViewModel
+@{
+    var l = Model.Letter;
+    ViewData["Title"] = $"Kargo Takibi — {l.RecipientName}";
+    var now = DateTime.UtcNow.ToTurkeyTime();
+    var autoTracked = Model.IntegrationEnabled && l.Carrier is not null;
+}
+
+<div class="mb-3">
+    <a asp-action="Index" asp-route-status="@(l.Status == LetterStatus.InProduction ? LetterStatus.InProduction : LetterStatus.Shipped)" class="small">← Kargo Takibi</a>
+    <h1 class="h4 mb-0 mt-1">@l.RecipientName <partial name="_StatusBadge" model="l.Status" /></h1>
+    <div class="small">
+        <span class="text-muted">Sipariş No:</span>
+        <a asp-controller="Orders" asp-action="Details" asp-route-id="@l.Id" class="font-monospace fw-semibold">#@OrderNumber.Format(l.Id)</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="admin-card p-3 mb-3">
+            <div class="fw-semibold mb-1">Alıcı adresi</div>
+            <div class="small">
+                @l.RecipientName<br />
+                @if (!string.IsNullOrWhiteSpace(l.RecipientDetail)) { @l.RecipientDetail<br /> }
+                @if (!string.IsNullOrWhiteSpace(l.RecipientNote)) { @l.RecipientNote<br /> }
+                @l.RecipientAddress.Line<br />
+                @l.RecipientAddress.District / @l.RecipientAddress.City @l.RecipientAddress.PostalCode
+            </div>
+        </div>
+
+        <div class="admin-card p-3 mb-3" id="tracking">
+            <div class="fw-semibold mb-2">Takip numarası</div>
+            @if (l.Status == LetterStatus.InProduction)
+            {
+                <form asp-action="Ship" asp-route-id="@l.Id" method="post">
+                    <label for="trackingCode" class="form-label small">Gişeden / kargodan aldığınız takip numarası</label>
+                    <div class="d-flex gap-2">
+                        <input id="trackingCode" name="trackingCode" class="form-control font-monospace" placeholder="RR123456789TR" required autofocus />
+                        <button class="btn btn-primary text-nowrap">Kaydet ve Postaya Ver</button>
+                    </div>
+                    <div class="form-text">Mektup "Kargoda" durumuna geçer ve müşteriye takip numarasıyla SMS gider.</div>
+                </form>
+            }
+            else if (l.Status == LetterStatus.Shipped)
+            {
+                <form asp-action="TrackingCode" asp-route-id="@l.Id" method="post">
+                    <label for="trackingCode" class="form-label small">Yanlış girildiyse düzeltin</label>
+                    <div class="d-flex gap-2">
+                        <input id="trackingCode" name="trackingCode" class="form-control font-monospace" value="@l.TrackingCode" required />
+                        <button class="btn btn-outline-primary">Güncelle</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="font-monospace">@(l.TrackingCode ?? "-")</div>
+                @if (l.Status is LetterStatus.Paid or LetterStatus.Draft or LetterStatus.AwaitingPayment)
+                {
+                    <div class="small text-muted mt-1">Takip numarası, mektup basıma alındıktan sonra girilebilir.</div>
+                }
+            }
+        </div>
+
+        @if (l.Status == LetterStatus.Shipped)
+        {
+            <div class="admin-card p-3 mb-3" id="movement">
+                <div class="fw-semibold mb-2">Hareket ekle</div>
+                @if (autoTracked)
+                {
+                    <div class="alert alert-info small py-2">Bu gönderi @l.Carrier'den otomatik takip ediliyor; elle eklenen hareketler de geçmişe yazılır.</div>
+                }
+                <form asp-action="Movement" asp-route-id="@l.Id" method="post">
+                    <div class="mb-2">
+                        <label for="description" class="form-label small">Hareket</label>
+                        <input id="description" name="description" class="form-control" maxlength="200" required list="movementSuggestions"
+                               placeholder="ör. Kabul edildi, Transfer merkezinde, Dağıtıma çıkarıldı" />
+                        <datalist id="movementSuggestions">
+                            <option value="Kabul edildi"></option>
+                            <option value="Transfer merkezine ulaştı"></option>
+                            <option value="Transfer merkezinden çıkış yaptı"></option>
+                            <option value="Dağıtım birimine ulaştı"></option>
+                            <option value="Dağıtıma çıkarıldı"></option>
+                            <option value="Alıcı adreste bulunamadı, ihbar bırakıldı"></option>
+                            <option value="İade edildi"></option>
+                        </datalist>
+                    </div>
+                    <div class="mb-2">
+                        <label for="location" class="form-label small">Yer (isteğe bağlı)</label>
+                        <input id="location" name="location" class="form-control" maxlength="45" placeholder="ör. Ankara PİM" />
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col">
+                            <label for="date" class="form-label small">Tarih</label>
+                            <input id="date" name="date" type="date" class="form-control" value="@now.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        <div class="col">
+                            <label for="time" class="form-label small">Saat</label>
+                            <input id="time" name="time" type="time" class="form-control" value="@now.ToString("HH:mm")" required />
+                        </div>
+                    </div>
+                    <button class="btn btn-primary">Hareketi Ekle</button>
+                </form>
+            </div>
+
+            <div class="admin-card p-3 mb-3" id="deliver">
+                <div class="fw-semibold mb-2">Teslim</div>
+                <form asp-action="Deliver" asp-route-id="@l.Id" method="post"
+                      onsubmit="return confirm('Mektup teslim edildi olarak işaretlensin mi?')">
+                    <label for="deliveredTo" class="form-label small">Teslim alan (isteğe bağlı)</label>
+                    <div class="d-flex gap-2">
+                        <input id="deliveredTo" name="deliveredTo" class="form-control" maxlength="150" />
+                        <button class="btn btn-success text-nowrap">Teslim Edildi</button>
+                    </div>
+                    <div class="form-text">Mektup "Teslim edildi" durumuna geçer.</div>
+                </form>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-7">
+        <div class="admin-card p-3">
+            <div class="fw-semibold mb-2">Kargo hareketleri</div>
+            @if (Model.Movements.Count == 0)
+            {
+                <div class="text-muted small">Henüz hareket yok.</div>
+            }
+            else
+            {
+                <ul class="list-unstyled mb-0">
+                    @foreach (var m in Model.Movements)
+                    {
+                        <li class="border-bottom py-2">
+                            <div>@m.Note</div>
+                            <div class="small text-muted">@m.At.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @m.Status.DisplayName()</div>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="small text-muted mt-2">Bu hareketler müşterinin sipariş takip sayfasında da görünür.</div>
+        </div>
+    </div>
+</div>

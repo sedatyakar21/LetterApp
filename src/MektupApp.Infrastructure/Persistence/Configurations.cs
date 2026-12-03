@@ -300,6 +300,18 @@ internal sealed class WeightSettingsConfiguration : IEntityTypeConfiguration<Wei
     }
 }
 
+internal sealed class CarrierSettingsConfiguration : IEntityTypeConfiguration<CarrierSettings>
+{
+    public void Configure(EntityTypeBuilder<CarrierSettings> b)
+    {
+        b.ToTable("CarrierSettings");
+        b.HasKey(s => s.Id);
+        b.Property(s => s.Id).ValueGeneratedNever();
+        b.Ignore(s => s.DomainEvents);
+        b.Property(s => s.UpdatedBy).HasMaxLength(200);
+    }
+}
+
 internal static class AddressMapping
 {
     public static void MapAddress(this ComplexPropertyBuilder<PostalAddress> a, string prefix)

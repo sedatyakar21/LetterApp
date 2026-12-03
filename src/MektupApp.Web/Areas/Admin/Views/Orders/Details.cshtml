@@ -29,6 +29,17 @@
                             <span class="text-muted small">Mektubu yazdırıp zarflamaya başlayın.</span>
                         </form>
                         break;
+                    case LetterStatus.InProduction when ViewBag.CarrierEnabled != true:
+                        <form asp-controller="Shipments" asp-action="Ship" asp-route-id="@l.Id" method="post" class="d-flex flex-wrap align-items-center gap-2">
+                            <label for="trackingCode" class="visually-hidden">Takip kodu</label>
+                            <input id="trackingCode" name="trackingCode" class="form-control" style="max-width:240px" placeholder="RR123456789TR" required />
+                            <button class="btn btn-primary">Takip No ile Postaya Ver</button>
+                            <span class="badge bg-secondary">@ViewBag.CarrierLabel</span>
+                        </form>
+                        <div class="text-muted small mt-1">
+                            Takip numarasını elle girin; hareketleri <a asp-controller="Shipments" asp-action="Edit" asp-route-id="@l.Id">Kargo Takibi</a> ekranından eklersiniz.
+                        </div>
+                        break;
                     case LetterStatus.InProduction:
                         <form asp-action="ShipWithCarrier" asp-route-id="@l.Id" method="post" class="d-flex flex-wrap align-items-center gap-2">
                             <button class="btn btn-primary">@ViewBag.CarrierName'ye Kaydet ve Postaya Ver</button>
@@ -47,19 +58,27 @@
                         break;
                     case LetterStatus.Shipped:
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            @if (l.Carrier is not null)
+                            @if (l.Carrier is not null && ViewBag.CarrierEnabled == true)
                             {
                                 <form asp-action="SyncCarrier" asp-route-id="@l.Id" method="post">
                                     <button class="btn btn-outline-primary">@l.Carrier'den Güncelle</button>
                                 </form>
                             }
+                            <a class="btn btn-outline-secondary" asp-controller="Shipments" asp-action="Edit" asp-route-id="@l.Id">Hareket Ekle</a>
                             <form asp-action="Deliver" asp-route-id="@l.Id" method="post"
                                   onsubmit="return confirm('Mektubu elle teslim edildi olarak işaretlemek istediğinize emin misiniz?')">
                                 <button class="btn btn-success">Teslim Edildi</button>
                             </form>
                             <span class="text-muted small">Takip: <span class="font-monospace">@l.TrackingCode</span></span>
                         </div>
-                        @if (l.Carrier is not null)
+                        @if (l.Carrier is not null && ViewBag.CarrierEnabled != true)
+                        {
+                            <div class="text-muted small mt-2">
+                                @ViewBag.CarrierLabel; hareketler otomatik çekilmiyor.
+                                @if (l.CarrierLastMovement is not null) { <br /><strong>Son hareket:</strong> @l.CarrierLastMovement }
+                            </div>
+                        }
+                        else if (l.Carrier is not null)
                         {
                             <div class="small mt-2">
                                 <strong>@l.Carrier son hareket:</strong>
@@ -73,7 +92,10 @@
                         }
                         else
                         {
-                            <div class="text-muted small mt-2">Barkod elle girildiği için otomatik takip yapılmıyor.</div>
+                            <div class="text-muted small mt-2">
+                                Barkod elle girildiği için otomatik takip yapılmıyor.
+                                @if (l.CarrierLastMovement is not null) { <br /><strong>Son hareket:</strong> @l.CarrierLastMovement }
+                            </div>
                         }
                         break;
                 }

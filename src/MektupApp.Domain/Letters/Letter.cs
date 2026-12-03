@@ -367,6 +367,42 @@ public sealed class Letter : AggregateRoot
         return true;
     }
 
+    /// <summary>
+    /// Yönetimden elle girilen kargo hareketi (entegrasyon kapalıyken ya da gişeden verilen gönderilerde).
+    /// Geçmişe hareketin gerçekleştiği zamanla yazılır; en yeni hareketse "son hareket" de güncellenir.
+    /// </summary>
+    public void AddManualMovement(string description, string? location, DateTime occurredAt)
+    {
+        if (Status != LetterStatus.Shipped)
+            throw new DomainException("Sadece kargodaki mektuplara hareket eklenebilir.");
+        if (occurredAt > DateTime.UtcNow.AddMinutes(5))
+            throw new DomainException("Hareket zamanı ileri bir tarih olamaz.");
+
+        var desc = Guard.Required(description, "Hareket", 200);
+        var loc = Guard.Optional(location, "Yer", 45);
+        var text = loc is null ? desc : $"{desc} ({loc})";
+
+        _history.Add(new LetterStatusChange(Id, LetterStatus.Shipped, $"{Carrier ?? "Posta"}: {text}", occurredAt));
+        if (CarrierLastMovementAt is null || occurredAt >= CarrierLastMovementAt)
+        {
+            CarrierLastMovement = text;
+            CarrierLastMovementAt = occurredAt;
+        }
+        Touch();
+    }
+
+    /// <summary>Kargodaki mektubun takip numarasını düzeltir (yanlış girildiyse).</summary>
+    public void CorrectTrackingCode(string trackingCode)
+    {
+        if (Status != LetterStatus.Shipped)
+            throw new DomainException("Sadece kargodaki mektupların takip numarası değiştirilebilir.");
+        var code = Letters.TrackingCode.Normalize(trackingCode);
+        if (code == TrackingCode) return;
+        TrackingCode = code;
+        AddHistory(LetterStatus.Shipped, $"Takip kodu güncellendi: {code}");
+        Touch();
+    }
+
     /// <summary>Taşıyıcı sorgulandı ama yeni hareket yok (bir sonraki kontrol zamanı için).</summary>
     public void MarkCarrierChecked() => CarrierCheckedAt = DateTime.UtcNow;
 
@@ -506,12 +542,12 @@ public sealed class LetterStatusChange : Entity
 {
     private LetterStatusChange() { } // EF Core
 
-    internal LetterStatusChange(Guid letterId, LetterStatus status, string note)
+    internal LetterStatusChange(Guid letterId, LetterStatus status, string note, DateTime? at = null)
     {
         LetterId = letterId;
         Status = status;
         Note = note;
-        At = DateTime.UtcNow;
+        At = at ?? DateTime.UtcNow;
     }
 
     public Guid LetterId { get; private set; }

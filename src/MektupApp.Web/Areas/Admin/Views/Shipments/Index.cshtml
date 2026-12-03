@@ -1,0 +1,122 @@
+@model MektupApp.Web.Areas.Admin.Controllers.ShipmentsIndexViewModel
+@{
+    ViewData["Title"] = "Kargo Takibi";
+    var s = Model.Settings;
+    var pager = new PagerModel(Model.Result.Page, Model.Result.TotalPages, Model.Result.TotalCount,
+        p => Url.Action("Index", new { status = Model.Status, q = Model.Query, page = p }));
+    var awaiting = Model.Status == LetterStatus.InProduction;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Kargo Takibi</h1>
+    <form method="get" class="d-flex gap-2" role="search">
+        <input type="hidden" name="status" value="@Model.Status" />
+        <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" style="min-width:240px"
+               placeholder="Sipariş no, alıcı, il veya takip kodu" aria-label="Gönderilerde ara" />
+        <button class="btn btn-sm btn-primary" type="submit">Ara</button>
+    </form>
+</div>
+
+<div class="admin-card p-3 mb-3" id="integration">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="flex-grow-1">
+            <div class="fw-semibold">
+                @Model.CarrierName entegrasyonu:
+                @if (s.IntegrationEnabled)
+                {
+                    <span class="badge bg-success">Açık</span>
+                    <span class="badge bg-info text-dark fw-normal">@Model.CarrierLabel</span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary">Kapalı</span>
+                }
+            </div>
+            <div class="small text-muted mt-1">
+                @if (s.IntegrationEnabled)
+                {
+                    @:Gönderi kaydı ve barkod @Model.CarrierName'den otomatik alınır, hareketler düzenli olarak @Model.CarrierName'den çekilir.
+                    @:Elle girilen takip numaraları otomatik takip edilmez; onların hareketlerini bu ekrandan ekleyebilirsiniz.
+                }
+                else
+                {
+                    @:@Model.CarrierName'ye hiçbir istek gönderilmez (gönderi kaydı, barkod, hareket sorgusu yapılmaz).
+                    @:Takip numarasını ve kargo hareketlerini bu ekrandan elle girin.
+                }
+                @if (s.UpdatedAt is { } at)
+                {
+                    <br />@:Son değişiklik: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @s.UpdatedBy
+                }
+            </div>
+        </div>
+        <form asp-action="Integration" method="post"
+              onsubmit="return confirm('@(s.IntegrationEnabled ? $"{Model.CarrierName} entegrasyonu kapatılsın mı?" : $"{Model.CarrierName} entegrasyonu açılsın mı?")')">
+            <input type="hidden" name="enabled" value="@(s.IntegrationEnabled ? "false" : "true")" />
+            <button class="btn @(s.IntegrationEnabled ? "btn-outline-danger" : "btn-success")">
+                @(s.IntegrationEnabled ? "Entegrasyonu Kapat" : "Entegrasyonu Aç")
+            </button>
+        </form>
+    </div>
+</div>
+
+<ul class="nav status-tabs border-bottom mb-3">
+    <li class="nav-item">
+        <a class="nav-link @(awaiting ? "active" : "")" asp-action="Index" asp-route-status="@LetterStatus.InProduction" asp-route-q="@Model.Query">
+            Takip no bekleyen<span class="count">@Model.AwaitingCount</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(!awaiting ? "active" : "")" asp-action="Index" asp-route-status="@LetterStatus.Shipped" asp-route-q="@Model.Query">
+            Kargoda<span class="count">@Model.ShippedCount</span>
+        </a>
+    </li>
+</ul>
+
+<div class="admin-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-admin table-hover">
+            <thead>
+                <tr>
+                    <th>Sipariş No</th>
+                    <th>Alıcı</th>
+                    <th>Gönderen</th>
+                    <th>İl</th>
+                    <th>Takip</th>
+                    <th>Güncelleme</th>
+                    <th style="width:1%"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model.Result.Items)
+                {
+                    <tr>
+                        <td class="font-monospace small text-nowrap">
+                            <a asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id" class="text-reset">#@OrderNumber.Format(o.Id)</a>
+                        </td>
+                        <td>
+                            <a asp-action="Edit" asp-route-id="@o.Id" class="fw-semibold">@o.RecipientName</a>
+                            <div class="text-muted small">@o.RecipientType.DisplayName()</div>
+                        </td>
+                        <td>@o.SenderName</td>
+                        <td>@o.City</td>
+                        <td class="small font-monospace">@(o.TrackingCode ?? "-")</td>
+                        <td class="small text-muted">@o.UpdatedAt.ToTurkeyTime().ToString("dd.MM.yy HH:mm")</td>
+                        <td class="text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@o.Id" class="btn btn-sm @(awaiting ? "btn-primary" : "btn-outline-primary")">
+                                @(awaiting ? "Takip No Gir" : "Hareket Ekle")
+                            </a>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Result.Items.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">
+                        @(awaiting ? "Takip numarası bekleyen (basımdaki) mektup yok." : "Kargoda mektup yok.")
+                    </td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<partial name="_Pager" model="pager" />

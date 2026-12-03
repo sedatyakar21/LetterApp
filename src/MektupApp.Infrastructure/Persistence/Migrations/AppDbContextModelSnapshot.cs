@@ -505,6 +505,26 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.ToTable("LegalDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Letters.CarrierSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IntegrationEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CarrierSettings", (string)null);
+                });
+
             modelBuilder.Entity("MektupApp.Domain.Letters.Letter", b =>
                 {
                     b.Property<Guid>("Id")

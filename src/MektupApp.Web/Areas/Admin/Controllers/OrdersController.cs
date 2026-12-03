@@ -16,7 +16,7 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
     {
         var result = await queries.SearchLettersAsync(new LetterSearchCriteria(status, q, Page: page), ct);
         var counts = await queries.CountLettersByStatusAsync(ct);
-        SetCarrierInfo();
+        await SetCarrierInfoAsync(ct);
         return View(new OrdersIndexViewModel { Result = result, Counts = counts, Status = status, Query = q });
     }
 
@@ -24,7 +24,7 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
     {
         var letter = await fulfillment.GetAsync(id, ct);
         var customer = await queries.GetCustomerAsync(letter.CustomerId, ct);
-        SetCarrierInfo();
+        await SetCarrierInfoAsync(ct);
         return View(new OrderDetailsViewModel
         {
             Letter = letter,
@@ -80,10 +80,12 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         return BackWith(message, DetailsUrl(id));
     }
 
-    private void SetCarrierInfo()
+    private async Task SetCarrierInfoAsync(CancellationToken ct)
     {
+        var enabled = await shipping.IsIntegrationEnabledAsync(ct);
         ViewBag.CarrierName = shipping.CarrierName;
-        ViewBag.CarrierLabel = shipping.EnvironmentLabel;
+        ViewBag.CarrierEnabled = enabled;
+        ViewBag.CarrierLabel = enabled ? shipping.EnvironmentLabel : $"{shipping.CarrierName} entegrasyonu kapalı";
         ViewBag.CarrierIsSimulation = shipping.IsSimulation;
     }
 

@@ -11,6 +11,8 @@ public sealed record CarrierSyncSummary(int Checked, int Updated, int Delivered,
 
 public sealed record BulkShipResult(int Shipped, IReadOnlyList<string> Errors);
 
+public sealed record CarrierSettingsDto(bool IntegrationEnabled, DateTime? UpdatedAt, string? UpdatedBy);
+
 /// <summary>
 /// Taşıyıcı (PTT) entegrasyonu use case'leri: gönderi kaydı açıp barkod almak ve
 /// kargodaki mektupların hareketlerini taşıyıcıdan çekmek.
@@ -21,15 +23,45 @@ public sealed class CarrierShippingService(
     IPostalCarrier carrier,
     IBarcodeAllocator barcodes,
     WeightService weights,
+    ICarrierSettingsRepository settings,
     IUnitOfWork unitOfWork)
 {
     public string CarrierName => carrier.Name;
     public string EnvironmentLabel => carrier.EnvironmentLabel;
     public bool IsSimulation => carrier.IsSimulation;
 
+    /// <summary>Yönetimdeki "entegrasyon açık / kapalı" ayarı (kayıt yoksa açık).</summary>
+    public async Task<bool> IsIntegrationEnabledAsync(CancellationToken ct = default) =>
+        (await settings.GetAsync(ct))?.IntegrationEnabled ?? true;
+
+    public async Task<CarrierSettingsDto> GetSettingsAsync(CancellationToken ct = default)
+    {
+        var s = await settings.GetAsync(ct);
+        return new CarrierSettingsDto(s?.IntegrationEnabled ?? true, s?.UpdatedAt, s?.UpdatedBy);
+    }
+
+    public async Task SetIntegrationEnabledAsync(bool enabled, string updatedBy, CancellationToken ct = default)
+    {
+        var s = await settings.GetAsync(ct);
+        if (s is null)
+        {
+            s = CarrierSettings.CreateDefault();
+            settings.Add(s);
+        }
+        s.SetIntegrationEnabled(enabled, updatedBy);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    private async Task EnsureEnabledAsync(CancellationToken ct)
+    {
+        if (!await IsIntegrationEnabledAsync(ct))
+            throw new AppException($"{carrier.Name} entegrasyonu kapalı. Takip numarasını ve hareketleri Kargo Takibi ekranından elle girin.");
+    }
+
     /// <summary>Basımı biten mektup için taşıyıcıda gönderi kaydı açar, barkodu alır ve mektubu postaya verir.</summary>
     public async Task<string> ShipAsync(Guid letterId, CancellationToken ct = default)
     {
+        await EnsureEnabledAsync(ct);
         var letter = await letters.GetAsync(letterId, ct) ?? throw new AppException("Mektup bulunamadı.");
         if (letter.Status != LetterStatus.InProduction)
             throw new DomainException("Sadece basımı tamamlanan mektuplar postaya verilebilir.");
@@ -50,6 +82,7 @@ public sealed class CarrierShippingService(
     /// <summary>Seçilen mektupları sırayla postaya verir; biri hata verirse diğerleri devam eder.</summary>
     public async Task<BulkShipResult> ShipManyAsync(IEnumerable<Guid> letterIds, CancellationToken ct = default)
     {
+        await EnsureEnabledAsync(ct);
         var shipped = 0;
         var errors = new List<string>();
         foreach (var id in letterIds.Distinct())
@@ -70,6 +103,7 @@ public sealed class CarrierShippingService(
     /// <summary>Tek bir mektubun hareketlerini taşıyıcıdan çeker; teslim edildiyse mektubu kapatır.</summary>
     public async Task<CarrierSyncResult> SyncAsync(Guid letterId, CancellationToken ct = default)
     {
+        await EnsureEnabledAsync(ct);
         var letter = await letters.GetAsync(letterId, ct) ?? throw new AppException("Mektup bulunamadı.");
         if (letter.Status != LetterStatus.Shipped || letter.TrackingCode is null)
             throw new DomainException("Sadece kargodaki mektuplar sorgulanabilir.");
@@ -84,6 +118,8 @@ public sealed class CarrierShippingService(
     /// </summary>
     public async Task<CarrierSyncSummary> SyncShippedAsync(int maxCount, TimeSpan minInterval, CancellationToken ct = default)
     {
+        // Entegrasyon kapalıyken taşıyıcı hiç sorgulanmaz.
+        if (!await IsIntegrationEnabledAsync(ct)) return new CarrierSyncSummary(0, 0, 0, 0);
         var due = await letters.ListForCarrierSyncAsync(carrier.Name, DateTime.UtcNow - minInterval, maxCount, ct);
         int updated = 0, delivered = 0, failed = 0;
 

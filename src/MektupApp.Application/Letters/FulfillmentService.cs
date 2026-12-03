@@ -33,6 +33,19 @@ public sealed class FulfillmentService(ILetterRepository letters, IUnitOfWork un
     public Task MarkDeliveredAsync(Guid letterId, CancellationToken ct = default) =>
         ExecuteAsync(letterId, l => l.MarkDelivered(), ct);
 
+    /// <summary>Elle teslim: teslim alan yazıldıysa geçmişe not düşülür.</summary>
+    public Task MarkDeliveredAsync(Guid letterId, string? deliveredTo, CancellationToken ct = default) =>
+        ExecuteAsync(letterId, l => l.MarkDelivered(string.IsNullOrWhiteSpace(deliveredTo)
+            ? null
+            : $"Teslim edildi (teslim alan: {deliveredTo.Trim()})."), ct);
+
+    /// <param name="occurredAt">Hareketin gerçekleştiği zaman (UTC).</param>
+    public Task AddMovementAsync(Guid letterId, string description, string? location, DateTime occurredAt, CancellationToken ct = default) =>
+        ExecuteAsync(letterId, l => l.AddManualMovement(description, location, occurredAt), ct);
+
+    public Task CorrectTrackingCodeAsync(Guid letterId, string trackingCode, CancellationToken ct = default) =>
+        ExecuteAsync(letterId, l => l.CorrectTrackingCode(trackingCode), ct);
+
     public Task CancelAsync(Guid letterId, string reason, CancellationToken ct = default) =>
         ExecuteAsync(letterId, l => l.Cancel($"Yönetici tarafından iptal: {reason}"), ct);
 

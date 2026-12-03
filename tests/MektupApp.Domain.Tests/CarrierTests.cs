@@ -63,4 +63,36 @@ public class CarrierTests
         Assert.Equal(LetterStatus.Delivered, letter.Status);
         Assert.Throws<DomainException>(() => letter.RecordCarrierUpdate("x", null));
     }
+
+    [Fact]
+    public void Manual_movements_are_written_at_their_own_time_and_latest_wins()
+    {
+        var letter = ShippableLetter();
+        Assert.Throws<DomainException>(() => letter.AddManualMovement("Kabul edildi", null, DateTime.UtcNow));
+
+        letter.Ship("RR123456789TR");
+        var later = DateTime.UtcNow.AddHours(-1);
+        var earlier = later.AddHours(-5);
+        letter.AddManualMovement("Dağıtıma çıkarıldı", "Bursa PİM", later);
+        letter.AddManualMovement("Kabul edildi", null, earlier);
+
+        Assert.Equal("Dağıtıma çıkarıldı (Bursa PİM)", letter.CarrierLastMovement);
+        Assert.Equal(later, letter.CarrierLastMovementAt);
+        Assert.Contains(letter.History, h => h.Note == "Posta: Kabul edildi" && h.At == earlier);
+        Assert.Throws<DomainException>(() => letter.AddManualMovement("x", null, DateTime.UtcNow.AddHours(2)));
+        Assert.Throws<DomainException>(() => letter.AddManualMovement(" ", null, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Tracking_code_can_be_corrected_only_while_shipped()
+    {
+        var letter = ShippableLetter();
+        Assert.Throws<DomainException>(() => letter.CorrectTrackingCode("RR123456789TR"));
+
+        letter.Ship("RR123456789TR");
+        letter.CorrectTrackingCode("rr 987654321 tr");
+        Assert.Equal("RR987654321TR", letter.TrackingCode);
+        Assert.Contains(letter.History, h => h.Note == "Takip kodu güncellendi: RR987654321TR");
+        Assert.Throws<DomainException>(() => letter.CorrectTrackingCode("ABC"));
+    }
 }

@@ -43,6 +43,14 @@ internal sealed class LetterRepository(AppDbContext db) : ILetterRepository
     public void Add(Letter letter) => db.Letters.Add(letter);
 }
 
+internal sealed class CarrierSettingsRepository(AppDbContext db) : ICarrierSettingsRepository
+{
+    public Task<CarrierSettings?> GetAsync(CancellationToken ct = default) =>
+        db.Set<CarrierSettings>().FirstOrDefaultAsync(s => s.Id == CarrierSettings.SingletonId, ct);
+
+    public void Add(CarrierSettings settings) => db.Set<CarrierSettings>().Add(settings);
+}
+
 internal sealed class WeightSettingsRepository(AppDbContext db) : IWeightSettingsRepository
 {
     public Task<WeightSettings?> GetAsync(CancellationToken ct = default) =>
