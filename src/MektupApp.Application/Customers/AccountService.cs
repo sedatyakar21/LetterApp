@@ -48,7 +48,7 @@ public sealed record ReferralInfoDto(string ReferralCode, int ReferredCount);
 /// <see cref="RegistrationService.ResumeAsync"/> ile yeni kod gönderip onay ekranına yönlendirir.
 /// </summary>
 public sealed class EmailNotConfirmedException(Guid customerId)
-    : AppException("E-posta adresiniz henüz onaylanmadı. Size yeni bir onay kodu gönderdik.")
+    : AppException("Üyeliğiniz henüz onaylanmadı. Size yeni bir onay kodu gönderdik.")
 {
     public Guid CustomerId { get; } = customerId;
 }

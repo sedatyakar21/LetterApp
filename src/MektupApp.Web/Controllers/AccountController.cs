@@ -36,7 +36,7 @@ public class AccountController(AccountService accounts, ContactChangeService con
             }
             catch (Exception inner) when (inner is AppException or DomainException)
             {
-                ModelState.AddModelError(string.Empty, "E-posta adresiniz henüz onaylanmadı. " + inner.Message);
+                ModelState.AddModelError(string.Empty, "Üyeliğiniz henüz onaylanmadı. " + inner.Message);
                 return View(model);
             }
         }
@@ -62,7 +62,7 @@ public class AccountController(AccountService accounts, ContactChangeService con
             ? new RegisterViewModel()
             : new RegisterViewModel { Channel = AcquisitionChannel.Friend, ReferralCode = @ref.Trim() });
 
-    /// <summary>Formu doğrular ve e-postaya onay kodu gönderir; üyelik kod girilince oluşur.</summary>
+    /// <summary>Formu doğrular ve onay kodunu (ayara göre e-posta / SMS) gönderir; üyelik kod girilince oluşur.</summary>
     [HttpPost("kayit"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken ct)
     {
@@ -115,7 +115,7 @@ public class AccountController(AccountService accounts, ContactChangeService con
             var customer = await registrations.ConfirmAsync(id, code, ct);
             await HttpContext.SignOutAsync(GoogleSignIn.ExternalScheme); // Google ile başlanmış kayıt
             await SignInAsync(customer);
-            TempData["Success"] = "Hoş geldiniz! E-posta adresiniz onaylandı, ilk mektubunuzu yazmaya başlayabilirsiniz.";
+            TempData["Success"] = "Hoş geldiniz! Üyeliğiniz onaylandı, ilk mektubunuzu yazmaya başlayabilirsiniz.";
             return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction("Write", "Letters");
         }
         catch (Exception ex) when (ex is DomainException or AppException)
@@ -130,8 +130,9 @@ public class AccountController(AccountService accounts, ContactChangeService con
     {
         try
         {
-            id = (await registrations.ResendAsync(id, ct)).Id;
-            TempData["Success"] = "Yeni onay kodu e-postanıza gönderildi. Önceki kod artık geçersiz.";
+            var renewed = await registrations.ResendAsync(id, ct);
+            id = renewed.Id;
+            TempData["Success"] = $"Yeni onay kodu {(renewed.Method == PasswordResetMethod.Sms ? "cep telefonunuza" : "e-postanıza")} gönderildi. Önceki kod artık geçersiz.";
         }
         catch (Exception ex) when (ex is DomainException or AppException)
         {

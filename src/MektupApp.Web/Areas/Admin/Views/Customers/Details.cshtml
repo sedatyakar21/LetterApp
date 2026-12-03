@@ -12,7 +12,7 @@
     @if (c.IsAdmin) { <span class="badge bg-dark">Yönetici</span> }
     @if (c.IsDeleted) { <span class="badge bg-secondary">Silinmiş</span> }
     else if (!c.IsActive) { <span class="badge bg-danger">Engelli</span> }
-    @if (!c.IsDeleted && !c.IsEmailConfirmed) { <span class="badge bg-warning-subtle text-warning-emphasis">E-posta onaylanmadı</span> }
+    @if (!c.IsDeleted && !c.IsEmailConfirmed) { <span class="badge bg-warning-subtle text-warning-emphasis" title="Kayıt formunu doldurdu, onay kodunu girmedi">Üyelik onaylanmadı</span> }
 </h1>
 @if (!c.IsDeleted && !c.IsEmailConfirmed)
 {

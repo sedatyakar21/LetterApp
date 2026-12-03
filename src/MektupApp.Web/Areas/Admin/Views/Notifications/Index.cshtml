@@ -1,5 +1,6 @@
 @model MektupApp.Web.Areas.Admin.Controllers.NotificationsIndexViewModel
 @using MektupApp.Domain.Notifications
+@using MektupApp.Domain.Customers
 @using MektupApp.Web.Areas.Admin.Controllers
 @{
     ViewData["Title"] = "Bildirimler";
@@ -96,6 +97,26 @@
                 Güvenlik için bu mesajlar aşağıdaki gönderim geçmişine yazılmaz; üye başına saatte en çok 3 talep yapılabilir.
                 @if (pr.EmailEnabled && s.EmailSimulation) { <br /><span class="text-warning-emphasis">E-posta simülasyonda: bağlantı yalnızca log'a yazılır.</span> }
                 @if (pr.SmsEnabled && s.SmsSimulation) { <br /><span class="text-warning-emphasis">SMS simülasyonda: kod yalnızca log'a yazılır.</span> }
+            </div>
+            <button class="btn btn-primary btn-sm">Kaydet</button>
+        </form>
+
+        @* Yeni üyelik: 6 haneli onay kodu nereye gitsin. *@
+        <form asp-action="RegistrationCode" method="post" class="admin-card p-3 mt-3" id="registration-code">
+            <div class="fw-semibold mb-2">📝 Üyelik onay kodu</div>
+            <div class="form-check mb-1">
+                <input class="form-check-input" type="radio" name="method" value="@PasswordResetMethod.Email" id="rcEmail" @(pr.RegistrationCodeMethod == PasswordResetMethod.Email ? "checked" : "") />
+                <label class="form-check-label" for="rcEmail">E-posta adresine gönderilsin</label>
+            </div>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="method" value="@PasswordResetMethod.Sms" id="rcSms" @(pr.RegistrationCodeMethod == PasswordResetMethod.Sms ? "checked" : "") />
+                <label class="form-check-label" for="rcSms">SMS ile cep telefonuna gönderilsin</label>
+            </div>
+            <div class="form-text mb-2">
+                Kayıt formunu dolduran kişi bu kodu girince üyeliği onaylanır (15 dk geçerli, 5 deneme). Her SMS ücretlidir;
+                bir numaraya saatte en çok 5 kod gönderilir. Google ile e-postası doğrulanmış üyelerden kod istenmez.
+                @if (pr.RegistrationCodeMethod == PasswordResetMethod.Sms && s.SmsSimulation) { <br /><span class="text-warning-emphasis">SMS simülasyonda: kod yalnızca log'a yazılır, üyeler kodu alamaz.</span> }
+                @if (pr.RegistrationCodeMethod == PasswordResetMethod.Email && s.EmailSimulation) { <br /><span class="text-warning-emphasis">E-posta simülasyonda: kod yalnızca log'a yazılır, üyeler kodu alamaz.</span> }
             </div>
             <button class="btn btn-primary btn-sm">Kaydet</button>
         </form>

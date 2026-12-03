@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Notifications;
@@ -9,11 +9,14 @@ using Microsoft.Extensions.Logging;
 namespace MektupApp.Application.Customers;
 
 /// <summary>E-posta onayı bekleyen üyelik (kod giriş ekranı için).</summary>
-public sealed record PendingRegistrationDto(Guid Id, string Email, DateTime ExpiresAt, int RemainingAttempts);
+/// <param name="Method">Kodun gönderildiği yer (e-posta / SMS).</param>
+/// <param name="SentTo">Kodun gönderildiği adres ya da maskelenmiş numara (ör. 0555 *** ** 67).</param>
+public sealed record PendingRegistrationDto(Guid Id, string Email, DateTime ExpiresAt, int RemainingAttempts,
+    PasswordResetMethod Method, string SentTo);
 
 /// <summary>
-/// Üyelik: form bilgileri doğrulanır, e-postaya 6 haneli onay kodu gönderilir ve kişi onaysız üye olarak kaydedilir
-/// (giriş yapamaz, yönetimde "e-posta onaylanmadı" görünür). Kod girilince üyelik onaylanır.
+/// Üyelik: form bilgileri doğrulanır, 6 haneli onay kodu gönderilir (yönetimdeki ayara göre e-postaya ya da SMS ile cep telefonuna) ve kişi onaysız üye olarak kaydedilir
+/// (giriş yapamaz, yönetimde "onaylanmadı" görünür). Kod girilince üyelik onaylanır.
 /// Google'ın doğruladığı e-postada kod istenmez (<see cref="AccountService.RegisterWithGoogleAsync"/>).
 /// Kod bildirim geçmişine yazılmaz, doğrudan gönderilir.
 /// </summary>
@@ -23,6 +26,8 @@ public sealed class RegistrationService(
     AccountService accounts,
     IPasswordHasher hasher,
     IEmailSender email,
+    ISmsSender sms,
+    IPasswordResetRepository settings,
     NotificationTemplates templates,
     IUnitOfWork unitOfWork,
     ILogger<RegistrationService> logger)
@@ -46,8 +51,8 @@ public sealed class RegistrationService(
 
         var hash = hasher.Hash(cmd.Password);
         await ValidateAsync(() => Customer.Register(cmd.FullName, address, phone, hash, channel: cmd.Channel), cmd.Channel, cmd.ReferralCode, cmd.BirthDate, ct);
-        var sent = await SendAsync((codeHash, now) => PendingRegistration.Create(cmd.FullName, address, phone, hash, null,
-            cmd.Channel, cmd.ReferralCode, cmd.BirthDate, codeHash, now), address, ct);
+        var sent = await SendAsync((codeHash, now, method) => PendingRegistration.Create(cmd.FullName, address, phone, hash, null,
+            cmd.Channel, cmd.ReferralCode, cmd.BirthDate, codeHash, now, method), address, phone, ct);
         await SaveUnconfirmedAsync(existing, cmd.Channel, cmd.ReferralCode, cmd.BirthDate,
             referrer => Customer.Register(cmd.FullName, address, phone, hash, channel: cmd.Channel, referrer: referrer),
             (c, referrer) => c.UpdateUnconfirmedRegistration(cmd.FullName, phone, hash, null, cmd.Channel, referrer, cmd.BirthDate), ct);
@@ -68,8 +73,8 @@ public sealed class RegistrationService(
         var subject = cmd.Identity.Subject;
         await ValidateAsync(() => Customer.RegisterWithGoogle(cmd.FullName, address, phone, subject, cmd.Channel),
             cmd.Channel, cmd.ReferralCode, cmd.BirthDate, ct);
-        var sent = await SendAsync((codeHash, now) => PendingRegistration.Create(cmd.FullName, address, phone, null, subject,
-            cmd.Channel, cmd.ReferralCode, cmd.BirthDate, codeHash, now), address, ct);
+        var sent = await SendAsync((codeHash, now, method) => PendingRegistration.Create(cmd.FullName, address, phone, null, subject,
+            cmd.Channel, cmd.ReferralCode, cmd.BirthDate, codeHash, now, method), address, phone, ct);
         await SaveUnconfirmedAsync(existing, cmd.Channel, cmd.ReferralCode, cmd.BirthDate,
             referrer => Customer.RegisterWithGoogle(cmd.FullName, address, phone, subject, cmd.Channel, referrer),
             (c, referrer) => c.UpdateUnconfirmedRegistration(cmd.FullName, phone, null, subject, cmd.Channel, referrer, cmd.BirthDate), ct);
@@ -85,16 +90,16 @@ public sealed class RegistrationService(
         var c = await customers.GetAsync(customerId, ct) ?? throw new AppException(NotFound);
         if (c.IsEmailConfirmed) throw new AppException("E-posta adresiniz zaten onaylı. Lütfen giriş yapın.");
         var referralCode = c.ReferredByCustomerId is { } referrerId ? (await customers.GetAsync(referrerId, ct))?.ReferralCode : null;
-        return await SendAsync((codeHash, now) => PendingRegistration.Create(c.FullName, c.Email, c.Phone,
-            c.HasPassword ? c.PasswordHash : null, c.GoogleSubject, c.AcquisitionChannel, referralCode, c.BirthDate, codeHash, now),
-            c.Email, ct);
+        return await SendAsync((codeHash, now, method) => PendingRegistration.Create(c.FullName, c.Email, c.Phone,
+            c.HasPassword ? c.PasswordHash : null, c.GoogleSubject, c.AcquisitionChannel, referralCode, c.BirthDate, codeHash, now, method),
+            c.Email, c.Phone, ct);
     }
 
     /// <summary>Aynı bilgilerle yeni kod gönderir; önceki kod geçersizleşir.</summary>
     public async Task<PendingRegistrationDto> ResendAsync(Guid id, CancellationToken ct = default)
     {
         var current = await LoadAsync(id, ct);
-        return await SendAsync(current.Renew, new Email(current.Email), ct);
+        return await SendAsync(current.Renew, new Email(current.Email), new PhoneNumber(current.Phone), ct);
     }
 
     /// <summary>Kod giriş ekranı için; kayıt yoksa (onaylandı / süresi doldu) null.</summary>
@@ -105,7 +110,7 @@ public sealed class RegistrationService(
     public async Task<AuthenticatedCustomer> ConfirmAsync(Guid id, string? code, CancellationToken ct = default)
     {
         var normalized = new string((code ?? "").Where(char.IsAsciiDigit).ToArray());
-        if (normalized.Length != CodeLength) throw new AppException($"Lütfen e-postanıza gönderilen {CodeLength} haneli kodu girin.");
+        if (normalized.Length != CodeLength) throw new AppException($"Lütfen size gönderilen {CodeLength} haneli kodu girin.");
 
         var p = await LoadAsync(id, ct);
         if (!p.IsUsable(DateTime.UtcNow)) throw new AppException(InvalidCode);
@@ -164,25 +169,40 @@ public sealed class RegistrationService(
     private async Task<PendingRegistration> LoadAsync(Guid id, CancellationToken ct) =>
         await pending.GetAsync(id, ct) is { } p && !IsStale(p) ? p : throw new AppException(NotFound);
 
-    private async Task<PendingRegistrationDto> SendAsync(Func<string, DateTime, PendingRegistration> create, Email address, CancellationToken ct)
+    /// <summary>Kod yönetimdeki ayara göre e-postaya ya da SMS ile cep telefonuna gönderilir.</summary>
+    private async Task<PendingRegistrationDto> SendAsync(Func<string, DateTime, PasswordResetMethod, PendingRegistration> create,
+        Email address, PhoneNumber phone, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         await pending.PurgeAsync(now - PendingRegistration.Retention, ct);
+        var method = (await settings.GetSettingsAsync(ct))?.RegistrationCodeMethod ?? PasswordResetMethod.Email;
 
         var existing = await pending.ListByEmailAsync(address.Value, ct);
         if (existing.Count(r => r.CreatedAt >= now - PendingRegistration.CodeWindow) >= PendingRegistration.MaxCodesPerWindow)
             throw new AppException("Bu e-posta adresi için çok fazla onay kodu istendi. Lütfen bir saat sonra tekrar deneyin.");
+        // SMS ücretli: farklı e-postalarla aynı numaraya sınırsız kod gönderilemesin.
+        if (method == PasswordResetMethod.Sms
+            && await pending.CountSmsSinceAsync(phone.Value, now - PendingRegistration.CodeWindow, ct) >= PendingRegistration.MaxCodesPerWindow)
+            throw new AppException("Bu telefon numarası için çok fazla onay kodu istendi. Lütfen bir saat sonra tekrar deneyin.");
         // Yalnızca son gönderilen kod geçerlidir.
         foreach (var old in existing) old.Close(now);
 
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-        var created = create(Hash(code), now);
+        var created = create(Hash(code), now, method);
         pending.Add(created);
         await unitOfWork.SaveChangesAsync(ct);
 
-        var content = templates.RegistrationCode(created.FullName, code, PendingRegistration.Lifetime, created.Id);
         SendResult result;
-        try { result = await email.SendAsync(address.Value, content.EmailSubject, content.EmailText, content.EmailHtml, ct); }
+        try
+        {
+            if (method == PasswordResetMethod.Sms)
+                result = await sms.SendAsync(phone.Value, templates.RegistrationSms(code, PendingRegistration.Lifetime), ct);
+            else
+            {
+                var content = templates.RegistrationCode(created.FullName, code, PendingRegistration.Lifetime, created.Id);
+                result = await email.SendAsync(address.Value, content.EmailSubject, content.EmailText, content.EmailHtml, ct);
+            }
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Üyelik onay kodu gönderilemedi.");
@@ -190,10 +210,12 @@ public sealed class RegistrationService(
         }
         if (result.Success) return ToDto(created);
 
-        logger.LogWarning("Üyelik onay kodu gönderilemedi: {Error}", result.Error);
+        logger.LogWarning("Üyelik onay kodu gönderilemedi ({Method}): {Error}", method, result.Error);
         created.Close(DateTime.UtcNow);
         await unitOfWork.SaveChangesAsync(ct);
-        throw new AppException("Onay e-postası şu an gönderilemedi. Adresinizi kontrol edip biraz sonra tekrar deneyin.");
+        throw new AppException(method == PasswordResetMethod.Sms
+            ? "Onay kodu SMS'i şu an gönderilemedi. Cep telefonu numaranızı kontrol edip biraz sonra tekrar deneyin."
+            : "Onay e-postası şu an gönderilemedi. Adresinizi kontrol edip biraz sonra tekrar deneyin.");
     }
 
     private async Task EnsurePhoneFreeAsync(PhoneNumber phone, Guid? exceptCustomerId, CancellationToken ct)
@@ -226,7 +248,12 @@ public sealed class RegistrationService(
         }
     }
 
-    private static PendingRegistrationDto ToDto(PendingRegistration p) => new(p.Id, p.Email, p.ExpiresAt, p.RemainingAttempts);
+    private static PendingRegistrationDto ToDto(PendingRegistration p) => new(p.Id, p.Email, p.ExpiresAt, p.RemainingAttempts,
+        p.CodeMethod, p.CodeMethod == PasswordResetMethod.Sms ? MaskPhone(p.Phone) : p.Email);
+
+    /// <summary>5551234567 → 0555 *** ** 67</summary>
+    private static string MaskPhone(string phone) =>
+        phone.Length == 10 ? $"0{phone[..3]} *** ** {phone[8..]}" : phone;
 
     private static string Hash(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 }

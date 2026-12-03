@@ -19,6 +19,8 @@ public sealed class PasswordResetSettings : AggregateRoot
 
     public bool EmailEnabled { get; private set; }
     public bool SmsEnabled { get; private set; }
+    /// <summary>Yeni üyelikte onay kodunun gönderileceği yer: e-posta (varsayılan) ya da cep telefonu (SMS).</summary>
+    public PasswordResetMethod RegistrationCodeMethod { get; private set; }
     public DateTime UpdatedAt { get; private set; }
     public string? UpdatedBy { get; private set; }
 
@@ -39,6 +41,14 @@ public sealed class PasswordResetSettings : AggregateRoot
     {
         EmailEnabled = emailEnabled;
         SmsEnabled = smsEnabled;
+        UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void UpdateRegistrationCodeMethod(PasswordResetMethod method, string updatedBy)
+    {
+        if (!Enum.IsDefined(method)) throw new DomainException("Geçersiz onay yöntemi.");
+        RegistrationCodeMethod = method;
         UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
         UpdatedAt = DateTime.UtcNow;
     }

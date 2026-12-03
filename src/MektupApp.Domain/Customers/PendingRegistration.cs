@@ -29,6 +29,8 @@ public sealed class PendingRegistration : AggregateRoot
     public DateOnly? BirthDate { get; private set; }
 
     public string CodeHash { get; private set; } = string.Empty;
+    /// <summary>Kodun gönderildiği yer: e-posta adresi ya da cep telefonu (SMS).</summary>
+    public PasswordResetMethod CodeMethod { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime ExpiresAt { get; private set; }
     /// <summary>Yeni kod gönderilince ya da kod gönderilemeyince geçersizleşir.</summary>
@@ -36,7 +38,8 @@ public sealed class PendingRegistration : AggregateRoot
     public int FailedAttempts { get; private set; }
 
     public static PendingRegistration Create(string fullName, Email email, PhoneNumber phone, string? passwordHash, string? googleSubject,
-        AcquisitionChannel? channel, string? referralCode, DateOnly? birthDate, string codeHash, DateTime now)
+        AcquisitionChannel? channel, string? referralCode, DateOnly? birthDate, string codeHash, DateTime now,
+        PasswordResetMethod codeMethod = PasswordResetMethod.Email)
     {
         if (string.IsNullOrEmpty(passwordHash) && string.IsNullOrEmpty(googleSubject))
             throw new DomainException("Şifre zorunludur.");
@@ -51,17 +54,18 @@ public sealed class PendingRegistration : AggregateRoot
             ReferralCode = Guard.Optional(referralCode, "Referans no", 20),
             BirthDate = birthDate,
             CodeHash = Guard.Required(codeHash, "Kod", 64),
+            CodeMethod = codeMethod,
             CreatedAt = now,
             ExpiresAt = now + Lifetime
         };
     }
 
     /// <summary>Aynı bilgilerle yeni kod; bu kayıt geçersizleşir.</summary>
-    public PendingRegistration Renew(string codeHash, DateTime now)
+    public PendingRegistration Renew(string codeHash, DateTime now, PasswordResetMethod codeMethod)
     {
         Close(now);
         return Create(FullName, new Email(Email), new PhoneNumber(Phone), PasswordHash, GoogleSubject, Channel, ReferralCode,
-            BirthDate, codeHash, now);
+            BirthDate, codeHash, now, codeMethod);
     }
 
     public int RemainingAttempts => Math.Max(0, MaxFailedAttempts - FailedAttempts);
@@ -77,6 +81,8 @@ public interface IPendingRegistrationRepository
 {
     Task<PendingRegistration?> GetAsync(Guid id, CancellationToken ct = default);
     Task<IReadOnlyList<PendingRegistration>> ListByEmailAsync(string email, CancellationToken ct = default);
+    /// <summary>Bu numaraya verilen andan sonra SMS ile gönderilen kod sayısı (SMS ücretli; numara başına sınır).</summary>
+    Task<int> CountSmsSinceAsync(string phone, DateTime since, CancellationToken ct = default);
     /// <summary>Bu andan önce oluşturulmuş kayıtları siler.</summary>
     Task PurgeAsync(DateTime before, CancellationToken ct = default);
     void Add(PendingRegistration registration);

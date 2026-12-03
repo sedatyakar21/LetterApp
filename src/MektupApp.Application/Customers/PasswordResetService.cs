@@ -12,6 +12,8 @@ namespace MektupApp.Application.Customers;
 public sealed record PasswordResetOptionsDto(bool EmailEnabled, bool SmsEnabled)
 {
     public bool AnyEnabled => EmailEnabled || SmsEnabled;
+    /// <summary>Yeni üyelikte onay kodunun gönderildiği yer.</summary>
+    public PasswordResetMethod RegistrationCodeMethod { get; init; }
 }
 
 /// <summary>
@@ -42,7 +44,15 @@ public sealed class PasswordResetService(
     public async Task<PasswordResetOptionsDto> GetOptionsAsync(CancellationToken ct = default)
     {
         var s = await GetSettingsAsync(ct);
-        return new PasswordResetOptionsDto(s.EmailEnabled, s.SmsEnabled);
+        return new PasswordResetOptionsDto(s.EmailEnabled, s.SmsEnabled) { RegistrationCodeMethod = s.RegistrationCodeMethod };
+    }
+
+    /// <summary>Yeni üyelikte onay kodu e-postaya mı, SMS ile cep telefonuna mı gitsin.</summary>
+    public async Task UpdateRegistrationCodeMethodAsync(PasswordResetMethod method, string updatedBy, CancellationToken ct = default)
+    {
+        try { (await GetSettingsAsync(ct)).UpdateRegistrationCodeMethod(method, updatedBy); }
+        catch (DomainException ex) { throw new AppException(ex.Message); }
+        await unitOfWork.SaveChangesAsync(ct);
     }
 
     public async Task UpdateSettingsAsync(bool emailEnabled, bool smsEnabled, string updatedBy, CancellationToken ct = default)

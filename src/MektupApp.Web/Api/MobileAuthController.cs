@@ -26,7 +26,9 @@ public sealed record RegisterRequest(
 
 public sealed record ConfirmRegistrationRequest(Guid Id, string? Code);
 public sealed record ResendRegistrationRequest(Guid Id);
-public sealed record PendingRegistrationResponse(Guid Id, string Email, DateTime ExpiresAt, int CodeLength);
+/// <param name="Method">Kodun gönderildiği yer: "email" ya da "sms".</param>
+/// <param name="SentTo">E-posta adresi ya da maskelenmiş numara (ör. 0555 *** ** 67); kod ekranında gösterilir.</param>
+public sealed record PendingRegistrationResponse(Guid Id, string Email, DateTime ExpiresAt, int CodeLength, string Method, string SentTo);
 
 public sealed record RefreshRequest(string? RefreshToken);
 
@@ -68,7 +70,8 @@ public sealed class MobileAuthController(
     }
 
     /// <summary>
-    /// Formu doğrular ve e-postaya onay kodu gönderir: { id, email, expiresAt, codeLength }.
+    /// Formu doğrular ve onay kodu gönderir (yönetimdeki ayara göre e-postaya ya da SMS ile):
+    /// { id, email, expiresAt, codeLength, method: "email" | "sms", sentTo }.
     /// Üyelik <c>register/confirm</c> ile kod girilince oluşur (yanıt: token'lar).
     /// </summary>
     [HttpPost("register"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
@@ -96,7 +99,8 @@ public sealed class MobileAuthController(
         Ok(ToResponse(await registrations.ResendAsync(req.Id, ct)));
 
     private static PendingRegistrationResponse ToResponse(PendingRegistrationDto p) =>
-        new(p.Id, p.Email, p.ExpiresAt, RegistrationService.CodeLength);
+        new(p.Id, p.Email, p.ExpiresAt, RegistrationService.CodeLength,
+            p.Method == MektupApp.Domain.Customers.PasswordResetMethod.Sms ? "sms" : "email", p.SentTo);
 
     // ---------------- Şifremi unuttum ----------------
 

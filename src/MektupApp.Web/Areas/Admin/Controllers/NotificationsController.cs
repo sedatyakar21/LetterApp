@@ -1,6 +1,7 @@
 using MektupApp.Application.Admin;
 using MektupApp.Application.Customers;
 using MektupApp.Application.Notifications;
+using MektupApp.Domain.Customers;
 using MektupApp.Domain.Notifications;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,6 +32,15 @@ public class NotificationsController(NotificationAdminService notifications, Pas
             _ => "kapalı (üyeler şifrelerini sıfırlayamaz)"
         };
         return BackWith($"Şifremi unuttum ayarı kaydedildi: {state}.", Url.Action(nameof(Index))!);
+    }
+
+    /// <summary>Yeni üyelikte onay kodu: e-posta ya da SMS.</summary>
+    [HttpPost]
+    public async Task<IActionResult> RegistrationCode(PasswordResetMethod method, CancellationToken ct)
+    {
+        await passwordResets.UpdateRegistrationCodeMethodAsync(method, User.Identity?.Name ?? "yönetici", ct);
+        return BackWith($"Üyelik onay kodu artık {(method == PasswordResetMethod.Sms ? "SMS ile cep telefonuna" : "e-posta adresine")} gönderilecek.",
+            Url.Action(nameof(Index))! + "#registration-code");
     }
 
     private const int PageSize = 25;

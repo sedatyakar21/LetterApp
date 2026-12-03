@@ -115,6 +115,10 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
         $"{Site}/kayit/onay/{registrationId}",
         footer: $"Bu e-posta {Brand} üyelik onayı için gönderilmiştir.");
 
+    /// <summary>Üyelik: onay kodu SMS ile gönderildiğinde (yönetimdeki ayar).</summary>
+    public string RegistrationSms(string code, TimeSpan lifetime) =>
+        $"{Brand} üyelik onay kodunuz: {code}. {(int)lifetime.TotalMinutes} dakika geçerlidir. Bu kodu kimseyle paylaşmayın.";
+
     /// <summary>E-posta değişikliği: yeni adrese gönderilen onay kodu.</summary>
     public NotificationContent EmailChangeCode(string name, string code, TimeSpan lifetime) => Email(NotificationType.None, EmailTemplateKey.EmailChangeCode,
         new() { ["Ad"] = FirstName(name), ["Kod"] = code, ["Sure"] = Minutes(lifetime) },

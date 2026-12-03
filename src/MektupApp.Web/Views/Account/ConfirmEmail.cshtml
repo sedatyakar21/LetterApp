@@ -1,14 +1,23 @@
 @model ConfirmEmailViewModel
+@using MektupApp.Domain.Customers
 @{
-    ViewData["Title"] = "E-postanızı Onaylayın";
     var p = Model.Pending;
+    var bySms = p.Method == PasswordResetMethod.Sms;
+    ViewData["Title"] = bySms ? "Üyeliğinizi Onaylayın" : "E-postanızı Onaylayın";
     var expired = p.ExpiresAt <= DateTime.UtcNow || p.RemainingAttempts == 0;
 }
 <div class="container py-4" style="max-width: 480px">
-    <h1 class="h3 mb-4">E-postanızı Onaylayın</h1>
+    <h1 class="h3 mb-4">@ViewData["Title"]</h1>
     <div class="card card-body">
         <p class="mb-3">
-            📧 <strong class="text-break">@p.Email</strong> adresine 6 haneli onay kodu gönderdik.
+            @if (bySms)
+            {
+                @:📱 <strong class="text-nowrap">@p.SentTo</strong> numaralı cep telefonunuza SMS ile 6 haneli onay kodu gönderdik.
+            }
+            else
+            {
+                @:📧 <strong class="text-break">@p.SentTo</strong> adresine 6 haneli onay kodu gönderdik.
+            }
             @if (expired)
             {
                 <span class="text-danger">Bu kod artık geçerli değil; lütfen yeni kod isteyin.</span>
@@ -30,8 +39,17 @@
                 <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
                 <button type="submit" class="btn btn-link btn-sm p-0">Kodu tekrar gönder</button>
             </form>
-            <a asp-action="Register">E-posta yanlış mı? Formu yeniden doldur</a>
+            <a asp-action="Register">@(bySms ? "Numara yanlış mı?" : "E-posta yanlış mı?") Formu yeniden doldur</a>
         </div>
-        <p class="form-text mb-0 mt-3">E-posta birkaç dakika içinde gelmezse spam / gereksiz klasörünü kontrol edin. Üyeliğiniz kodu girince oluşur.</p>
+        <p class="form-text mb-0 mt-3">
+            @if (bySms)
+            {
+                @:SMS birkaç dakika içinde gelmezse "Kodu tekrar gönder"e basın. Üyeliğiniz kodu girince oluşur.
+            }
+            else
+            {
+                @:E-posta birkaç dakika içinde gelmezse spam / gereksiz klasörünü kontrol edin. Üyeliğiniz kodu girince oluşur.
+            }
+        </p>
     </div>
 </div>

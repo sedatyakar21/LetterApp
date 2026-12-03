@@ -362,6 +362,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<bool>("EmailEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<int>("RegistrationCodeMethod")
+                        .HasColumnType("int");
+
                     b.Property<bool>("SmsEnabled")
                         .HasColumnType("bit");
 
@@ -398,6 +401,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<int>("CodeMethod")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");

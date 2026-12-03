@@ -19,7 +19,7 @@
         </select>
         <div class="form-check d-flex align-items-center gap-1 mb-0">
             <input class="form-check-input mt-0" type="checkbox" name="onaysiz" value="true" id="onaysiz" checked="@Model.UnconfirmedOnly" />
-            <label class="form-check-label small text-nowrap" for="onaysiz">E-postası onaylanmamışlar</label>
+            <label class="form-check-label small text-nowrap" for="onaysiz">Onaylanmamış üyelikler</label>
         </div>
         <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" style="min-width:240px"
                placeholder="Ad soyad, e-posta, telefon veya referans no" aria-label="Müşterilerde ara" />
@@ -71,7 +71,7 @@
                         <td>
                             @if (c.IsAdmin) { <span class="badge bg-dark">Yönetici</span> }
                             @if (c.IsDeleted) { <span class="badge bg-secondary">Silinmiş</span> }
-                            else if (!c.IsEmailConfirmed) { <span class="badge bg-warning-subtle text-warning-emphasis" title="Kayıt formunu doldurdu, e-posta onay kodunu girmedi">E-posta onaylanmadı</span> }
+                            else if (!c.IsEmailConfirmed) { <span class="badge bg-warning-subtle text-warning-emphasis" title="Kayıt formunu doldurdu, onay kodunu girmedi">Üyelik onaylanmadı</span> }
                             else if (c.IsActive) { <span class="badge bg-success-subtle text-success-emphasis">Aktif</span> }
                             else { <span class="badge bg-danger">Engelli</span> }
                         </td>

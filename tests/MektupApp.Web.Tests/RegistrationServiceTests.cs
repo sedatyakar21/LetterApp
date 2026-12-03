@@ -14,12 +14,14 @@ public class RegistrationServiceTests
     private readonly Pendings _pending = new();
     private readonly Customers _customers = new();
     private readonly Mailer _mail = new();
+    private readonly Sms _sms = new();
+    private readonly ResetSettings _settings = new();
 
     private RegistrationService Service()
     {
         var uow = new UnitOfWork();
         var accounts = new AccountService(_customers, new Hasher(), uow);
-        return new(_pending, _customers, accounts, new Hasher(), _mail,
+        return new(_pending, _customers, accounts, new Hasher(), _mail, _sms, _settings,
             new NotificationTemplates(new NotificationOptions { SiteUrl = "https://bimektubum.com" }), uow, NullLogger<RegistrationService>.Instance);
     }
 
@@ -208,12 +210,96 @@ public class RegistrationServiceTests
         Assert.Equal("sub-1", Assert.Single(_customers.Items).GoogleSubject);
     }
 
+    private void UseSms()
+    {
+        var s = PasswordResetSettings.CreateDefault();
+        s.UpdateRegistrationCodeMethod(PasswordResetMethod.Sms, "test");
+        _settings.Settings = s;
+    }
+
+    [Fact]
+    public async Task Code_goes_by_sms_when_admin_chose_sms()
+    {
+        UseSms();
+        var p = await Service().StartAsync(Form());
+        Assert.Empty(_mail.Sent);
+        var (to, text) = Assert.Single(_sms.Sent);
+        Assert.Equal("5551234567", to);
+        Assert.Equal(PasswordResetMethod.Sms, p.Method);
+        Assert.Equal("0555 *** ** 67", p.SentTo);
+
+        var code = Regex.Match(text, @"\b\d{6}\b").Value;
+        await Service().ConfirmAsync(p.Id, code);
+        Assert.True(Assert.Single(_customers.Items).IsEmailConfirmed);
+    }
+
+    [Fact]
+    public async Task Resend_uses_the_current_setting()
+    {
+        var p = await Service().StartAsync(Form());
+        Assert.Equal(PasswordResetMethod.Email, p.Method);
+        Assert.Equal("ali@example.com", p.SentTo);
+
+        UseSms();
+        var renewed = await Service().ResendAsync(p.Id);
+        Assert.Equal(PasswordResetMethod.Sms, renewed.Method);
+        Assert.Single(_sms.Sent);
+    }
+
+    [Fact]
+    public async Task Sms_codes_per_phone_are_limited_across_emails()
+    {
+        UseSms();
+        for (var i = 0; i < PendingRegistration.MaxCodesPerWindow; i++) await Service().StartAsync(Form($"a{i}@example.com"));
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(Form("son@example.com")));
+        Assert.Contains("telefon", ex.Message);
+        Assert.Equal(PendingRegistration.MaxCodesPerWindow, _sms.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Failed_sms_is_reported()
+    {
+        UseSms();
+        _sms.Fail = true;
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(Form()));
+        Assert.Contains("SMS", ex.Message);
+        Assert.Empty(_customers.Items);
+    }
+
+    private sealed class Sms : ISmsSender
+    {
+        public readonly List<(string To, string Text)> Sent = [];
+        public bool Fail;
+        public bool IsSimulation => true;
+        public string ProviderName => "test";
+        public Task<SendResult> SendAsync(string phoneNumber, string message, CancellationToken ct = default)
+        {
+            if (Fail) return Task.FromResult(SendResult.Fail("SMS hatası"));
+            Sent.Add((phoneNumber, message));
+            return Task.FromResult(SendResult.Ok());
+        }
+    }
+
+    private sealed class ResetSettings : IPasswordResetRepository
+    {
+        public PasswordResetSettings? Settings;
+        public Task<PasswordResetSettings?> GetSettingsAsync(CancellationToken ct = default) => Task.FromResult(Settings);
+        public void AddSettings(PasswordResetSettings settings) => Settings = settings;
+        public Task<PasswordResetRequest?> GetBySecretHashAsync(string secretHash, CancellationToken ct = default) => Task.FromResult<PasswordResetRequest?>(null);
+        public Task<IReadOnlyList<PasswordResetRequest>> ListOpenAsync(Guid customerId, DateTime now, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<PasswordResetRequest>>([]);
+        public Task<int> CountSinceAsync(Guid customerId, DateTime since, CancellationToken ct = default) => Task.FromResult(0);
+        public void Add(PasswordResetRequest request) { }
+    }
+
     private sealed class Pendings : IPendingRegistrationRepository
     {
         public readonly List<PendingRegistration> Items = [];
         public Task<PendingRegistration?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Items.FirstOrDefault(p => p.Id == id));
         public Task<IReadOnlyList<PendingRegistration>> ListByEmailAsync(string email, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<PendingRegistration>>(Items.Where(p => p.Email == email).ToList());
+        public Task<int> CountSmsSinceAsync(string phone, DateTime since, CancellationToken ct = default) =>
+            Task.FromResult(Items.Count(p => p.Phone == phone && p.CodeMethod == PasswordResetMethod.Sms && p.CreatedAt >= since));
         public Task PurgeAsync(DateTime before, CancellationToken ct = default) { Items.RemoveAll(p => p.CreatedAt < before); return Task.CompletedTask; }
         public void Add(PendingRegistration registration) => Items.Add(registration);
         public void Remove(PendingRegistration registration) => Items.Remove(registration);
