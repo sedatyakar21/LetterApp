@@ -1,0 +1,14 @@
+@*
+    Ödeme logoları: PayTR + bant (iyzico ile Öde · Mastercard · Visa · American Express · Troy).
+    Logolar şeffaf zeminli ve renkli olduğu için koyu zeminde (footer) beyaz kutu içinde gösterilir.
+*@
+@{
+    string Set(string name) =>
+        $"{Url.Content($"~/img/payment/{name}.png")} 1x, {Url.Content($"~/img/payment/{name}@2x.png")} 2x, {Url.Content($"~/img/payment/{name}@3x.png")} 3x";
+}
+<div class="payment-logos">
+    <img src="~/img/payment/paytr.png" srcset="@Set("paytr")" class="payment-logo-paytr"
+         width="178" height="32" alt="PayTR" loading="lazy" decoding="async" />
+    <img src="~/img/payment/iyzico-ile-ode.png" srcset="@Set("iyzico-ile-ode")" class="payment-logo-band"
+         width="429" height="32" alt="iyzico ile Öde · Mastercard · Visa · American Express · Troy" loading="lazy" decoding="async" />
+</div>

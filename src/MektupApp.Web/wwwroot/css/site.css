@@ -806,6 +806,14 @@ a.app-badge:hover, a.app-badge:focus-visible { color: #fff; transform: translate
 .app-badge-top { font-size: .68rem; line-height: 1.1; opacity: .85; }
 .app-badge-name { font-size: 1.05rem; font-weight: 600; line-height: 1.15; }
 .app-badge.is-soon { opacity: .6; cursor: default; }
+/* Ödeme logoları bandı (iyzico, kart markaları) */
+.payment-logos { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1rem; max-width: 100%; }
+.payment-logos img { display: block; max-width: 100%; height: auto; }
+/* PayTR yazısı banttaki logolardan iri durmasın */
+.payment-logos .payment-logo-paytr { height: 22px; width: auto; }
+.payment-logos-footer .payment-logos { background: #fff; padding: .5rem .8rem; border-radius: .6rem; justify-content: flex-start; }
+.payment-logos-footer .payment-logo-band { max-width: 320px; width: 100%; }
+.payment-logos-footer .payment-logo-paytr { height: 18px; }
 /* Android tarayıcıda "uygulamayı indir / web'den devam et" penceresi (app-prompt.js) */
 .app-prompt { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: flex-end; justify-content: center;
     background: rgba(20, 24, 36, 0); transition: background .25s ease; }
