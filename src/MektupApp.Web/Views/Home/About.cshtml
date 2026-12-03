@@ -1,0 +1,72 @@
+@{
+    ViewData["Title"] = "Hakkımızda";
+    ViewData["Description"] = "BiMektubum, online yazdığınız mektubu basıp zarflayan ve postaya veren bir hizmettir. Askere, cezaevine ve sevdiklerinize mektup göndermenin kolay yolu.";
+    var values = new (string Icon, string Title, string Text)[]
+    {
+        ("💌", "Mektup değerlidir", "Bir mektup ekrandaki mesajdan farklıdır: elde tutulur, saklanır, tekrar tekrar okunur. Bu duyguyu korumak için çalışıyoruz."),
+        ("🔒", "Mektubunuz size özel", "Mektuplarınızı yalnızca basmak ve göndermek için kullanırız; kişisel verilerinizi KVKK'ya uygun olarak işleriz."),
+        ("🤝", "Herkes için erişilebilir", "Askerdeki, cezaevindeki ya da uzaktaki yakınınıza ulaşmak için postane kuyruğuna, kağıda, zarfa gerek kalmasın istiyoruz."),
+        ("📦", "Şeffaf süreç", "Mektubunuzun hangi aşamada olduğunu her an görürsünüz; postaya verildiğinde takip kodunuz SMS ile gelir.")
+    };
+}
+
+<section class="hero">
+    <div class="container py-5" style="max-width: 900px">
+        <h1>Hakkımızda</h1>
+        <p class="lead mt-3 mb-0">
+            BiMektubum, sevdiklerinize kağıt kokan bir mektup göndermenin en kolay yolu.
+            Siz yazın; biz basalım, zarflayalım ve postaya verelim.
+        </p>
+    </div>
+</section>
+
+<section class="container py-5" style="max-width: 900px">
+    <div class="row g-5 align-items-center">
+        <div class="col-md-7" data-reveal>
+            <h2 class="h4 section-title">Hikayemiz</h2>
+            <p>
+                Askerdeki bir yakına, cezaevindeki bir dosta ya da uzak bir şehirdeki aile büyüklerine mektup yazmak isteyen
+                pek çok insan; kağıt, zarf, pul ve postane kuyruğu arasında bu isteğinden vazgeçiyor. BiMektubum bu yüzden doğdu.
+            </p>
+            <p>
+                Mektubunuzu telefonunuzdan ya da bilgisayarınızdan yazıyorsunuz; kağıt ve zarf rengini, yazı stilini seçiyor,
+                isterseniz fotoğraf, kartpostal ve koku ekliyorsunuz. Biz de mektubunuzu kaliteli kağıda basıp zarflıyor,
+                kayıtlı posta ile alıcısına ulaştırıyoruz.
+            </p>
+            <p class="mb-0">
+                Asker birliği, cezaevi kurum ve koğuş bilgisi gibi ayrıntıları zarfa doğru biçimde basarak mektubunuzun
+                yerine ulaşmasını kolaylaştırıyoruz.
+            </p>
+        </div>
+        <div class="col-md-5 text-center" data-reveal>
+            <img src="~/img/bimektubum-logo.png" alt="BiMektubum — kalpli zarf ve dolma kalem" class="img-fluid" width="640" height="525" style="max-width: 320px" />
+        </div>
+    </div>
+</section>
+
+<section class="features-band">
+    <div class="container py-5" style="max-width: 900px">
+        <h2 class="h4 section-title text-center mb-4" data-reveal>Neye önem veriyoruz?</h2>
+        <div class="row g-3" data-reveal-group="90">
+            @foreach (var v in values)
+            {
+                <div class="col-md-6" data-reveal>
+                    <div class="feature">
+                        <div class="fs-3" aria-hidden="true">@v.Icon</div>
+                        <h3 class="h6 mt-2">@v.Title</h3>
+                        <p class="text-muted small mb-0">@v.Text</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="container py-5 text-center" style="max-width: 720px" data-reveal>
+    <h2 class="h4 section-title">İlk mektubunuzu yazmaya hazır mısınız?</h2>
+    <p class="text-muted">Üyelik ücretsiz; yalnızca gönderdiğiniz mektup için ödeme yaparsınız.</p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a class="btn btn-primary btn-lg px-4" asp-controller="Letters" asp-action="Write">Mektup Yaz</a>
+        <a class="btn btn-outline-secondary btn-lg" asp-controller="Home" asp-action="Contact">Bize Ulaşın</a>
+    </div>
+</section>

@@ -20,6 +20,12 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
     [HttpGet("sss")]
     public async Task<IActionResult> Faq(CancellationToken ct) => View(await pricing.GetCurrentAsync(ct));
 
+    [HttpGet("hakkimizda")]
+    public IActionResult About() => View();
+
+    [HttpGet("iletisim")]
+    public IActionResult Contact() => View();
+
     /// <summary>Eski adres (kayıt formu, mobil uygulama): yönetim panelinden girilen üyelik sözleşmesine yönlendirir.</summary>
     [HttpGet("uyelik-sozlesmesi")]
     public IActionResult Terms() =>

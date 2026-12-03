@@ -1,0 +1,91 @@
+@using Microsoft.Extensions.Options
+@inject IOptions<SupportOptions> SupportOptionsAccessor
+@{
+    ViewData["Title"] = "İletişim";
+    ViewData["Description"] = "BiMektubum ile iletişime geçin: WhatsApp destek hattı, e-posta ve çalışma saatlerimiz.";
+    var s = SupportOptionsAccessor.Value;
+    var name = User.Identity?.IsAuthenticated == true ? User.Identity.Name : null;
+    var waMessage = "Merhaba BiMektubum, " + (name is null ? "" : $"\nAd Soyad: {name}");
+}
+
+<section class="hero">
+    <div class="container py-5" style="max-width: 900px">
+        <h1>İletişim</h1>
+        <p class="lead mt-3 mb-0">Sorularınız, önerileriniz ya da siparişinizle ilgili her konuda bize ulaşabilirsiniz.</p>
+    </div>
+</section>
+
+<section class="container py-5" style="max-width: 900px">
+    <div class="row g-3" data-reveal-group="90">
+        @if (s.WhatsAppEnabled)
+        {
+            <div class="col-md-6" data-reveal>
+                <div class="feature">
+                    <div class="fs-3" aria-hidden="true">💬</div>
+                    <h2 class="h6 mt-2">WhatsApp destek</h2>
+                    <p class="text-muted small">En hızlı yanıt için WhatsApp'tan yazın.</p>
+                    <a class="btn btn-success" href="@s.WhatsAppLink(waMessage)" target="_blank" rel="noopener">
+                        WhatsApp'tan yazın@(s.WhatsAppDisplay is null ? "" : $" · {s.WhatsAppDisplay}")
+                    </a>
+                </div>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(s.Email))
+        {
+            <div class="col-md-6" data-reveal>
+                <div class="feature">
+                    <div class="fs-3" aria-hidden="true">✉️</div>
+                    <h2 class="h6 mt-2">E-posta</h2>
+                    <p class="text-muted small">Ayrıntılı sorularınız için e-posta gönderebilirsiniz.</p>
+                    <a class="btn btn-outline-primary" href="mailto:@s.Email">@s.Email</a>
+                </div>
+            </div>
+        }
+        @if (s.PhoneLink is { } tel)
+        {
+            <div class="col-md-6" data-reveal>
+                <div class="feature">
+                    <div class="fs-3" aria-hidden="true">📞</div>
+                    <h2 class="h6 mt-2">Telefon</h2>
+                    <a class="btn btn-outline-primary" href="@tel">@s.Phone</a>
+                </div>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(s.Hours))
+        {
+            <div class="col-md-6" data-reveal>
+                <div class="feature">
+                    <div class="fs-3" aria-hidden="true">🕘</div>
+                    <h2 class="h6 mt-2">Çalışma saatleri</h2>
+                    <p class="mb-0">@s.Hours</p>
+                    <p class="text-muted small mb-0 mt-1">Mesai dışında gelen mesajlara ilk iş gününde dönüş yapıyoruz.</p>
+                </div>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(s.Address) || !string.IsNullOrWhiteSpace(s.CompanyName))
+        {
+            <div class="col-md-6" data-reveal>
+                <div class="feature">
+                    <div class="fs-3" aria-hidden="true">📍</div>
+                    <h2 class="h6 mt-2">Adres</h2>
+                    @if (!string.IsNullOrWhiteSpace(s.CompanyName)) { <div class="fw-semibold">@s.CompanyName</div> }
+                    @if (!string.IsNullOrWhiteSpace(s.Address)) { <address class="mb-0" style="white-space: pre-line">@s.Address</address> }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="feature mt-4 d-flex flex-wrap align-items-center gap-3" data-reveal>
+        <div class="flex-grow-1">
+            <div class="fw-semibold">Siparişinizle ilgili bir sorunuz mu var?</div>
+            <div class="small text-muted">
+                Takip kodunuzla mektubunuzun durumunu <a asp-controller="Tracking" asp-action="Index">Gönderi Takibi</a> sayfasından görebilirsiniz.
+                Sık sorulan sorular için <a asp-controller="Home" asp-action="Faq">S.S.S.</a> sayfamıza bakın.
+            </div>
+        </div>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a class="btn btn-primary" asp-controller="Letters" asp-action="Index">Mektuplarım</a>
+        }
+    </div>
+</section>

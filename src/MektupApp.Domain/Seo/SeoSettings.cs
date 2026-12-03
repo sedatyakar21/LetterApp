@@ -58,6 +58,8 @@ public sealed class SeoSettings : AggregateRoot
     [
         new("Home/Index", "Ana sayfa", "/"),
         new("Home/Faq", "Sıkça Sorulan Sorular", "/sss"),
+        new("Home/About", "Hakkımızda", "/hakkimizda"),
+        new("Home/Contact", "İletişim", "/iletisim"),
         new("Blog/Index", "Blog", "/blog"),
         new("Campaigns/Index", "Kampanyalar", "/kampanyalar"),
         new("Reviews/Index", "Müşteri Yorumları", "/yorumlar"),

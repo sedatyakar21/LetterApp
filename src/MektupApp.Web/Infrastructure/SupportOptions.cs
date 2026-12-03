@@ -18,6 +18,19 @@ public sealed class SupportOptions
 
     public string? Email { get; set; }
 
+    /// <summary>İletişim sayfasında gösterilen sabit hat (ör. "0850 123 45 67"); boşsa gösterilmez.</summary>
+    public string? Phone { get; set; }
+
+    /// <summary>İletişim sayfasında gösterilen şirket unvanı; boşsa gösterilmez.</summary>
+    public string? CompanyName { get; set; }
+
+    /// <summary>İletişim sayfasında gösterilen açık adres; boşsa gösterilmez.</summary>
+    public string? Address { get; set; }
+
+    /// <summary>tel: bağlantısı için sadece rakamlar ve baştaki +.</summary>
+    public string? PhoneLink => string.IsNullOrWhiteSpace(Phone) ? null
+        : "tel:" + new string(Phone.Where((c, i) => char.IsDigit(c) || (c == '+' && i == 0)).ToArray());
+
     public bool WhatsAppEnabled => !string.IsNullOrWhiteSpace(Digits);
 
     /// <summary>Numaradaki boşluk, +, tire vb. temizlenir.</summary>
