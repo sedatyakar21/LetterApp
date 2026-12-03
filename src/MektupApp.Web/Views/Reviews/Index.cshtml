@@ -1,5 +1,8 @@
 @model MektupApp.Application.Admin.PagedResult<MektupApp.Application.Reviews.ReviewDto>
+@inject MektupApp.Application.Loyalty.LoyaltyService Loyalty
 @{
+    // Onaylanan yorum başına MektupPuan (Yönetim → MektupPuan); 0 ise "kazan" yazısı gösterilmez.
+    var reviewReward = (await Loyalty.GetSettingsAsync()).ReviewReward;
     var summary = (MektupApp.Domain.Reviews.RatingSummary)ViewBag.Summary;
     ViewData["Title"] = "Müşteri Yorumları";
     ViewData["Description"] = summary.Count > 0
@@ -72,7 +75,13 @@
 
     <aside class="blog-cta mt-5" data-reveal>
         <div>
-            <div class="fw-semibold">Siz de yorum yazın ✍️</div>
+            <div class="fw-semibold">
+                Siz de yorum yazın ✍️
+                @if (reviewReward > 0)
+                {
+                    <span class="badge rounded-pill bg-success-subtle text-success-emphasis align-middle ms-1">🎁 @reviewReward.ToString("0.##") MektupPuan kazanın</span>
+                }
+            </div>
             <div class="small text-muted">Mektubunuz teslim edildikten sonra, <strong>Mektuplarım</strong> sayfasında mektubun detayından değerlendirebilirsiniz.</div>
         </div>
         <a class="btn btn-primary" asp-controller="Letters" asp-action="Index">Mektuplarım</a>
