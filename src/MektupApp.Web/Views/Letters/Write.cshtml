@@ -221,14 +221,22 @@
                                 <fieldset class="mt-3 pt-3 border-top" id="postcardPicker" data-max="@Letter.MaxPostcards">
                                     <legend class="form-label small mb-0">Kartpostal <span class="text-muted">(her biri +@prices.Postcard.ToString("N2") ₺@PriceText.Vat(prices))</span></legend>
                                     <div class="form-text mt-0 mb-1">
+                                        🖼️ Kartpostallar <strong>10×15 cm</strong> boyutunda olup basım <strong>yüksek kalitededir</strong>.<br />
                                         Birden fazla seçebilirsiniz (en fazla @Letter.MaxPostcards). İstemiyorsanız hiçbirini seçmeyin.
                                         <span id="postcardCount" class="fw-semibold"></span>
                                     </div>
                                     <div class="postcard-picker">
                                         @foreach (var group in postcards.GroupBy(p => p.Category))
                                         {
-                                            <div class="postcard-group-title">@group.Key</div>
-                                            <div class="d-flex gap-2 flex-wrap">
+                                            @* Her kategori yana kayan bir slayt: oklarla ya da parmakla kaydırılır. *@
+                                            <div class="postcard-group-head">
+                                                <span class="postcard-group-title">@group.Key</span>
+                                                <span class="postcard-nav">
+                                                    <button type="button" class="postcard-nav-btn" data-dir="-1" aria-label="@group.Key: önceki kartpostallar">‹</button>
+                                                    <button type="button" class="postcard-nav-btn" data-dir="1" aria-label="@group.Key: sonraki kartpostallar">›</button>
+                                                </span>
+                                            </div>
+                                            <div class="postcard-track">
                                                 @foreach (var p in group)
                                                 {
                                                     <label class="postcard-option" title="@p.Title">

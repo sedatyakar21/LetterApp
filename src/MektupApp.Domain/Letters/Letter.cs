@@ -12,7 +12,7 @@ public sealed class Letter : AggregateRoot
     public const int MaxContentLength = 25_000;
     public const int MaxPhotos = 30;
     public const int MaxDocuments = 20;
-    public const int MaxPostcards = 5;
+    public const int MaxPostcards = 50;
 
     private readonly List<Postcard> _postcards = [];
     private readonly List<LetterPhoto> _photos = [];

@@ -110,7 +110,7 @@ class AppSettings {
             : _list(j['textSizes'], Option.fromJson),
         scents = j['scents'] == null ? const [] : _list(j['scents'], ScentInfo.fromJson),
         postcards = j['postcards'] == null ? const [] : _list(j['postcards'], PostcardInfo.fromJson),
-        maxPostcards = j['maxPostcards'] as int? ?? 5,
+        maxPostcards = j['maxPostcards'] as int? ?? 50,
         weights = j['weights'] == null ? null : PaperWeights(j['weights'] as Map<String, dynamic>),
         acquisitionChannels = _list(j['acquisitionChannels'], Option.fromJson),
         maxPhotos = j['maxPhotos'] as int,

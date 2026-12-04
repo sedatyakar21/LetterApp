@@ -217,6 +217,29 @@
         });
     })();
 
+    // Kartpostal kategorileri yana kayan slayt: oklar bir ekran genişliği kaydırır,
+    // başta/sonda ilgili ok pasifleşir, her şey sığıyorsa oklar gizlenir.
+    (function postcardSliders() {
+        document.querySelectorAll(".postcard-group-head").forEach((head) => {
+            const track = head.nextElementSibling;
+            if (!track?.classList.contains("postcard-track")) return;
+            const nav = head.querySelector(".postcard-nav");
+            const [prev, next] = head.querySelectorAll(".postcard-nav-btn");
+            const update = () => {
+                const max = track.scrollWidth - track.clientWidth;
+                nav.classList.toggle("is-idle", max <= 4);
+                prev.disabled = track.scrollLeft <= 4;
+                next.disabled = track.scrollLeft >= max - 4;
+            };
+            head.querySelectorAll(".postcard-nav-btn").forEach((b) =>
+                b.addEventListener("click", () =>
+                    track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.9 })));
+            track.addEventListener("scroll", update, { passive: true });
+            new ResizeObserver(update).observe(track); // gizli sekmeden görünür olunca da ölçülür
+            update();
+        });
+    })();
+
     const money = (v) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
 
     // Tahmini fiyat kalemleri (domain'deki LetterPricingPolicy ile aynı sıra ve kurallar).

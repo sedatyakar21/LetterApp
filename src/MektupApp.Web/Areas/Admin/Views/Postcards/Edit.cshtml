@@ -42,7 +42,7 @@
             <div class="mb-3">
                 <label asp-for="Image" class="form-label">@(isNew ? "Görsel (ön yüz)" : "Görseli değiştir")</label>
                 <input asp-for="Image" type="file" class="form-control" accept="@accept" id="postcardImage" />
-                <div class="form-text">JPG, PNG veya WEBP · en fazla 5 MB. Müşterinin göreceği ön yüz; kartpostalın kendisi zarfa konur.@(isNew ? "" : " Boş bırakırsanız mevcut görsel kalır.")</div>
+                <div class="form-text">JPG, PNG veya WEBP · en fazla 5 MB. Müşterinin göreceği ön yüz; kartpostalın kendisi zarfa konur. Sol alt köşeye logo otomatik eklenir.@(isNew ? "" : " Boş bırakırsanız mevcut görsel kalır.")</div>
                 <span asp-validation-for="Image" class="text-danger small"></span>
             </div>
             <div class="form-check form-switch mb-3">
@@ -85,14 +85,77 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        // Seçilen görseli yüklemeden önce göster.
-        document.getElementById("postcardImage").addEventListener("change", e => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const img = document.getElementById("postcardPreview");
-            img.src = URL.createObjectURL(file);
-            img.classList.remove("d-none");
-            document.getElementById("postcardPreviewEmpty").classList.add("d-none");
-        });
+        // Seçilen görselin sol alt köşesine küçük, zeminsiz logo simgesi (yazısız) basılır.
+        // Yüklenen dosya logolu JPEG olur; önizleme de onu gösterir.
+        (() => {
+            const input = document.getElementById("postcardImage");
+            const submit = input.form.querySelector('button[type="submit"]');
+            const logoUrl = "@Url.Content("~/img/bimektubum-mark.png")";
+            const maxBytes = @PostcardService.MaxImageBytes;
+            const maxSide = 3000; // baskı için fazlasıyla yeterli, dosya da 5 MB altında kalır
+
+            const loadImage = (src) => new Promise((ok, fail) => {
+                const i = new Image();
+                i.onload = () => ok(i);
+                i.onerror = fail;
+                i.src = src;
+            });
+
+            async function stampLogo(file) {
+                const url = URL.createObjectURL(file);
+                try {
+                    const [photo, logo] = await Promise.all([loadImage(url), loadImage(logoUrl)]);
+                    const scale = Math.min(1, maxSide / Math.max(photo.naturalWidth, photo.naturalHeight));
+                    const w = Math.round(photo.naturalWidth * scale), h = Math.round(photo.naturalHeight * scale);
+                    const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+                    const ctx = canvas.getContext("2d");
+                    ctx.fillStyle = "#fff"; // saydam PNG'ler JPEG'de siyaha dönmesin
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(photo, 0, 0, w, h);
+
+                    // Logo: zeminsiz (saydam), kısa kenarın ~%10'u genişliğinde, kenarlardan %3 içeride.
+                    const short = Math.min(w, h);
+                    const lw = Math.round(short * 0.10), lh = Math.round(lw * logo.naturalHeight / logo.naturalWidth);
+                    const margin = Math.round(short * 0.03);
+                    ctx.drawImage(logo, margin, h - margin - lh, lw, lh);
+
+                    let blob = null;
+                    for (const q of [0.92, 0.85, 0.75, 0.6]) {
+                        blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", q));
+                        if (blob && blob.size <= maxBytes) break;
+                    }
+                    if (!blob) return null;
+                    const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+                    return new File([blob], name, { type: "image/jpeg" });
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
+            }
+
+            input.addEventListener("change", async () => {
+                const file = input.files[0];
+                if (!file || file.stamped) return;
+                submit.disabled = true;
+                let result = file;
+                try {
+                    const stamped = await stampLogo(file);
+                    if (stamped) {
+                        stamped.stamped = true;
+                        const dt = new DataTransfer();
+                        dt.items.add(stamped);
+                        input.files = dt.files;
+                        result = stamped;
+                    }
+                } catch {
+                    // Görsel okunamadıysa olduğu gibi yüklenir; sunucu yine doğrular.
+                } finally {
+                    submit.disabled = false;
+                }
+                const img = document.getElementById("postcardPreview");
+                img.src = URL.createObjectURL(result);
+                img.classList.remove("d-none");
+                document.getElementById("postcardPreviewEmpty").classList.add("d-none");
+            });
+        })();
     </script>
 }
