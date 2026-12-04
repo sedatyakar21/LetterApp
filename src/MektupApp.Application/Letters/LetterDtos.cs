@@ -30,7 +30,9 @@ public sealed record SaveLetterCommand(
     string? RecipientFatherName = null,
     string? RecipientWard = null,
     TextSize Size = TextSize.Medium,
-    string? ContentFormatted = null);
+    string? ContentFormatted = null,
+    // Zarfa yazılış tarihi basılsın mı; null: değiştirme (seçeneği göndermeyen istemciler, ör. eski mobil sürüm).
+    bool? DateOnEnvelope = null);
 
 /// <summary>
 /// Aynı türdeki (cezaevi / asker) son mektubun alıcı ve gönderen bilgileri: yeni mektup formunu doldurmak için.
@@ -108,6 +110,10 @@ public sealed record LetterDetailsDto(
     public string? FormattedContent { get; init; }
     /// <summary>Gösterim için güvenli HTML (biçimli metin ya da kodlanmış düz metin).</summary>
     public string ContentHtml => LetterRichText.ToHtml(FormattedContent, Content);
+    /// <summary>Zarfta gönderen kutusunun altına yazılış tarihi basılsın mı.</summary>
+    public bool DateOnEnvelope { get; init; }
+    /// <summary>Mektubun yazılış tarihi (Türkiye saatiyle oluşturulduğu gün).</summary>
+    public DateOnly WrittenOn { get; init; }
 
     public static LetterDetailsDto From(Letter l) => new(
         l.Id, l.CustomerId, l.SenderName, AddressDto.From(l.SenderAddress),
@@ -125,6 +131,8 @@ public sealed record LetterDetailsDto(
         RecipientWard = l.Recipient.Ward,
         RecipientNote = l.Recipient.Note,
         FormattedContent = l.FormattedContent,
+        DateOnEnvelope = l.DateOnEnvelope,
+        WrittenOn = l.WrittenOn,
         Documents = l.Documents.Select(d => new LetterDocumentDto(d.Id, d.OriginalFileName, d.IsPdf, d.PageCount)).ToList()
     };
 }

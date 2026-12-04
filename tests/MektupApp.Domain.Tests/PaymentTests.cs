@@ -46,6 +46,80 @@ public class PaymentTests
     }
 
     [Fact]
+    public void Card_payment_keeps_letter_as_draft_until_paid()
+    {
+        var l = Draft();
+        var p = Start(l);
+        l.AttachCardPayment(p.MerchantOid);
+
+        // Ödeme formu açıkken mektup taslak kalır.
+        Assert.Equal(LetterStatus.Draft, l.Status);
+        Assert.True(l.HasOpenPayment(p.MerchantOid));
+        Assert.False(l.HasOpenPayment("BASKA-ODEME"));
+
+        p.Succeed(290, isTest: true);
+        l.MarkPaid(new Money(p.Amount), p.Method, p.MerchantOid, pointsToEarn: p.PointsToEarn);
+        Assert.Equal(LetterStatus.Paid, l.Status);
+    }
+
+    [Fact]
+    public void Unpaid_card_attempt_leaves_a_plain_draft_without_history()
+    {
+        var l = Draft();
+        var historyBefore = l.History.Count;
+        var p = Start(l);
+        l.AttachCardPayment(p.MerchantOid);
+
+        p.Expire();
+        l.AbandonPayment("Ödeme süresi doldu.");
+
+        Assert.Equal(LetterStatus.Draft, l.Status);
+        Assert.Null(l.PaymentReference);
+        Assert.False(l.HasOpenPayment(p.MerchantOid));
+        Assert.Equal(historyBefore, l.History.Count); // "Ödeme Bekleniyor" gidiş-dönüşü kayda geçmez
+    }
+
+    [Fact]
+    public void Any_change_while_card_form_is_open_invalidates_that_payment()
+    {
+        var address = new PostalAddress("Atatürk Cad. 1", "Nilüfer", "Bursa", "16110");
+        var changes = new Action<Letter>[]
+        {
+            l => l.WriteContent("Merhaba, biraz daha yazdım"),
+            l => l.WriteFormattedContent("<p>Merhaba <b>canım</b></p>"),
+            l => l.AddPhoto("foto-1", "tatil.jpg"),
+            l => l.AddDocument("belge-1", "dilekce.pdf", 3),
+            l => l.ChangeStyle(l.Style),
+            l => l.ChooseScent(null),
+            l => l.SetPostcards(null),
+            l => l.UpdateEnvelope("Ali", address, new Recipient("Ayşe", RecipientType.Standard, null, address)),
+        };
+        foreach (var change in changes)
+        {
+            var l = Draft();
+            var p = Start(l);
+            l.AttachCardPayment(p.MerchantOid);
+
+            change(l);
+
+            // Eski tutarla açılan formdan gelen ödeme artık bu mektubu ödeyemez (servis iade eder).
+            Assert.False(l.HasOpenPayment(p.MerchantOid));
+            Assert.Null(l.PaymentReference);
+            Assert.Equal(LetterStatus.Draft, l.Status);
+        }
+    }
+
+    [Fact]
+    public void Deleted_draft_no_longer_accepts_its_card_payment()
+    {
+        var l = Draft();
+        var p = Start(l);
+        l.AttachCardPayment(p.MerchantOid);
+        l.Delete();
+        Assert.False(l.HasOpenPayment(p.MerchantOid)); // geç gelen ödeme iade edilir
+    }
+
+    [Fact]
     public void Failed_payment_returns_letter_to_draft()
     {
         var l = Draft();

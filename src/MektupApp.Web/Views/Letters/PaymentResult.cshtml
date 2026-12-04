@@ -3,6 +3,8 @@
 @{
     ViewData["Title"] = "Ödeme Sonucu";
     var pending = Model.Status == PaymentStatus.Pending;
+    // Para çekildi ama mektuba işlenmedi (ödeme sırasında mektup değişti ya da deneme kapanmıştı): iade edilir.
+    var refunded = Model.Status == PaymentStatus.Succeeded;
 }
 @if (pending)
 {
@@ -18,6 +20,17 @@
         <p class="small text-muted mt-4">
             Ödeme sayfasından çıktıysanız <a asp-action="Checkout" asp-route-id="@Model.LetterId">ödeme ekranına dönebilirsiniz</a>.
         </p>
+    }
+    else if (refunded)
+    {
+        <div class="display-6 mb-2">↩️</div>
+        <h1 class="h4">Ödemeniz iade ediliyor</h1>
+        <p class="text-muted">
+            Ödeme formu açıkken mektubunuzda değişiklik yapıldığı ya da ödeme süresi dolduğu için bu ödeme mektubunuza işlenmedi.
+            Çekilen tutar kartınıza iade edilir; iadenin hesabınıza yansıması bankanıza göre birkaç gün sürebilir.
+        </p>
+        <p class="small text-muted">Mektubunuz taslak olarak duruyor. Güncel tutarla yeniden ödeyebilirsiniz.</p>
+        <a class="btn btn-primary mt-2" asp-action="Edit" asp-route-id="@Model.LetterId" asp-fragment="odeme">Tekrar Öde</a>
     }
     else
     {

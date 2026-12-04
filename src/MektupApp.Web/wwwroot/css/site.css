@@ -517,12 +517,23 @@ a:hover { color: var(--burgundy); }
     background: rgba(0,0,0,.6); color: #fff; font-size: 1rem; line-height: 1; display: flex; align-items: center; justify-content: center;
 }
 .attach-remove:hover, .attach-remove:focus-visible { background: var(--brand); }
-.attach-add {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; cursor: pointer;
-    border: 2px dashed var(--bs-border-color, #ced4da); color: var(--bs-secondary-color, #6c757d); font-size: 1.4rem;
+/* Fotoğraf / belge ekleme kutuları: sayfada göze çarpsın (marka renginde kenar ve açık zemin). */
+.attach-panel {
+    border: 2px solid var(--brand); border-radius: .75rem; padding: 1rem;
+    background: color-mix(in srgb, var(--brand) 5%, transparent);
 }
-.attach-add .small { font-size: .7rem; line-height: 1.1; text-align: center; }
-.attach-add:hover, .attach-add:focus-within { border-color: var(--brand); color: var(--brand); }
+.attach-panel-title { font-size: 1.15rem; font-weight: 700; color: var(--brand); margin-bottom: .15rem; }
+.attach-panel-sub { font-size: .8rem; color: var(--bs-secondary-color, #6c757d); margin-bottom: .6rem; }
+.attach-add {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; cursor: pointer;
+    border: 0; color: #fff; background: var(--brand); font-size: 1.6rem;
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--brand) 35%, transparent);
+    transition: filter .15s, transform .15s;
+}
+.attach-list .attach-add { width: 120px; height: 120px; }
+.attach-add .attach-add-text { font-size: .95rem; font-weight: 700; line-height: 1.1; text-align: center; }
+.attach-add:hover, .attach-add:focus-within { filter: brightness(1.1); transform: translateY(-1px); }
+.attach-doc-btn { font-weight: 700; }
 .attach-add.disabled, #documentAdd.disabled { opacity: .45; pointer-events: none; }
 
 /* Mektup editörü: araç çubuğu (yazı stili, mürekkep) metin alanına bitişik; metin seçilen kâğıt / yazı / mürekkeple görünür. */
@@ -628,7 +639,10 @@ a:hover { color: var(--burgundy); }
     border: .22cqw solid; border-radius: 2.78cqw 0 2.78cqw 0; padding: 1.11cqw 2.22cqw;
 }
 .envp-from > *, .envp-to > * { font-size: 1.1em; }
-.envp-from { top: 4.44cqw; left: 5.56cqw; max-width: 45%; border-color: #26304E; }
+.envp-from { position: static; border-color: #26304E; }
+/* Gönderen kutusu ve (seçildiyse) altında yazılış tarihi; zarf çıktısındaki .env-from-col ile aynı yerde. */
+.envp-from-col { position: absolute; top: 4.44cqw; left: 5.56cqw; max-width: 45%; }
+.envp-date { margin-top: .83cqw; padding-left: .56cqw; font-size: 1.05em; }
 .envp-to { right: 6.67cqw; bottom: 6.67cqw; max-width: 60%; border-color: #8E2235; }
 .envp-caption { font-size: .88em !important; font-weight: 700; letter-spacing: .1em; }
 .envp-from .envp-caption { color: #26304E; }

@@ -60,9 +60,10 @@ public enum PaymentCompletion { Paid, Failed, AlreadyProcessed, LateSuccessRefun
 
 /// <summary>
 /// Ödeme use case'leri. Akış:
-///  1) StartAsync: tutar sabitlenir, puan ayrılır, mektup kilitlenir, sağlayıcı formu hazırlanır.
-///  2) CompleteAsync: sağlayıcının imzalı bildirimi gelir → mektup ödenir veya taslağa döner + puan iade.
-///  3) AbandonAsync / ExpireStaleAsync: müşteri vazgeçti veya süre doldu → taslağa dön + puan iade.
+///  1) StartAsync: tutar sabitlenir, puan ayrılır, sağlayıcı formu hazırlanır. Kart / mobil ödemede mektup
+///     taslak kalır; yalnızca havale siparişi "Ödeme Bekleniyor" olup kilitlenir.
+///  2) CompleteAsync: sağlayıcının imzalı bildirimi gelir → mektup ödenir; başarısızsa taslak kalır + puan iade.
+///  3) AbandonAsync / ExpireStaleAsync: müşteri vazgeçti veya süre doldu → deneme kapanır, mektup taslak + puan iade.
 /// </summary>
 public sealed class PaymentService(
     ILetterRepository letters,
@@ -84,6 +85,10 @@ public sealed class PaymentService(
     {
         var letter = await LoadOwnedLetterAsync(cmd.LetterId, cmd.CustomerId, ct);
         letter.EnsureReadyForCheckout();
+        // Taslakta açık kalmış önceki kart denemesi (ödeme sekmesi yeniden açıldı, yöntem / kupon değişti) kapatılır;
+        // ayırdığı puan iade edilir ki yeni tutar hesabında kullanılabilsin.
+        if (letter.PaymentReference is { } previous && await payments.GetByMerchantOidAsync(previous, ct) is { IsPending: true } open)
+            await CloseUnpaidAsync(open, letter, p => p.Expire("Yeni ödeme denemesi başlatıldı."), "Yeni ödeme denemesi başlatıldı.", ct);
         if (cmd.Method == PaymentMethod.Mobile && !provider.SupportsMobilePayment)
             throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen kart ile ödeyin.");
         var bank = await bankTransfers.GetAsync(ct) ?? BankTransferSettings.CreateDefault();
@@ -124,9 +129,18 @@ public sealed class PaymentService(
             return new StartPaymentResult(true, payment.MerchantOid, null);
         }
 
-        // Sağlayıcıya gitmeden önce kilitle ve kaydet: bildirim çok hızlı gelse bile kaydı bulabilsin.
-        letter.BeginPayment(payment.MerchantOid);
-        if (bankTransfer) letter.PlaceBankTransferOrder(payment.Amount);
+        // Sağlayıcıya gitmeden önce kaydet: bildirim çok hızlı gelse bile kaydı bulabilsin.
+        // Kart / mobil ödemede mektup taslak kalır (ödeme alınmazsa "Ödeme Bekleniyor"a düşmez);
+        // havale siparişi ise para gelene kadar kilitlenir.
+        if (bankTransfer)
+        {
+            letter.BeginPayment(payment.MerchantOid);
+            letter.PlaceBankTransferOrder(payment.Amount);
+        }
+        else
+        {
+            letter.AttachCardPayment(payment.MerchantOid);
+        }
         await unitOfWork.SaveChangesAsync(ct);
 
         // Havale / EFT: ödeme formu yok; müşteri banka hesabına gönderir, yönetici gelen parayı onaylar.
@@ -179,11 +193,26 @@ public sealed class PaymentService(
             return PaymentCompletion.Failed;
         }
 
-        if (letter is null || !letter.IsAwaitingPayment(payment.MerchantOid))
+        // Deneme hâlâ açık ama mektup artık onu beklemiyor (ödeme sırasında mektup değişti / silindi):
+        // para mektuba işlenmez, iade edilir; ayrılan puan da geri verilir.
+        if (letter is null || !letter.HasOpenPayment(payment.MerchantOid))
+        {
+            await RefundSpentPointsAsync(payment, ct);
             return await RefundLateSuccessAsync(payment, n, ct);
+        }
 
+        try
+        {
+            // Mektup taslak kaldığından ödeme sürerken bilgileri eksiltilmiş olabilir: o durumda işlenmez, iade edilir.
+            ApplyToLetter(letter, payment);
+        }
+        catch (DomainException)
+        {
+            letter.AbandonPayment("Ödeme mektuba işlenemedi, iade edildi.");
+            await RefundSpentPointsAsync(payment, ct);
+            return await RefundLateSuccessAsync(payment, n, ct);
+        }
         payment.Succeed(n.TotalAmount, n.IsTest);
-        ApplyToLetter(letter, payment);
         await unitOfWork.SaveChangesAsync(ct);
         return PaymentCompletion.Paid;
     }
@@ -192,7 +221,7 @@ public sealed class PaymentService(
     public async Task AbandonAsync(Guid letterId, Guid customerId, CancellationToken ct = default)
     {
         var letter = await LoadOwnedLetterAsync(letterId, customerId, ct);
-        if (letter.Status != LetterStatus.AwaitingPayment || letter.PaymentReference is null) return;
+        if (letter.PaymentReference is null || letter.Status is not (LetterStatus.AwaitingPayment or LetterStatus.Draft)) return;
 
         var payment = await payments.GetByMerchantOidAsync(letter.PaymentReference, ct);
         if (payment is { IsPending: true })
@@ -309,13 +338,17 @@ public sealed class PaymentService(
     private async Task CloseUnpaidAsync(Payment payment, Letter? letter, Action<Payment> close, string letterNote, CancellationToken ct)
     {
         close(payment);
-        if (letter is not null && letter.IsAwaitingPayment(payment.MerchantOid))
+        if (letter is not null && letter.HasOpenPayment(payment.MerchantOid))
             letter.AbandonPayment(letterNote);
 
+        await RefundSpentPointsAsync(payment, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    private async Task RefundSpentPointsAsync(Payment payment, CancellationToken ct)
+    {
         if (payment.PointsUsed > 0 && await loyaltyAccounts.GetByCustomerAsync(payment.CustomerId, ct) is { } account)
             account.RefundSpent(payment.LetterId, "Ödeme tamamlanmadı, ayrılan puan iade edildi.");
-
-        await unitOfWork.SaveChangesAsync(ct);
     }
 
     private async Task<PaymentCompletion> RefundLateSuccessAsync(Payment payment, PaymentNotification n, CancellationToken ct)

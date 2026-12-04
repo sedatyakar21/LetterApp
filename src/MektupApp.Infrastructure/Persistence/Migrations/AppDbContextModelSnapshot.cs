@@ -577,6 +577,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("DateOnEnvelope")
+                        .HasColumnType("bit");
+
                     b.Property<string>("FormattedContent")
                         .HasMaxLength(200000)
                         .HasColumnType("nvarchar(max)");

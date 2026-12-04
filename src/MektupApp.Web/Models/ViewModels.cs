@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using MektupApp.Application.Letters;
+using MektupApp.Domain.Common;
 using MektupApp.Domain.Letters;
 
 namespace MektupApp.Web.Models;
@@ -190,6 +191,10 @@ public sealed class LetterFormViewModel
     [Display(Name = "Kartpostal")] public List<Guid> PostcardIds { get; set; } = [];
     /// <summary>Mektupta kayıtlı kartpostallar: katalogda pasife alınmış olsalar da formda gösterilir (seçim kaybolmasın).</summary>
     public List<PostcardChoice> CurrentPostcards { get; set; } = [];
+    /// <summary>Zarfta gönderen kutusunun altına yazılış tarihi basılsın mı (yeni mektupta açık gelir).</summary>
+    [Display(Name = "Zarfa tarih")] public bool DateOnEnvelope { get; set; } = true;
+    /// <summary>Ekstralar sekmesinde gösterilen yazılış tarihi (yeni mektupta bugün).</summary>
+    public DateOnly WrittenOn { get; set; } = DateOnly.FromDateTime(TurkeyTime.FromUtc(DateTime.UtcNow));
 
     public int PhotoCount { get; set; }
 
@@ -203,7 +208,7 @@ public sealed class LetterFormViewModel
         Id, customerId, SenderName, SenderAddress.ToDto(),
         RecipientName, RecipientType, RecipientDetail, RecipientAddress.ToDto(),
         Content, Paper, Envelope, Font, Ink, ScentId, PostcardIds,
-        RecipientFatherName, RecipientWard, Size, ContentFormatted);
+        RecipientFatherName, RecipientWard, Size, ContentFormatted, DateOnEnvelope);
 
     /// <summary>Aynı türdeki son mektubun alıcı / gönderen bilgilerini forma yazar (yeni mektupta).</summary>
     public void ApplyPrefill(LetterPrefillDto p)
@@ -241,6 +246,8 @@ public sealed class LetterFormViewModel
         PostcardIds = d.Postcards.Where(p => p.DesignId is not null).Select(p => p.DesignId!.Value).ToList(),
         CurrentPostcards = d.Postcards.Where(p => p.DesignId is not null)
             .Select(p => new PostcardChoice { Id = p.DesignId!.Value, Title = p.Title, Category = p.Category }).ToList(),
+        DateOnEnvelope = d.DateOnEnvelope,
+        WrittenOn = d.WrittenOn,
         PhotoCount = d.Photos.Count,
         DocumentCount = d.Documents.Count,
         Photos = d.Photos,

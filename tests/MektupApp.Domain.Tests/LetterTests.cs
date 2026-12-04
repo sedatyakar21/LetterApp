@@ -8,6 +8,20 @@ public class LetterTests
     private static readonly PostalAddress Address = new("Atatürk Cad. No:1", "Nilüfer", "Bursa", "16110");
 
     [Fact]
+    public void Date_on_envelope_is_off_by_default_and_uses_the_turkish_writing_day()
+    {
+        var letter = Letter.CreateDraft(Guid.NewGuid(), "Ali", Address, new Recipient("Ayşe", RecipientType.Standard, null, Address));
+        Assert.False(letter.DateOnEnvelope); // eski mektuplar ve seçimi göndermeyen istemciler için kapalı
+
+        letter.ShowDateOnEnvelope(true);
+        Assert.True(letter.DateOnEnvelope);
+        Assert.Equal(DateOnly.FromDateTime(TurkeyTime.FromUtc(letter.CreatedAt)), letter.WrittenOn);
+
+        letter.ShowDateOnEnvelope(false);
+        Assert.False(letter.DateOnEnvelope);
+    }
+
+    [Fact]
     public void Inmate_father_name_and_ward_are_optional()
     {
         var none = new Recipient("Mehmet Demir", RecipientType.Inmate, "Sincan T Tipi", Address, " ", null);

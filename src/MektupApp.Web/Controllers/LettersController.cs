@@ -385,7 +385,9 @@ public class LettersController(LetterService letters, AccountService accounts, P
         var status = await payments.GetStatusAsync(oid, CustomerId, ct);
         if (status is null || status.LetterId != id) return NotFound();
 
-        if (status.Status == Domain.Payments.PaymentStatus.Succeeded)
+        // Para çekildi ama deneme artık geçerli değildi (mektup ödeme sırasında değişti / süre doldu): mektuba
+        // işlenmedi, iade edildi. Sonuç sayfası bunu açıklar; FailureReason yalnızca bu durumda doludur.
+        if (status.Status == Domain.Payments.PaymentStatus.Succeeded && status.FailureReason is null)
         {
             TempData["Success"] = "Ödemeniz alındı! Mektubunuz ilk iş gününde basılıp postaya verilecek.";
             return RedirectToAction(nameof(Details), new { id });

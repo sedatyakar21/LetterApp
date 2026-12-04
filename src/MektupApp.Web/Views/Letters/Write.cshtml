@@ -134,6 +134,21 @@
                             <div class="form-text">Koku +@prices.Scent.ToString("N2") ₺@PriceText.Vat(prices)</div>
                             @if (Model.ScentName is not null) { <input type="hidden" asp-for="ScentName" /> }
 
+                            @* Zarfa tarih: seçilirse zarfta gönderen kutusunun altına mektubun yazılış tarihi basılır. *@
+                            <div class="mt-3">
+                                <label for="DateOnEnvelope" class="form-label small mb-1">
+                                    Yazılış Tarihi : <span class="fw-semibold" id="writtenOn">@Model.WrittenOn.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" aria-hidden="true">📅</span>
+                                    <select class="form-select" id="DateOnEnvelope" name="DateOnEnvelope">
+                                        <option value="true" selected="@Model.DateOnEnvelope">Zarfa tarih eklensin.</option>
+                                        <option value="false" selected="@(!Model.DateOnEnvelope)">Zarfa tarih eklenmesin.</option>
+                                    </select>
+                                </div>
+                                <div class="form-text text-end">Zarfın üzerinde yazdığınız tarih gözükecektir.</div>
+                            </div>
+
                             @* Yönetim panelinden eklenen aktif kartpostallar, kategoriye göre; birden fazla seçilebilir (her biri ayrı ücretli). *@
                             @for (var i = 0; i < Model.CurrentPostcards.Count; i++)
                             {
@@ -181,39 +196,57 @@
                                  data-max-photos="@Letter.MaxPhotos" data-max-documents="@Letter.MaxDocuments"
                                  data-max-photo-bytes="@MektupApp.Application.Letters.LetterService.MaxPhotoBytes"
                                  data-max-document-bytes="@MektupApp.Application.Letters.LetterService.MaxDocumentBytes">
-                                <div class="d-flex justify-content-between align-items-baseline">
-                                    <div class="form-label small mb-1">📷 Fotoğraflar <span class="text-muted">(her biri +@prices.Photo.ToString("N2") ₺@PriceText.Vat(prices) · en fazla @Letter.MaxPhotos · JPG, PNG, WEBP, 5 MB)</span></div>
+                                <div class="alert alert-info small py-2 mb-3" role="note">
+                                    🖨️ Yüklediğiniz fotoğraflar <strong>10×15 özel Kodak fotoğraf kağıdına</strong>, belgeler ise <strong>A4 kağıdına</strong> basılır.
                                 </div>
-                                <div class="attach-list" id="photoList" aria-live="polite" data-gallery>
-                                    @foreach (var p in Model.Photos)
-                                    {
-                                        <div class="attach-photo" data-id="@p.Id">
-                                            <img src="@Url.Action("Photo", new { id = Model.Id, photoId = p.Id })" alt="@p.OriginalFileName" loading="lazy" />
-                                            <button type="button" class="attach-remove" data-remove-photo="@p.Id" aria-label="@p.OriginalFileName fotoğrafını kaldır">×</button>
+                                @* Fotoğraf ve belge ekleme iki belirgin kutuda: masaüstünde yan yana, mobilde alt alta. *@
+                                <div class="row g-3">
+                                    <div class="col-lg-6">
+                                        <div class="attach-panel h-100">
+                                            <div class="attach-panel-title">📷 Fotoğraf Ekle</div>
+                                            <div class="attach-panel-sub">Her biri +@prices.Photo.ToString("N2") ₺@PriceText.Vat(prices) · en fazla @Letter.MaxPhotos · JPG, PNG, WEBP, 5 MB</div>
+                                            @* Metin / evrak görselleri fotoğraf kağıdına değil A4'e basılmalı. *@
+                                            <div class="small text-warning-emphasis bg-warning-subtle border border-warning-subtle rounded px-2 py-1 mb-2" role="note">
+                                                ⚠️ Galerinizden eklediğiniz görsel bir metin, evrak, dilekçe vb. ise lütfen bu görseli <strong>"Belge Ekle"</strong> alanından yükleyiniz.
+                                            </div>
+                                            <div class="attach-list" id="photoList" aria-live="polite" data-gallery>
+                                                @foreach (var p in Model.Photos)
+                                                {
+                                                    <div class="attach-photo" data-id="@p.Id">
+                                                        <img src="@Url.Action("Photo", new { id = Model.Id, photoId = p.Id })" alt="@p.OriginalFileName" loading="lazy" />
+                                                        <button type="button" class="attach-remove" data-remove-photo="@p.Id" aria-label="@p.OriginalFileName fotoğrafını kaldır">×</button>
+                                                    </div>
+                                                }
+                                                <label class="attach-add" id="photoAdd" title="Fotoğraf ekle">
+                                                    <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple id="photoInput" class="visually-hidden" />
+                                                    <span aria-hidden="true">📷</span><span class="attach-add-text">Fotoğraf Ekle</span>
+                                                </label>
+                                            </div>
                                         </div>
-                                    }
-                                    <label class="attach-add" id="photoAdd" title="Fotoğraf ekle">
-                                        <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple id="photoInput" class="visually-hidden" />
-                                        <span aria-hidden="true">＋</span><span class="small">Fotoğraf ekle</span>
-                                    </label>
+                                    </div>
+                                    <div class="col-lg-6">
+                                        <div class="attach-panel h-100">
+                                            <div class="attach-panel-title">📄 Belge Ekle</div>
+                                            <div class="attach-panel-sub">Sayfa başı +@prices.Document.ToString("N2") ₺@PriceText.Vat(prices); PDF'in her sayfası ücretlenir · en fazla @Letter.MaxDocuments belge · PDF, JPG, PNG, 10 MB</div>
+                                            <div class="small text-muted mb-2">Dilekçe, vekaletname, okul belgesi gibi evraklar basılıp mektubunuzla aynı zarfa konur.</div>
+                                            <ul class="list-group list-group-flush attach-docs" id="documentList" aria-live="polite">
+                                                @foreach (var d in Model.Documents)
+                                                {
+                                                    <li class="list-group-item d-flex align-items-center gap-2 px-0" data-id="@d.Id" data-pages="@d.PageCount">
+                                                        <span aria-hidden="true">@(d.IsPdf ? "📄" : "🖼️")</span>
+                                                        <a href="@Url.Action("Document", new { id = Model.Id, documentId = d.Id })" target="_blank" rel="noopener" class="text-truncate">@d.OriginalFileName</a>
+                                                        @if (d.IsPdf) { <span class="text-muted small flex-shrink-0">@d.PageCount sayfa</span> }
+                                                        <button type="button" class="btn btn-sm btn-link text-danger ms-auto" data-remove-document="@d.Id">Kaldır</button>
+                                                    </li>
+                                                }
+                                            </ul>
+                                            <label class="btn btn-primary btn-lg w-100 mt-2 attach-doc-btn" id="documentAdd">
+                                                <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple id="documentInput" class="visually-hidden" />
+                                                📄 Belge Ekle
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
-
-                                <div class="form-label small mb-1 mt-3">📄 Belgeler <span class="text-muted">(sayfa başı +@prices.Document.ToString("N2") ₺@PriceText.Vat(prices); PDF'in her sayfası ücretlenir · en fazla @Letter.MaxDocuments belge · PDF, JPG, PNG, 10 MB; basılıp zarfa konur)</span></div>
-                                <ul class="list-group list-group-flush attach-docs" id="documentList" aria-live="polite">
-                                    @foreach (var d in Model.Documents)
-                                    {
-                                        <li class="list-group-item d-flex align-items-center gap-2 px-0" data-id="@d.Id" data-pages="@d.PageCount">
-                                            <span aria-hidden="true">@(d.IsPdf ? "📄" : "🖼️")</span>
-                                            <a href="@Url.Action("Document", new { id = Model.Id, documentId = d.Id })" target="_blank" rel="noopener" class="text-truncate">@d.OriginalFileName</a>
-                                            @if (d.IsPdf) { <span class="text-muted small flex-shrink-0">@d.PageCount sayfa</span> }
-                                            <button type="button" class="btn btn-sm btn-link text-danger ms-auto" data-remove-document="@d.Id">Kaldır</button>
-                                        </li>
-                                    }
-                                </ul>
-                                <label class="btn btn-outline-secondary btn-sm mt-1" id="documentAdd">
-                                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple id="documentInput" class="visually-hidden" />
-                                    ＋ Belge ekle
-                                </label>
                                 <div class="small mt-2" id="attachStatus" role="status"></div>
                             </div>
                         </div>
@@ -293,11 +326,14 @@
                             @* Yönetim panelindeki zarf çıktısının aynısı (13×18 cm oranında): sol üst gönderen, sağ üst tahmini ağırlık
                                ve barkod alanı, sağ alt alıcı, sol alt aracı firma + logo. Zarf renginde gösterilir. *@
                             <div class="env-preview env-color-@Model.Envelope mb-3" id="envelopePreview" aria-label="Zarf önizlemesi">
-                                <div class="envp-from">
-                                    <div class="envp-caption">GÖNDEREN</div>
-                                    <div class="envp-name" id="pvSender">@Model.SenderName</div>
-                                    <div id="pvSenderLine"></div>
-                                    <div id="pvSenderPlace"></div>
+                                <div class="envp-from-col">
+                                    <div class="envp-from">
+                                        <div class="envp-caption">GÖNDEREN</div>
+                                        <div class="envp-name" id="pvSender">@Model.SenderName</div>
+                                        <div id="pvSenderLine"></div>
+                                        <div id="pvSenderPlace"></div>
+                                    </div>
+                                    <div class="envp-date@(Model.DateOnEnvelope ? "" : " d-none")" id="pvDate">@Model.WrittenOn.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</div>
                                 </div>
                                 <div class="envp-weight">
                                     <div>Tahmini ağırlık: <strong id="pvWeight">—</strong></div>
@@ -324,6 +360,7 @@
                             <div class="review-label">Ekstralar <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-goto-step="2">Düzenle</button></div>
                             <dl class="row small mb-0 review-extras">
                                 <dt class="col-sm-3">Koku</dt><dd class="col-sm-9" id="rvScent">—</dd>
+                                <dt class="col-sm-3">Zarfa tarih</dt><dd class="col-sm-9" id="rvDate">—</dd>
                                 <dt class="col-sm-3">Kartpostal</dt><dd class="col-sm-9"><div class="d-flex flex-wrap gap-2" id="rvPostcards">—</div></dd>
                                 <dt class="col-sm-3">Fotoğraflar</dt><dd class="col-sm-9"><div class="attach-list review-photos" id="rvPhotos" data-gallery>—</div></dd>
                                 <dt class="col-sm-3">Belgeler</dt><dd class="col-sm-9"><ul class="list-unstyled mb-0" id="rvDocuments"><li>—</li></ul></dd>

@@ -322,6 +322,10 @@
         $("pvRecipientLine").textContent = valueOf("RecipientAddress.Line");
         $("pvRecipientPlace").textContent = place("RecipientAddress");
         $("pvWeight").textContent = cfg.weights ? `${estimateWeight()} g` : "—";
+        // Ekstralar'da "Zarfa tarih eklensin" seçildiyse gönderen kutusunun altında yazılış tarihi.
+        const dateOn = field("DateOnEnvelope")?.value === "true";
+        $("pvDate")?.classList.toggle("d-none", !dateOn);
+        if ($("rvDate")) $("rvDate").textContent = dateOn ? `Eklensin (${$("writtenOn")?.textContent ?? ""})` : "Eklenmesin";
 
         $("rvScent").textContent = field("ScentId").value ? selectedText("ScentId") : "Kokusuz";
 
@@ -783,7 +787,7 @@
     // Geri dönerken: kart bilgileri girilmiş olabilir; ödeme tamamlandıysa vazgeçilmemeli.
     async function leavePayment() {
         if (!pay.oid) return true;
-        if (!window.confirm("Ödeme formu kapatılacak ve mektubunuz yeniden düzenlenebilir olacak.\nÖdemeyi tamamladıysanız geri dönmeyin; sonuç birkaç saniye içinde gelir.")) return false;
+        if (!window.confirm("Ödeme formu kapatılacak; mektubunuz taslak olarak kalır.\nÖdemeyi tamamladıysanız geri dönmeyin; sonuç birkaç saniye içinde gelir.")) return false;
         const ok = await abandonPayment();
         if (ok) resetPaymentPanel();
         return ok;

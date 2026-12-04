@@ -44,7 +44,9 @@
 
 /* Gönderen ve alıcı aynı yazı büyüklüğünde (başlık, ad ve adres satırları birebir aynı). */
 .env-from, .env-to { font-size: 1.1em; line-height: 1.35; overflow-wrap: anywhere; }
-.env-from { position: absolute; top: 8mm; left: 10mm; max-width: 45%; }
+/* Sol üst: gönderen kutusu ve (müşteri istediyse) hemen altında yazılış tarihi. */
+.env-from-col { position: absolute; top: 8mm; left: 10mm; max-width: 45%; }
+.env-date { margin-top: 1.5mm; padding-left: 1mm; font-size: 1.05em; }
 .env-to { position: absolute; right: 15mm; bottom: 12mm; max-width: 55%; }
 .env-to-name { font-weight: 600; }
 /* Sağ üst: tahmini ağırlık (pul / barkod alanının altında kalmasın diye küçük ve kenara yakın). */
@@ -65,7 +67,7 @@
 .env-c5 .env-logo { height: 40mm; }
 .env-c4 .env-brand { left: 15mm; bottom: 12mm; }
 .env-c4 .env-logo { height: 55mm; }
-.env-c4 .env-from { top: 12mm; left: 15mm; }
+.env-c4 .env-from-col { top: 12mm; left: 15mm; }
 .env-c4 .env-to { right: 25mm; bottom: 25mm; }
 
 /* Zarftaki başlıklar logo renklerinde: GÖNDEREN lacivert ("Mektup"), ALICI bordo ("Bi"). */

@@ -87,11 +87,15 @@
 
             @* 1b. Zarf çıktısı: sol üst gönderen, sağ alt alıcı, sol alt logo. Zarf boyutunda sayfa. *@
             <section class="sheet part-label envelope-sheet">
-                <div class="env-from">
-                    <div class="label-caption">GÖNDEREN</div>
-                    <div class="fw-semibold">@l.SenderName</div>
-                    <div>@l.SenderAddress.Line</div>
-                    <div>@l.SenderAddress.District / @l.SenderAddress.City @l.SenderAddress.PostalCode</div>
+                <div class="env-from-col">
+                    <div class="env-from">
+                        <div class="label-caption">GÖNDEREN</div>
+                        <div class="fw-semibold">@l.SenderName</div>
+                        <div>@l.SenderAddress.Line</div>
+                        <div>@l.SenderAddress.District / @l.SenderAddress.City @l.SenderAddress.PostalCode</div>
+                    </div>
+                    @* Müşteri "Zarfa tarih eklensin" dediyse: gönderen kutusunun altına yazılış tarihi. *@
+                    @if (l.DateOnEnvelope) { <div class="env-date">@l.WrittenOn.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</div> }
                 </div>
                 <div class="env-to">
                     <div class="label-caption">ALICI</div>

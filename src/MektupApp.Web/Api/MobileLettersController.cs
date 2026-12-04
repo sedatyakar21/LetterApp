@@ -336,6 +336,10 @@ public sealed class MobileLettersController(
     {
         var s = await payments.GetStatusAsync(oid, CustomerId, ct);
         if (s is null) return NotFound(new ApiError("Ödeme bulunamadı."));
+        // Para çekildi ama mektuba işlenmedi (ödeme sırasında mektup değişti): uygulama başarı göstermesin.
+        if (s.Status == Domain.Payments.PaymentStatus.Succeeded && s.FailureReason is not null)
+            return new PaymentStatusApiDto(s.MerchantOid, s.LetterId, "Refunded", "İade ediliyor", s.Amount,
+                "Ödeme sırasında mektubunuz değiştiği ya da ödeme süresi dolduğu için bu ödeme işlenmedi; tutar kartınıza iade edilir. Güncel tutarla yeniden ödeyebilirsiniz.");
         return new PaymentStatusApiDto(s.MerchantOid, s.LetterId, s.Status.ToString(), s.Status.DisplayName(), s.Amount, s.FailureReason);
     }
 

@@ -103,7 +103,7 @@ public sealed class Letter : AggregateRoot
 
     public void UpdateEnvelope(string senderName, PostalAddress senderAddress, Recipient recipient)
     {
-        EnsureEditable();
+        BeginChange();
         SenderName = Guard.Optional(senderName, "Gönderen adı", 100) ?? string.Empty;
         SenderAddress = senderAddress ?? throw new DomainException("Gönderen adresi zorunludur.");
         Recipient = recipient ?? throw new DomainException("Alıcı zorunludur.");
@@ -115,7 +115,7 @@ public sealed class Letter : AggregateRoot
     /// </summary>
     public void WriteContent(string? content)
     {
-        EnsureEditable();
+        BeginChange();
         content ??= string.Empty;
         if (content == Content) return;
         if (content.Length > MaxContentLength)
@@ -128,7 +128,7 @@ public sealed class Letter : AggregateRoot
     /// <summary>Biçimli metin yazar (web editörü). İzin verilmeyen her şey <see cref="LetterRichText"/> ile atılır.</summary>
     public void WriteFormattedContent(string? html)
     {
-        EnsureEditable();
+        BeginChange();
         if (html?.Length > LetterRichText.MaxFormattedLength)
             throw new DomainException("Mektubun biçimlendirmesi çok uzun; biraz sadeleştirip tekrar deneyin.");
         var result = LetterRichText.Parse(html);
@@ -144,9 +144,22 @@ public sealed class Letter : AggregateRoot
     /// <summary>Sayfada / baskıda gösterilecek güvenli HTML (satır sonları "\n"; pre-wrap ile gösterilir).</summary>
     public string ContentHtml => LetterRichText.ToHtml(FormattedContent, Content);
 
+    /// <summary>Zarfta gönderen kutusunun altına mektubun yazılış tarihi basılsın mı (müşteri seçer).</summary>
+    public bool DateOnEnvelope { get; private set; }
+
+    /// <summary>Zarfa basılan yazılış tarihi: mektubun oluşturulduğu gün (Türkiye saatiyle).</summary>
+    public DateOnly WrittenOn => DateOnly.FromDateTime(TurkeyTime.FromUtc(CreatedAt));
+
+    public void ShowDateOnEnvelope(bool show)
+    {
+        BeginChange();
+        DateOnEnvelope = show;
+        Touch();
+    }
+
     public void ChangeStyle(LetterStyle style)
     {
-        EnsureEditable();
+        BeginChange();
         Style = style ?? throw new DomainException("Stil seçimi zorunludur.");
         Touch();
     }
@@ -154,7 +167,7 @@ public sealed class Letter : AggregateRoot
     /// <param name="scent">Boş: kokusuz.</param>
     public void ChooseScent(LetterScent? scent)
     {
-        EnsureEditable();
+        BeginChange();
         Scent = scent;
         Touch();
     }
@@ -162,7 +175,7 @@ public sealed class Letter : AggregateRoot
     /// <summary>Kartpostal seçimini değiştirir (boş liste: kartpostal yok). Aynı kartpostal iki kez eklenemez.</summary>
     public void SetPostcards(IEnumerable<Postcard>? postcards)
     {
-        EnsureEditable();
+        BeginChange();
         var list = (postcards ?? []).ToList();
         if (list.Count > MaxPostcards)
             throw new DomainException($"Bir mektuba en fazla {MaxPostcards} kartpostal eklenebilir.");
@@ -175,7 +188,7 @@ public sealed class Letter : AggregateRoot
 
     public LetterPhoto AddPhoto(string storageKey, string originalFileName)
     {
-        EnsureEditable();
+        BeginChange();
         if (_photos.Count >= MaxPhotos)
             throw new DomainException($"Bir mektuba en fazla {MaxPhotos} fotoğraf eklenebilir.");
 
@@ -187,7 +200,7 @@ public sealed class Letter : AggregateRoot
 
     public LetterPhoto RemovePhoto(Guid photoId)
     {
-        EnsureEditable();
+        BeginChange();
         var photo = _photos.FirstOrDefault(p => p.Id == photoId)
                     ?? throw new DomainException("Fotoğraf bulunamadı.");
         _photos.Remove(photo);
@@ -198,7 +211,7 @@ public sealed class Letter : AggregateRoot
     /// <param name="pageCount">Basılacak yaprak sayısı (PDF'in sayfa sayısı; görselde 1). Ağırlık hesabında kullanılır.</param>
     public LetterDocument AddDocument(string storageKey, string originalFileName, int pageCount = 1)
     {
-        EnsureEditable();
+        BeginChange();
         if (_documents.Count >= MaxDocuments)
             throw new DomainException($"Bir mektuba en fazla {MaxDocuments} belge eklenebilir.");
 
@@ -210,7 +223,7 @@ public sealed class Letter : AggregateRoot
 
     public LetterDocument RemoveDocument(Guid documentId)
     {
-        EnsureEditable();
+        BeginChange();
         var document = _documents.FirstOrDefault(d => d.Id == documentId)
                        ?? throw new DomainException("Belge bulunamadı.");
         _documents.Remove(document);
@@ -241,8 +254,20 @@ public sealed class Letter : AggregateRoot
     public bool HasCompleteContacts => Recipient.IsComplete && HasCompleteSender;
 
     /// <summary>
-    /// Kart ödemesi başladı: sonuç gelene kadar mektup kilitlenir (içerik / fotoğraf değişip
-    /// ödenen tutarla uyuşmazlık oluşmasın).
+    /// Kart / mobil ödeme formu açıldı: mektup taslak kalır (ödeme alınmazsa müşteri hiçbir şey yapmadan
+    /// düzenlemeye devam eder); yalnızca hangi ödeme denemesinin beklendiği not edilir. Ödeme gelirse
+    /// mektup doğrudan "Ödendi" olur.
+    /// </summary>
+    public void AttachCardPayment(string paymentReference)
+    {
+        EnsureReadyForCheckout();
+        PaymentReference = Guard.Required(paymentReference, "Ödeme referansı", 100);
+        Touch();
+    }
+
+    /// <summary>
+    /// Havale / EFT siparişi: para gelene kadar mektup kilitlenir ve "Ödeme Bekleniyor" durumunda
+    /// yönetici onayını bekler.
     /// </summary>
     public void BeginPayment(string paymentReference)
     {
@@ -261,13 +286,22 @@ public sealed class Letter : AggregateRoot
     /// <summary>Ödeme başarısız oldu, süresi doldu veya müşteri vazgeçti: mektup tekrar düzenlenebilir.</summary>
     public void AbandonPayment(string reason)
     {
+        if (Status == LetterStatus.Draft && PaymentReference is not null)
+        {
+            // Taslakta açılmış kart / mobil ödeme denemesi: yalnızca bağ kopar, durum zaten taslak.
+            PaymentReference = null;
+            Touch();
+            return;
+        }
         if (Status != LetterStatus.AwaitingPayment) return;
         PaymentReference = null;
         Transition(LetterStatus.Draft, Guard.Required(reason, "Neden", 200));
     }
 
-    public bool IsAwaitingPayment(string paymentReference) =>
-        Status == LetterStatus.AwaitingPayment && PaymentReference == paymentReference;
+    /// <summary>Bu ödeme denemesi mektubun beklediği (açık) deneme mi: taslakta kart ödemesi ya da havale siparişi.</summary>
+    public bool HasOpenPayment(string paymentReference) =>
+        !IsDeleted && PaymentReference == paymentReference
+        && Status is LetterStatus.Draft or LetterStatus.AwaitingPayment;
 
     /// <param name="amount">Karttan / mobil ödemeyle tahsil edilen tutar (puan indirimi düşülmüş).</param>
     /// <param name="pointsUsed">Ödemede kullanılan MektupPuan.</param>
@@ -470,6 +504,16 @@ public sealed class Letter : AggregateRoot
     }
 
     // ---------- Yardımcılar ----------
+
+    /// <summary>
+    /// Mektup değişecek: düzenlenebilir olmalı. Açık bir kart / mobil ödeme denemesi varsa geçersiz olur;
+    /// o denemeden gelen para mektuba işlenmez, iade edilir (değişen mektup eski tutarla ödenemesin).
+    /// </summary>
+    private void BeginChange()
+    {
+        EnsureEditable();
+        PaymentReference = null;
+    }
 
     private void EnsureEditable()
     {
