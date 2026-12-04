@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MektupApp.Application.Pricing;
+using MektupApp.Web.Infrastructure;
 using MektupApp.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +12,7 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         ViewBag.LatestPosts = await blog.LatestAsync(3, ct);
-        ViewBag.ActiveCampaigns = (await campaigns.ListActiveAsync(ct)).Take(3).ToList();
+        ViewBag.ActiveCampaigns = (await campaigns.ListActiveAsync(User.ViewerId(), ct)).Take(3).ToList(); // üyeye özel olanlar en önde
         ViewBag.Reviews = (await reviews.ListApprovedAsync(1, 3, ct)).Items;
         ViewBag.ReviewSummary = await reviews.GetSummaryAsync(ct);
         return View(await pricing.GetCurrentAsync(ct));

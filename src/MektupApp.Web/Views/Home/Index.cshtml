@@ -48,7 +48,9 @@
             <span class="campaign-strip-label">🎉 Kampanya</span>
             @foreach (var c in activeCampaigns)
             {
-                <a asp-controller="Campaigns" asp-action="Detail" asp-route-slug="@c.Slug" class="campaign-strip-item">
+                var personal = c.Audience == MektupApp.Domain.Campaigns.CampaignAudience.SpecificCustomer;
+                <a asp-controller="Campaigns" asp-action="Detail" asp-route-slug="@c.Slug" class="campaign-strip-item @(personal ? "is-personal" : "")">
+                    @if (personal) { <span class="campaign-strip-personal">🎁 Size özel</span> }
                     <strong>@c.Title</strong>
                     @if (c.BadgeText is not null) { <span class="campaign-strip-badge">@c.BadgeText</span> }
                     <span class="campaign-strip-time">@CampaignText.Status(c.Phase, c.DaysLeft, c.StartDate)</span>

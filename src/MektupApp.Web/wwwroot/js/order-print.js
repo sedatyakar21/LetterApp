@@ -7,7 +7,7 @@
 
     const status = document.getElementById("printStatus");
     const printButtons = [...document.querySelectorAll("[data-print]")];
-    const parts = ["label", "letter", "photos", "documents"];
+    const parts = ["label", "letter", "photos", "postcards", "documents"];
     let pdfErrors = 0;
 
     // ---------------- Bölüm yazdırma ----------------
@@ -193,7 +193,7 @@
         console.error("PDF hazırlanamadı:", placeholder.dataset.name, error);
     }
 
-    // Yatay fotoğraflar 15×10 cm (yatay) sayfaya basılır; dikey ve kare olanlar 10×15 cm.
+    // Yatay fotoğraflar ve kartpostallar 15×10 cm (yatay) sayfaya basılır; dikey ve kare olanlar 10×15 cm.
     function orientPhotos() {
         document.querySelectorAll(".photo-sheet img").forEach(img => {
             const landscape = img.naturalWidth > img.naturalHeight;

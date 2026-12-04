@@ -14,6 +14,10 @@ public static class ClaimsPrincipalExtensions
     public static Guid GetCustomerId(this ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)
                    ?? throw new InvalidOperationException("Kullanıcı oturum açmamış."));
+
+    /// <summary>Herkese açık sayfalarda: giriş yapmış üyenin kimliği, ziyaretçiyse null.</summary>
+    public static Guid? ViewerId(this ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true && Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 }
 
 public static class PriceText

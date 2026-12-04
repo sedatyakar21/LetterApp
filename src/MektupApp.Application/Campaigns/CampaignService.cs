@@ -91,20 +91,49 @@ public sealed class CampaignService(
     /// Devam eden ve yakında başlayacak kampanyalar: önce yönetimde verilen sıra no (küçük önce);
     /// sıra no eşitse devam edenler (bitişi yakın olan önce), sonra yakında başlayacaklar.
     /// </summary>
-    public async Task<IReadOnlyList<CampaignCardDto>> ListCurrentAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<CampaignCardDto>> ListCurrentAsync(CancellationToken ct = default) => ListCurrentAsync(null, ct);
+
+    /// <param name="viewerId">
+    /// Siteye giriş yapmış üye: ona özel tanımlanmış, hâlâ kullanabileceği indirimler listenin en önüne eklenir
+    /// (diğer ziyaretçiler bunları görmez).
+    /// </param>
+    public async Task<IReadOnlyList<CampaignCardDto>> ListCurrentAsync(Guid? viewerId, CancellationToken ct = default)
     {
         var today = TurkeyCalendar.Today;
-        return (await campaigns.ListCurrentAsync(today, ct))
+        var current = await campaigns.ListCurrentAsync(today, ct);
+        var personal = viewerId is { } id ? await PersonalCardsAsync(current, id, today, ct) : [];
+        var everyone = current
             .Where(c => !c.IsPrivate)
             .Select(c => ToCard(c, today))
             .OrderBy(c => c.SortOrder)
             .ThenBy(c => c.Phase == CampaignPhase.Active ? 0 : 1)
+            .ThenBy(c => c.Phase == CampaignPhase.Active ? (c.EndDate ?? DateOnly.MaxValue) : c.StartDate);
+        return [.. personal, .. everyone];
+    }
+
+    public Task<IReadOnlyList<CampaignCardDto>> ListActiveAsync(CancellationToken ct = default) => ListActiveAsync(null, ct);
+
+    public async Task<IReadOnlyList<CampaignCardDto>> ListActiveAsync(Guid? viewerId, CancellationToken ct = default) =>
+        (await ListCurrentAsync(viewerId, ct)).Where(c => c.Phase == CampaignPhase.Active).ToList();
+
+    /// <summary>Üyeye özel, yayında ve kullanım hakkı bitmemiş indirimler: önce devam edenler, bitişi yakın olan önce.</summary>
+    private async Task<IReadOnlyList<CampaignCardDto>> PersonalCardsAsync(
+        IReadOnlyList<Campaign> current, Guid customerId, DateOnly today, CancellationToken ct)
+    {
+        var mine = current.Where(c => c.IsPrivate && c.TargetCustomerId == customerId).ToList();
+        if (mine.Count == 0) return [];
+        var viewer = new CampaignCustomer(customerId, today, null, await campaigns.ListUsesAsync(customerId, ct));
+        return mine
+            .Where(c => c.IsEligible(viewer, today))
+            .Select(c => ToCard(c, today))
+            .OrderBy(c => c.Phase == CampaignPhase.Active ? 0 : 1)
             .ThenBy(c => c.Phase == CampaignPhase.Active ? (c.EndDate ?? DateOnly.MaxValue) : c.StartDate)
             .ToList();
     }
 
-    public async Task<IReadOnlyList<CampaignCardDto>> ListActiveAsync(CancellationToken ct = default) =>
-        (await ListCurrentAsync(ct)).Where(c => c.Phase == CampaignPhase.Active).ToList();
+    /// <summary>Ziyaretçi bu kampanyayı görebilir mi: yayında ve herkese açık ya da ona özel.</summary>
+    private static bool IsVisibleTo(Campaign c, Guid? viewerId) =>
+        c.IsPublished && (!c.IsPrivate || (viewerId is { } id && c.TargetCustomerId == id));
 
     public async Task<IReadOnlyList<CampaignCardDto>> ListEndedAsync(int maxCount, CancellationToken ct = default)
     {
@@ -115,16 +144,23 @@ public sealed class CampaignService(
     }
 
     /// <param name="includeDrafts">Yönetici önizlemesi için true (taslak ve üyeye özel kampanyalar da açılır).</param>
-    public async Task<CampaignDto?> GetBySlugAsync(string slug, bool includeDrafts, CancellationToken ct = default)
+    public async Task<CampaignDto?> GetBySlugAsync(string slug, bool includeDrafts, CancellationToken ct = default) =>
+        await GetBySlugAsync(slug, includeDrafts, null, ct);
+
+    /// <param name="viewerId">Giriş yapmış üye: ona özel kampanyanın sayfası yalnızca kendisine açılır.</param>
+    public async Task<CampaignDto?> GetBySlugAsync(string slug, bool includeDrafts, Guid? viewerId, CancellationToken ct = default)
     {
         var c = await campaigns.GetBySlugAsync(Slug.From(slug), ct);
-        return c is null || (!includeDrafts && (!c.IsPublished || c.IsPrivate)) ? null : ToDto(c, TurkeyCalendar.Today);
+        return c is null || (!includeDrafts && !IsVisibleTo(c, viewerId)) ? null : ToDto(c, TurkeyCalendar.Today);
     }
 
-    public async Task<(Stream Stream, string Key)?> OpenCoverAsync(Guid id, bool includeDrafts, CancellationToken ct = default)
+    public Task<(Stream Stream, string Key)?> OpenCoverAsync(Guid id, bool includeDrafts, CancellationToken ct = default) =>
+        OpenCoverAsync(id, includeDrafts, null, ct);
+
+    public async Task<(Stream Stream, string Key)?> OpenCoverAsync(Guid id, bool includeDrafts, Guid? viewerId, CancellationToken ct = default)
     {
         var c = await campaigns.GetAsync(id, ct);
-        if (c?.CoverImageKey is null || (!includeDrafts && (!c.IsPublished || c.IsPrivate))) return null;
+        if (c?.CoverImageKey is null || (!includeDrafts && !IsVisibleTo(c, viewerId))) return null;
         var stream = await files.OpenAsync(c.CoverImageKey, ct);
         return stream is null ? null : (stream, c.CoverImageKey);
     }

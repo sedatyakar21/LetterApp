@@ -43,12 +43,14 @@
             <button type="button" class="btn btn-sm btn-primary" data-print="letter" disabled>✉️ Mektup Yazdır</button>
             <button type="button" class="btn btn-sm btn-primary" data-print="photos" disabled
                     data-empty="@(Model.All(l => l.Photos.Count == 0) ? "true" : null)">📷 Fotoğrafları Yazdır</button>
+            <button type="button" class="btn btn-sm btn-primary" data-print="postcards" disabled
+                    data-empty="@(Model.All(l => !l.Postcards.Any(p => p.DesignId is not null)) ? "true" : null)">🖼️ Kartpostalları Yazdır</button>
             <button type="button" class="btn btn-sm btn-primary" data-print="documents" disabled
                     data-empty="@(Model.All(l => l.Documents.Count == 0) ? "true" : null)">📄 Belgeleri Yazdır</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-print="all" disabled>🖨️ Tümünü Yazdır</button>
         </div>
         <div class="small text-muted mt-1">
-            Zarf seçilen boyutta, fotoğraflar 10×15 cm fotoğraf kağıdına (kenarsız), mektup ve belgeler A4 basılır; her bölüm yeni sayfadan başlar.
+            Zarf seçilen boyutta, fotoğraflar ve kartpostallar 10×15 cm kağıda (kenarsız), mektup ve belgeler A4 basılır; her bölüm yeni sayfadan başlar.
             Renkli kâğıt seçilen mektuplarda arka plan basılmaz; yazıcıya o renkte kâğıt koyun.
         </div>
     </div>
@@ -163,6 +165,15 @@
             {
                 <section class="sheet part-photos photo-sheet photo-portrait">
                     <img src="@Url.Action("Photo", "Letters", new { area = "", id = l.Id, photoId = p.Id })" alt="@p.OriginalFileName" data-wait />
+                </section>
+            }
+
+            @* 3b. Kartpostallar: her biri 10×15 cm sayfaya; görsel kırpılmadan sığdırılır, yatay olan yatay sayfaya basılır. *@
+            @foreach (var c in l.Postcards)
+            {
+                if (c.DesignId is not { } designId) { continue; } // tasarımı silinmiş eski kayıt: görseli yok
+                <section class="sheet part-postcards photo-sheet postcard-sheet photo-landscape">
+                    <img src="@MektupApp.Web.Controllers.PostcardsController.ImageUrl(Url, designId)" alt="@c.DisplayText" data-wait />
                 </section>
             }
 

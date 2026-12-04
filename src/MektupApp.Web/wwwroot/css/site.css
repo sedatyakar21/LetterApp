@@ -323,6 +323,16 @@ a:hover { color: var(--burgundy); }
 .campaign-strip-badge { background: #fff; color: var(--burgundy); font-weight: 700; font-size: .75rem; border-radius: 999px; padding: .05rem .5rem; }
 .campaign-strip-time { font-size: .78rem; opacity: .85; }
 .campaign-strip-all { color: #fff; }
+/* Üyeye özel indirim: ana sayfa şeridinde ve kampanya kartında öne çıkar. */
+.campaign-strip-item.is-personal { background: #fff; color: var(--burgundy); border-color: #fff; }
+.campaign-strip-item.is-personal:hover { background: #fdf0f2; color: var(--burgundy); }
+.campaign-strip-item.is-personal .campaign-strip-badge { background: var(--heart); color: #fff; }
+.campaign-strip-personal { font-weight: 700; font-size: .75rem; }
+.campaign-card.is-personal { outline: 2px solid var(--heart); outline-offset: -2px; }
+.campaign-personal-tag {
+    display: inline-block; margin-bottom: .35rem; padding: .1rem .55rem; border-radius: 999px;
+    background: #fdf0f2; color: var(--heart); font-weight: 700; font-size: .78rem;
+}
 .campaign-strip-all:hover { color: #f3c6cd; }
 
 /* ---------- Google ile giriş ---------- */

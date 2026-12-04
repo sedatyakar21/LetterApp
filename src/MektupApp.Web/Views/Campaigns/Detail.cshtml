@@ -3,7 +3,8 @@
 @{
     ViewData["Title"] = Model.Title;
     ViewData["Description"] = Model.Summary;
-    if (!Model.IsPublished) { ViewData["NoIndex"] = true; }
+    var personal = Model.Audience == CampaignAudience.SpecificCustomer;
+    if (!Model.IsPublished || personal) { ViewData["NoIndex"] = true; } // üyeye özel sayfa arama motoruna girmez
     if (Model.HasCover) { ViewData["OgImage"] = Url.Action("Cover", "Campaigns", new { id = Model.Id }, Context.Request.Scheme); }
     var others = ViewBag.Others as IReadOnlyList<MektupApp.Application.Campaigns.CampaignCardDto> ?? [];
     var isOver = Model.Phase == CampaignPhase.Ended;
@@ -29,6 +30,7 @@
         }
         <div class="campaign-hero-body">
             <div class="d-flex flex-wrap gap-2 mb-2">
+                @if (personal) { <span class="campaign-personal-tag mb-0">🎁 Size özel indirim</span> }
                 @if (Model.BadgeText is not null) { <span class="campaign-badge position-static">@Model.BadgeText</span> }
                 <span class="campaign-status position-static @CampaignText.StatusCss(Model.Phase, Model.DaysLeft)">
                     @CampaignText.Status(Model.Phase, Model.DaysLeft, Model.StartDate)
