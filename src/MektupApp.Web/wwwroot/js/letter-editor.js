@@ -180,6 +180,43 @@
         $("postcardCount").textContent = count === 0 ? "" : `${count} kartpostal seçildi${count >= max ? " (sınır)" : ""}.`;
     }
 
+    // Kartpostal seçmeden önce büyük hali gösterilir: seçili olmayana tıklanınca önizleme açılır, "Ekle +" ile seçilir.
+    // Seçili olana tıklamak doğrudan seçimi kaldırır.
+    (function postcardPreview() {
+        const picker = $("postcardPicker"), modalEl = $("postcardModal");
+        if (!picker || !modalEl || !window.bootstrap) return;
+        // main kendi katman bağlamını kurduğundan pencere gri katmanın altında kalmasın: body'ye taşı.
+        document.body.appendChild(modalEl);
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        let pending = null;
+        // Etikete tıklama (ya da klavyede boşluk) kutunun kendisine bir tıklama üretir; o anda
+        // işaret zaten değişmiştir. Yalnızca seçilmek üzereyse durdurup önizlemeyi aç,
+        // seçili bir kartın kaldırılmasına dokunma.
+        picker.addEventListener("click", (e) => {
+            const input = e.target;
+            if (!(input instanceof HTMLInputElement) || input.name !== "PostcardIds") return;
+            if (!input.checked) return;
+            const option = input.closest(".postcard-option");
+            e.preventDefault(); // işaret geri alınır; seçimi önizlemedeki "Ekle +" yapar
+            pending = input;
+            $("postcardModalImg").src = option?.querySelector("img")?.src ?? "";
+            $("postcardModalImg").alt = input.dataset.title ?? "";
+            $("postcardModalName").textContent = input.dataset.title ?? "";
+            modal.show();
+        });
+        $("postcardModalAdd").addEventListener("click", () => {
+            if (pending && !pending.disabled) {
+                pending.checked = true;
+                pending.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            modal.hide();
+        });
+        modalEl.addEventListener("hidden.bs.modal", () => {
+            pending?.focus({ preventScroll: true });
+            pending = null;
+        });
+    })();
+
     const money = (v) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
 
     // Tahmini fiyat kalemleri (domain'deki LetterPricingPolicy ile aynı sıra ve kurallar).
