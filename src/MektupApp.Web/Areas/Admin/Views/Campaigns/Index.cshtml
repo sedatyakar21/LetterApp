@@ -42,7 +42,11 @@
                             <div class="@(c.DiscountType == CampaignDiscountType.None ? "text-muted" : "text-success")">
                                 @c.DiscountType.DisplayName()@(c.DiscountType != CampaignDiscountType.None ? (c.CouponCode is null ? " · otomatik" : " · kuponla") : "")
                             </div>
-                            @if (c.DiscountType != CampaignDiscountType.None && c.Audience != CampaignAudience.Everyone)
+                            @if (c.Audience == CampaignAudience.SpecificCustomer && c.TargetCustomerId is { } targetId)
+                            {
+                                <div><a asp-controller="Customers" asp-action="Details" asp-route-id="@targetId" class="badge badge-soft-navy text-decoration-none">👤 Üyeye özel@(c.UsageLimitPerCustomer is { } n ? $" · {n} kez" : "")</a></div>
+                            }
+                            else if (c.DiscountType != CampaignDiscountType.None && c.Audience != CampaignAudience.Everyone)
                             {
                                 <div><span class="badge badge-soft-navy">@CampaignText.Audience(c.Audience, c.AudienceDays, c.UsageLimitPerCustomer)</span></div>
                             }
@@ -50,7 +54,7 @@
                         </td>
                         <td class="text-end">
                             <a class="btn btn-sm btn-outline-secondary" target="_blank"
-                               href="@Url.Action("Detail", "Campaigns", new { area = "", slug = c.Slug, onizleme = c.Phase == CampaignPhase.Draft ? true : (bool?)null })">Görüntüle</a>
+                               href="@Url.Action("Detail", "Campaigns", new { area = "", slug = c.Slug, onizleme = c.Phase == CampaignPhase.Draft || c.Audience == CampaignAudience.SpecificCustomer ? true : (bool?)null })">Görüntüle</a>
                         </td>
                     </tr>
                 }

@@ -59,13 +59,19 @@ public sealed class CampaignForm
     [Display(Name = "Sıra no")]
     public int SortOrder { get; set; }
 
+    /// <summary>"Belirli bir üye" kitlesinde indirimin tanımlandığı üye (üye sayfasındaki "Özel indirim tanımla" ile gelir).</summary>
+    public Guid? TargetCustomerId { get; set; }
+
     public bool IsPublished { get; set; }
     public bool HasCover { get; set; }
     public CampaignPhase Phase { get; set; }
+    /// <summary>Formda gösterilen üye bilgisi (gönderilmez; sunucuda doldurulur).</summary>
+    public CampaignTargetDto? Target { get; set; }
 
     public SaveCampaignCommand ToCommand() =>
         new(Title, Slug, Summary, DescriptionMarkdown, BadgeText, CouponCode, StartDate, EndDate,
-            DiscountType, DiscountValue, MinOrderAmount, Audience, AudienceDays, UsageLimitPerCustomer, SortOrder);
+            DiscountType, DiscountValue, MinOrderAmount, Audience, AudienceDays, UsageLimitPerCustomer, SortOrder,
+            Audience == CampaignAudience.SpecificCustomer ? TargetCustomerId : null);
 }
 
 /// <summary>Kampanya yönetimi: duyuru ve ödeme ekranında uygulanan indirim kuralı.</summary>
@@ -73,37 +79,55 @@ public class CampaignsController(CampaignService campaigns) : AdminControllerBas
 {
     public async Task<IActionResult> Index(CancellationToken ct) => View(await campaigns.ListAllAsync(ct));
 
-    public IActionResult Create() => View("Edit", new CampaignForm { EndDate = TurkeyCalendar.Today.AddDays(14) });
+    /// <param name="customerId">Üye sayfasından "Özel indirim tanımla": form o üyeye özel yüzde indirimle ön doldurulur.</param>
+    public async Task<IActionResult> Create(Guid? customerId, CancellationToken ct)
+    {
+        var form = new CampaignForm { EndDate = TurkeyCalendar.Today.AddDays(14) };
+        if (customerId is { } cid)
+        {
+            form.Target = await campaigns.GetTargetAsync(cid, ct) ?? throw new AppException("Üye bulunamadı.");
+            form.TargetCustomerId = cid;
+            form.Audience = CampaignAudience.SpecificCustomer;
+            form.Title = "Size özel indirim";
+            form.Slug = $"ozel-indirim-{Guid.NewGuid().ToString("N")[..8]}";
+            form.Summary = "Size özel tanımlanan indirim; ödeme ekranında otomatik uygulanır.";
+            form.DiscountType = CampaignDiscountType.Percentage;
+            form.DiscountValue = 10;
+            form.UsageLimitPerCustomer = 1;
+            form.EndDate = TurkeyCalendar.Today.AddDays(30);
+        }
+        return View("Edit", form);
+    }
 
     [HttpPost]
     public async Task<IActionResult> Create(CampaignForm form, bool publish, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return View("Edit", form);
+        if (!ModelState.IsValid) return View("Edit", await WithTargetAsync(form, ct));
         try
         {
             var id = await campaigns.CreateAsync(form.ToCommand(), publish, ct);
             TempData["Success"] = publish ? "Kampanya yayınlandı." : "Kampanya taslak olarak kaydedildi.";
             return RedirectToAction(nameof(Edit), new { id });
         }
-        catch (DomainException ex)
+        catch (Exception ex) when (ex is DomainException or AppException)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
-            return View("Edit", form);
+            return View("Edit", await WithTargetAsync(form, ct));
         }
     }
 
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
     {
         var c = await campaigns.GetAsync(id, ct);
-        return View(new CampaignForm
+        return View(await WithTargetAsync(new CampaignForm
         {
             Id = c.Id, Title = c.Title, Slug = c.Slug, Summary = c.Summary, DescriptionMarkdown = c.DescriptionMarkdown,
             BadgeText = c.BadgeText, CouponCode = c.CouponCode, StartDate = c.StartDate, EndDate = c.EndDate,
             IsPublished = c.IsPublished, HasCover = c.HasCover, Phase = c.Phase,
             DiscountType = c.DiscountType, DiscountValue = c.DiscountValue, MinOrderAmount = c.MinOrderAmount,
             Audience = c.Audience, AudienceDays = c.AudienceDays, UsageLimitPerCustomer = c.UsageLimitPerCustomer,
-            SortOrder = c.SortOrder
-        });
+            SortOrder = c.SortOrder, TargetCustomerId = c.TargetCustomerId
+        }, ct));
     }
 
     [HttpPost]
@@ -118,7 +142,7 @@ public class CampaignsController(CampaignService campaigns) : AdminControllerBas
             TempData["Success"] = publish ? "Kaydedildi ve yayınlandı." : "Değişiklikler kaydedildi.";
             return RedirectToAction(nameof(Edit), new { id });
         }
-        catch (DomainException ex)
+        catch (Exception ex) when (ex is DomainException or AppException)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
             return View(await WithStateAsync(form, ct));
@@ -168,6 +192,12 @@ public class CampaignsController(CampaignService campaigns) : AdminControllerBas
     {
         var current = await campaigns.GetAsync(form.Id!.Value, ct);
         form.IsPublished = current.IsPublished; form.HasCover = current.HasCover; form.Phase = current.Phase;
+        return await WithTargetAsync(form, ct);
+    }
+
+    private async Task<CampaignForm> WithTargetAsync(CampaignForm form, CancellationToken ct)
+    {
+        form.Target = form.TargetCustomerId is { } id ? await campaigns.GetTargetAsync(id, ct) : null;
         return form;
     }
 }

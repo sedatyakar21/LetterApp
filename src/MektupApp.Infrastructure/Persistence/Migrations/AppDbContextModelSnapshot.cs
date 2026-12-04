@@ -157,6 +157,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<Guid?>("TargetCustomerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -172,6 +175,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("TargetCustomerId")
+                        .HasFilter("[TargetCustomerId] IS NOT NULL");
 
                     b.HasIndex("IsPublished", "StartDate", "EndDate");
 

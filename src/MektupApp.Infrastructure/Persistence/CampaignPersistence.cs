@@ -27,7 +27,9 @@ internal sealed class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
         b.Property(c => c.MinOrderAmount).HasPrecision(10, 2);
         b.Property(c => c.Audience).HasConversion<string>().HasMaxLength(20);
         b.Property(c => c.CoverImageKey).HasMaxLength(300);
+        b.Ignore(c => c.IsPrivate);
         b.HasIndex(c => new { c.IsPublished, c.StartDate, c.EndDate });
+        b.HasIndex(c => c.TargetCustomerId).HasFilter("[TargetCustomerId] IS NOT NULL");
     }
 }
 
@@ -56,6 +58,12 @@ internal sealed class CampaignRepository(AppDbContext db) : ICampaignRepository
 
     public async Task<IReadOnlyList<Campaign>> ListAllAsync(CancellationToken ct = default) =>
         await db.Set<Campaign>().AsNoTracking().OrderBy(c => c.SortOrder).ThenByDescending(c => c.StartDate).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Campaign>> ListForCustomerAsync(Guid customerId, CancellationToken ct = default) =>
+        await db.Set<Campaign>().AsNoTracking()
+            .Where(c => c.TargetCustomerId == customerId)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<CampaignUse>> ListUsesAsync(Guid customerId, CancellationToken ct = default)
     {

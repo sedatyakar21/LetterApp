@@ -105,7 +105,42 @@ public class CampaignTests
     }
 
     private static CampaignCustomer Member(DateOnly since, DateOnly? birth = null, params CampaignUse[] uses) =>
-        new(since, birth, uses);
+        new(Guid.NewGuid(), since, birth, uses);
+
+    [Fact]
+    public void Specific_customer_campaign_applies_only_to_that_member_and_respects_usage_limit()
+    {
+        var memberId = Guid.NewGuid();
+        var c = Discounted(CampaignDiscountType.Percentage, 15, title: "Size özel");
+        c.SetAudience(CampaignAudience.SpecificCustomer, days: 30, usageLimitPerCustomer: 1, targetCustomerId: memberId);
+
+        Assert.True(c.IsPrivate);
+        Assert.Equal(memberId, c.TargetCustomerId);
+        Assert.Null(c.AudienceDays);                                                 // gün bu kitlede kullanılmaz
+
+        var target = new CampaignCustomer(memberId, Nov10.AddYears(-1), null, []);
+        Assert.True(c.IsEligible(target, Nov10));
+        Assert.False(c.IsEligible(Member(Nov10.AddYears(-1)), Nov10));               // başka üye
+        Assert.False(c.IsEligible(null, Nov10));                                     // giriş yapmamış
+        Assert.False(c.IsEligible(target with { Uses = [new CampaignUse(c.Id, Nov10)] }, Nov10)); // hakkını kullandı
+
+        // Ödeme ekranında yalnızca hedef üyeye uygulanır.
+        Assert.Equal(60m, CampaignDiscountPolicy.Best([c], Cart, null, Nov10, target)!.Discount);
+        Assert.Null(CampaignDiscountPolicy.Best([c], Cart, null, Nov10, Member(Nov10.AddYears(-1))));
+    }
+
+    [Fact]
+    public void Specific_customer_campaign_requires_member_and_clears_it_when_audience_changes()
+    {
+        var c = Sample(Nov10, null);
+        Assert.Throws<DomainException>(() => c.SetAudience(CampaignAudience.SpecificCustomer, null, 1));
+        Assert.Throws<DomainException>(() => c.SetAudience(CampaignAudience.SpecificCustomer, null, 1, Guid.Empty));
+
+        c.SetAudience(CampaignAudience.SpecificCustomer, null, 1, Guid.NewGuid());
+        c.SetAudience(CampaignAudience.Everyone, null, null, Guid.NewGuid());
+        Assert.Null(c.TargetCustomerId);
+        Assert.False(c.IsPrivate);
+    }
 
     [Fact]
     public void New_member_campaign_applies_within_days_of_registration_and_respects_usage_limit()

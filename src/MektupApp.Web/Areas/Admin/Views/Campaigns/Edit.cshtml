@@ -83,6 +83,23 @@
                         <input asp-for="UsageLimitPerCustomer" type="number" min="1" max="100" class="form-control" placeholder="sınırsız" />
                     </div>
                     <div class="col-12 form-text mt-0" data-audience-help></div>
+                    <div class="col-12" data-audience-target>
+                        <input type="hidden" asp-for="TargetCustomerId" />
+                        @if (Model.Target is { } target)
+                        {
+                            <div class="alert alert-info small mb-0 py-2">
+                                🎁 Bu indirim yalnızca
+                                <a asp-controller="Customers" asp-action="Details" asp-route-id="@target.Id"><strong>@target.FullName</strong></a>
+                                (@target.Email) için geçerlidir. Kampanyalar sayfasında ve ana sayfada görünmez; üye ödeme yaparken otomatik uygulanır.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-warning small mb-0 py-2">
+                                Üye seçilmedi. Üyeye özel indirimi <a asp-controller="Customers" asp-action="Index">Müşteriler</a> → üye → <strong>Özel indirim tanımla</strong> ile oluşturun.
+                            </div>
+                        }
+                    </div>
                 </div>
                 <div class="form-text">
                     Siparişe tek kampanya uygulanır: koşulları sağlayanlar arasından müşteriye en çok indirim sağlayan.
@@ -133,7 +150,7 @@
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     <a class="btn btn-sm btn-outline-secondary" target="_blank"
-                       href="@Url.Action("Detail", "Campaigns", new { area = "", slug = Model.Slug, onizleme = Model.IsPublished ? (bool?)null : true })">
+                       href="@Url.Action("Detail", "Campaigns", new { area = "", slug = Model.Slug, onizleme = Model.IsPublished && Model.Audience != CampaignAudience.SpecificCustomer ? (bool?)null : true })">
                         @(Model.IsPublished ? "Görüntüle ↗" : "Önizle ↗")
                     </a>
                     @if (Model.IsPublished)
@@ -193,8 +210,9 @@
             };
             type.addEventListener("change", sync); sync();
 
-            // Hedef kitle: 0 herkes, 1 yeni üyeler, 2 doğum günü
+            // Hedef kitle: 0 herkes, 1 yeni üyeler, 2 doğum günü, 3 belirli bir üye
             const audience = document.getElementById("Audience");
+            const targetBox = document.querySelector("[data-audience-target]");
             const daysBox = document.querySelector("[data-audience-days]");
             const days = document.getElementById("AudienceDays");
             const daysLabel = document.querySelector("[data-days-label]");
@@ -203,7 +221,8 @@
             const syncAudience = () => {
                 const a = audience.value;
                 audienceBox.hidden = type.value === "0";
-                daysBox.hidden = a === "0";
+                daysBox.hidden = a === "0" || a === "3";
+                targetBox.hidden = a !== "3";
                 if (a === "1") {
                     daysLabel.textContent = "Üyelikten sonra (gün)";
                     if (!days.value) days.value = 30;
@@ -212,6 +231,8 @@
                     daysLabel.textContent = "Doğum günü ± gün";
                     if (!days.value) days.value = 7;
                     help.textContent = "Doğum tarihi kayıtlı üyelere, doğum gününden N gün önce ve sonra uygulanır (0 = sadece o gün). Kullanım sınırı her doğum günü için yenilenir.";
+                } else if (a === "3") {
+                    help.textContent = "Tek kullanımlık indirim için üye başına kullanımı 1 bırakın. Kupon kodu girerseniz üye kodu da yazmak zorunda kalır.";
                 } else {
                     help.textContent = "Kullanım sınırı verilirse yalnızca giriş yapmış üyeler için sayılır. İptal edilen siparişler sınırdan düşer.";
                 }

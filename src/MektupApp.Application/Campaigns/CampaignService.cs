@@ -1,4 +1,4 @@
-using MektupApp.Application.Abstractions;
+﻿using MektupApp.Application.Abstractions;
 using MektupApp.Domain.Campaigns;
 using MektupApp.Domain.Common;
 
@@ -20,7 +20,8 @@ public sealed record CampaignCardDto(
     CampaignAudience Audience = CampaignAudience.Everyone,
     int? AudienceDays = null,
     int? UsageLimitPerCustomer = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    Guid? TargetCustomerId = null);
 
 public sealed record CampaignDto(
     Guid Id,
@@ -43,7 +44,8 @@ public sealed record CampaignDto(
     CampaignAudience Audience,
     int? AudienceDays,
     int? UsageLimitPerCustomer,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    Guid? TargetCustomerId = null);
 
 public sealed record SaveCampaignCommand(
     string Title,
@@ -60,7 +62,11 @@ public sealed record SaveCampaignCommand(
     CampaignAudience Audience = CampaignAudience.Everyone,
     int? AudienceDays = null,
     int? UsageLimitPerCustomer = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    Guid? TargetCustomerId = null);
+
+/// <summary>Üyeye özel indirimin tanımlandığı üye (yönetim formunda gösterilir).</summary>
+public sealed record CampaignTargetDto(Guid Id, string FullName, string Email);
 
 /// <summary>"Bugün" Türkiye takvimine göre: kampanya günleri gece yarısı TR saatiyle değişir.</summary>
 public static class TurkeyCalendar
@@ -68,8 +74,13 @@ public static class TurkeyCalendar
     public static DateOnly Today => DateOnly.FromDateTime(TurkeyTime.Now);
 }
 
-/// <summary>Kampanyalar: ziyaretçi sayfaları ve yönetim. İndirimin ödemede uygulanması: <see cref="Payments.CheckoutCalculator"/>.</summary>
-public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage files, IUnitOfWork unitOfWork)
+/// <summary>
+/// Kampanyalar: ziyaretçi sayfaları ve yönetim. İndirimin ödemede uygulanması: <see cref="Payments.CheckoutCalculator"/>.
+/// Üyeye özel kampanyalar (<see cref="Campaign.IsPrivate"/>) ziyaretçi listelerinde ve sayfalarında görünmez.
+/// </summary>
+public sealed class CampaignService(
+    ICampaignRepository campaigns, IFileStorage files, IUnitOfWork unitOfWork,
+    MektupApp.Domain.Customers.ICustomerRepository customers)
 {
     private static readonly HashSet<string> AllowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     public const long MaxCoverBytes = 4 * 1024 * 1024;
@@ -84,6 +95,7 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
     {
         var today = TurkeyCalendar.Today;
         return (await campaigns.ListCurrentAsync(today, ct))
+            .Where(c => !c.IsPrivate)
             .Select(c => ToCard(c, today))
             .OrderBy(c => c.SortOrder)
             .ThenBy(c => c.Phase == CampaignPhase.Active ? 0 : 1)
@@ -98,21 +110,21 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
     {
         var today = TurkeyCalendar.Today;
         // Son bitenler alınır, kendi içinde sıra no'ya göre dizilir (eşitse son biten önce).
-        return (await campaigns.ListEndedAsync(today, maxCount, ct)).Select(c => ToCard(c, today))
+        return (await campaigns.ListEndedAsync(today, maxCount, ct)).Where(c => !c.IsPrivate).Select(c => ToCard(c, today))
             .OrderBy(c => c.SortOrder).ThenByDescending(c => c.EndDate).ToList();
     }
 
-    /// <param name="includeDrafts">Yönetici önizlemesi için true.</param>
+    /// <param name="includeDrafts">Yönetici önizlemesi için true (taslak ve üyeye özel kampanyalar da açılır).</param>
     public async Task<CampaignDto?> GetBySlugAsync(string slug, bool includeDrafts, CancellationToken ct = default)
     {
         var c = await campaigns.GetBySlugAsync(Slug.From(slug), ct);
-        return c is null || (!c.IsPublished && !includeDrafts) ? null : ToDto(c, TurkeyCalendar.Today);
+        return c is null || (!includeDrafts && (!c.IsPublished || c.IsPrivate)) ? null : ToDto(c, TurkeyCalendar.Today);
     }
 
     public async Task<(Stream Stream, string Key)?> OpenCoverAsync(Guid id, bool includeDrafts, CancellationToken ct = default)
     {
         var c = await campaigns.GetAsync(id, ct);
-        if (c?.CoverImageKey is null || (!c.IsPublished && !includeDrafts)) return null;
+        if (c?.CoverImageKey is null || (!includeDrafts && (!c.IsPublished || c.IsPrivate))) return null;
         var stream = await files.OpenAsync(c.CoverImageKey, ct);
         return stream is null ? null : (stream, c.CoverImageKey);
     }
@@ -133,7 +145,7 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
         var c = Campaign.Create(cmd.Title, cmd.Summary, cmd.DescriptionMarkdown ?? string.Empty, cmd.StartDate, cmd.EndDate,
             cmd.BadgeText, cmd.CouponCode, cmd.Slug);
         c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
-        c.SetAudience(cmd.Audience, cmd.AudienceDays, cmd.UsageLimitPerCustomer);
+        await SetAudienceAsync(c, cmd, ct);
         c.SetSortOrder(cmd.SortOrder);
         await EnsureUniqueSlugAsync(c, ct);
         if (publish) c.Publish();
@@ -147,7 +159,7 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
         var c = await LoadAsync(id, ct);
         c.Edit(cmd.Title, cmd.Summary, cmd.DescriptionMarkdown ?? string.Empty, cmd.StartDate, cmd.EndDate, cmd.BadgeText, cmd.CouponCode);
         c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
-        c.SetAudience(cmd.Audience, cmd.AudienceDays, cmd.UsageLimitPerCustomer);
+        await SetAudienceAsync(c, cmd, ct);
         c.SetSortOrder(cmd.SortOrder);
         if (!string.IsNullOrWhiteSpace(cmd.Slug) && Slug.From(cmd.Slug) != c.Slug)
         {
@@ -193,7 +205,26 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
         if (old is not null) await files.DeleteAsync(old, ct);
     }
 
+    /// <summary>Üye detay sayfasında: bu üyeye özel tanımlanmış indirimler.</summary>
+    public async Task<IReadOnlyList<CampaignCardDto>> ListForCustomerAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var today = TurkeyCalendar.Today;
+        return (await campaigns.ListForCustomerAsync(customerId, ct)).Select(c => ToCard(c, today)).ToList();
+    }
+
+    /// <summary>Üyeye özel indirim formunda gösterilecek üye; bulunamazsa null.</summary>
+    public async Task<CampaignTargetDto?> GetTargetAsync(Guid customerId, CancellationToken ct = default) =>
+        await customers.GetAsync(customerId, ct) is { } c ? new CampaignTargetDto(c.Id, c.FullName, c.Email.Value) : null;
+
     // ---------------- yardımcılar ----------------
+
+    private async Task SetAudienceAsync(Campaign c, SaveCampaignCommand cmd, CancellationToken ct)
+    {
+        if (cmd.Audience == CampaignAudience.SpecificCustomer && cmd.TargetCustomerId is { } target
+            && await customers.GetAsync(target, ct) is null or { IsDeleted: true })
+            throw new AppException("İndirimin tanımlanacağı üye bulunamadı.");
+        c.SetAudience(cmd.Audience, cmd.AudienceDays, cmd.UsageLimitPerCustomer, cmd.TargetCustomerId);
+    }
 
     private async Task EnsureUniqueSlugAsync(Campaign c, CancellationToken ct)
     {
@@ -214,11 +245,11 @@ public sealed class CampaignService(ICampaignRepository campaigns, IFileStorage 
     private static CampaignCardDto ToCard(Campaign c, DateOnly today) =>
         new(c.Id, c.Title, c.Slug, c.Summary, c.BadgeText, c.CouponCode, c.StartDate, c.EndDate,
             c.CoverImageKey is not null, c.PhaseOn(today), c.DaysLeftOn(today), c.DiscountType,
-            c.Audience, c.AudienceDays, c.UsageLimitPerCustomer, c.SortOrder);
+            c.Audience, c.AudienceDays, c.UsageLimitPerCustomer, c.SortOrder, c.TargetCustomerId);
 
     private static CampaignDto ToDto(Campaign c, DateOnly today) =>
         new(c.Id, c.Title, c.Slug, c.Summary, c.DescriptionMarkdown, c.BadgeText, c.CouponCode, c.StartDate, c.EndDate,
             c.CoverImageKey is not null, c.IsPublished, c.PhaseOn(today), c.DaysLeftOn(today), c.UpdatedAt,
             c.DiscountType, c.DiscountValue, c.MinOrderAmount, c.Audience, c.AudienceDays, c.UsageLimitPerCustomer,
-            c.SortOrder);
+            c.SortOrder, c.TargetCustomerId);
 }

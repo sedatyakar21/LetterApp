@@ -27,6 +27,18 @@
                 <span>Kod @p.ExpiresAt.ToTurkeyTime().ToString("HH:mm")'e kadar geçerli.</span>
             }
         </p>
+        @if (!bySms)
+        {
+            @* Onay e-postaları sık sık spam'e düştüğü için kod kutusunun hemen üstünde, belirgin gösterilir. *@
+            <div class="alert alert-warning d-flex gap-2 align-items-start mb-3" role="note">
+                <span class="fs-4 lh-1" aria-hidden="true">⚠️</span>
+                <div>
+                    <strong>E-postayı göremiyor musunuz?</strong><br />
+                    Onay e-postası <strong>Spam / Gereksiz (Junk)</strong> veya Gmail'de <strong>Promosyonlar</strong> klasörüne düşmüş olabilir;
+                    lütfen bu klasörleri de kontrol edin.
+                </div>
+            </div>
+        }
         <form asp-action="ConfirmEmail" asp-route-id="@p.Id" method="post">
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
             <label for="code" class="form-label">Onay kodu</label>
@@ -48,7 +60,7 @@
             }
             else
             {
-                @:E-posta birkaç dakika içinde gelmezse spam / gereksiz klasörünü kontrol edin. Üyeliğiniz kodu girince oluşur.
+                @:Birkaç dakika içinde hiçbir klasörde yoksa "Kodu tekrar gönder"e basın. Üyeliğiniz kodu girince oluşur.
             }
         </p>
     </div>

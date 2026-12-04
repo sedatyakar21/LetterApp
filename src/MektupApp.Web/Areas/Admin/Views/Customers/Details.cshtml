@@ -1,6 +1,8 @@
 @model CustomerDetailsViewModel
+@inject MektupApp.Application.Campaigns.CampaignService CampaignsForCustomer
 @{
     var c = Model.Customer;
+    var privateCampaigns = await CampaignsForCustomer.ListForCustomerAsync(c.Id);
     ViewData["Title"] = c.FullName;
     var pager = new PagerModel(Model.Letters.Page, Model.Letters.TotalPages, Model.Letters.TotalCount,
         p => Url.Action("Details", new { id = c.Id, page = p }));
@@ -80,6 +82,34 @@
             <div class="stat-sub">Toplam kazanılan: @Model.Points.TotalEarned.ToString("N2")</div>
         </div>
     </div>
+</div>
+
+@* Üyeye özel indirim: yalnızca bu üyenin ödemesinde uygulanan, herkese açık listelerde görünmeyen kampanya. *@
+<div class="admin-card p-3 mb-3" id="private-discounts">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <div class="fw-semibold">🎁 Özel indirimler</div>
+            <div class="small text-muted">Yalnızca bu üyeye tanımlanan indirim; ödeme ekranında otomatik uygulanır, kampanyalar sayfasında görünmez.</div>
+        </div>
+        @if (!c.IsDeleted)
+        {
+            <a asp-controller="Campaigns" asp-action="Create" asp-route-customerId="@c.Id" class="btn btn-sm btn-primary">Özel indirim tanımla</a>
+        }
+    </div>
+    @if (privateCampaigns.Count > 0)
+    {
+        <ul class="list-unstyled small mb-0 mt-2">
+            @foreach (var pc in privateCampaigns)
+            {
+                <li class="d-flex flex-wrap gap-2 align-items-center py-1 border-top">
+                    <a asp-controller="Campaigns" asp-action="Edit" asp-route-id="@pc.Id">@pc.Title</a>
+                    <span class="badge @CampaignText.StatusCss(pc.Phase, pc.DaysLeft)">@pc.Phase.DisplayName()</span>
+                    <span class="text-muted">@CampaignText.DateRange(pc.StartDate, pc.EndDate)</span>
+                    <span>· @(pc.BadgeText ?? pc.DiscountType.DisplayName())</span>
+                </li>
+            }
+        </ul>
+    }
 </div>
 
 <div class="row g-3 mb-3">

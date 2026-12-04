@@ -36,10 +36,16 @@ public static class CampaignText
             CampaignAudience.NewMembers => $"Yeni üyelere özel · üyeliğin ilk {days} günü",
             CampaignAudience.Birthday when days is null or 0 => "Doğum gününüze özel",
             CampaignAudience.Birthday => $"Doğum gününüze özel · ±{days} gün",
+            CampaignAudience.SpecificCustomer => "Size özel",
             _ => "Tüm üyeler"
         };
         if (limit is { } n)
-            text += audience == CampaignAudience.Birthday ? $" · her doğum günü {n} kez" : $" · üye başına {n} kez";
+            text += audience switch
+            {
+                CampaignAudience.Birthday => $" · her doğum günü {n} kez",
+                CampaignAudience.SpecificCustomer => $" · {n} kez",
+                _ => $" · üye başına {n} kez"
+            };
         return text;
     }
 

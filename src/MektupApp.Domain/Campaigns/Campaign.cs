@@ -27,14 +27,16 @@ public enum CampaignAudience
 {
     [Display(Name = "Herkes")] Everyone = 0,
     [Display(Name = "Yeni üyeler")] NewMembers = 1,
-    [Display(Name = "Doğum günü olanlar")] Birthday = 2
+    [Display(Name = "Doğum günü olanlar")] Birthday = 2,
+    /// <summary>Tek bir üyeye özel: kampanya sayfalarında listelenmez, yalnızca o üyenin ödemesinde uygulanır.</summary>
+    [Display(Name = "Belirli bir üye")] SpecificCustomer = 3
 }
 
 /// <summary>Müşterinin bir kampanyayı kullandığı gün (ödenmiş veya ödemesi süren sipariş).</summary>
 public sealed record CampaignUse(Guid CampaignId, DateOnly UsedOn);
 
 /// <summary>Kampanyaya uygunluk için bakılan müşteri bilgisi.</summary>
-public sealed record CampaignCustomer(DateOnly MemberSince, DateOnly? BirthDate, IReadOnlyList<CampaignUse> Uses);
+public sealed record CampaignCustomer(Guid CustomerId, DateOnly MemberSince, DateOnly? BirthDate, IReadOnlyList<CampaignUse> Uses);
 
 /// <summary>Kampanya indirimi hesaplanırken bakılan sepet bilgisi (puan kullanımı öncesi).</summary>
 /// <param name="Total">Fiyat listesine göre toplam tutar.</param>
@@ -76,6 +78,10 @@ public sealed class Campaign : AggregateRoot
     public int? AudienceDays { get; private set; }
     /// <summary>Üye başına en fazla kullanım (doğum günü kampanyasında her doğum günü için ayrı sayılır). Boşsa sınırsız.</summary>
     public int? UsageLimitPerCustomer { get; private set; }
+    /// <summary>"Belirli bir üye" kampanyasında indirimin tanımlandığı üye; diğer kitlelerde null.</summary>
+    public Guid? TargetCustomerId { get; private set; }
+    /// <summary>Tek üyeye özel kampanya: herkese açık listelerde, sitemap'te ve kampanya sayfasında gösterilmez.</summary>
+    public bool IsPrivate => Audience == CampaignAudience.SpecificCustomer;
     public DateOnly StartDate { get; private set; }
     public DateOnly? EndDate { get; private set; }
     public string? CoverImageKey { get; private set; }
@@ -145,7 +151,8 @@ public sealed class Campaign : AggregateRoot
         Touch();
     }
 
-    public void SetAudience(CampaignAudience audience, int? days, int? usageLimitPerCustomer)
+    /// <param name="targetCustomerId">Yalnızca "Belirli bir üye" kitlesinde zorunlu; diğerlerinde yok sayılır.</param>
+    public void SetAudience(CampaignAudience audience, int? days, int? usageLimitPerCustomer, Guid? targetCustomerId = null)
     {
         if (!Enum.IsDefined(audience)) throw new DomainException("Geçersiz hedef kitle.");
         switch (audience)
@@ -154,13 +161,16 @@ public sealed class Campaign : AggregateRoot
                 throw new DomainException("Yeni üye kampanyası için üyelikten sonraki gün sayısı 1 ile 365 arasında olmalıdır.");
             case CampaignAudience.Birthday when days is not (>= 0 and <= 30):
                 throw new DomainException("Doğum günü kampanyası için gün aralığı 0 ile 30 arasında olmalıdır.");
+            case CampaignAudience.SpecificCustomer when targetCustomerId is null || targetCustomerId == Guid.Empty:
+                throw new DomainException("Üyeye özel indirim için üye seçilmelidir (Müşteriler → üye → Özel indirim tanımla).");
         }
         if (usageLimitPerCustomer is not null and not (>= 1 and <= 100))
             throw new DomainException("Üye başına kullanım sınırı 1 ile 100 arasında olmalıdır.");
 
         Audience = audience;
-        AudienceDays = audience == CampaignAudience.Everyone ? null : days;
+        AudienceDays = audience is CampaignAudience.NewMembers or CampaignAudience.Birthday ? days : null;
         UsageLimitPerCustomer = usageLimitPerCustomer;
+        TargetCustomerId = audience == CampaignAudience.SpecificCustomer ? targetCustomerId : null;
         Touch();
     }
 
@@ -181,6 +191,9 @@ public sealed class Campaign : AggregateRoot
                 if (customer.BirthDate is not { } birth || BirthdayWindowStart(birth, today, AudienceDays ?? 0) is not { } start)
                     return false;
                 countUsesFrom = start; // her doğum günü için kullanım hakkı yenilenir
+                break;
+            case CampaignAudience.SpecificCustomer:
+                if (customer.CustomerId != TargetCustomerId) return false;
                 break;
         }
 
@@ -282,6 +295,8 @@ public interface ICampaignRepository
     Task<IReadOnlyList<Campaign>> ListCurrentAsync(DateOnly today, CancellationToken ct = default);
     Task<IReadOnlyList<Campaign>> ListEndedAsync(DateOnly today, int maxCount, CancellationToken ct = default);
     Task<IReadOnlyList<Campaign>> ListAllAsync(CancellationToken ct = default);
+    /// <summary>Bu üyeye özel tanımlanmış kampanyalar (yayında olsun olmasın, en yeni önce).</summary>
+    Task<IReadOnlyList<Campaign>> ListForCustomerAsync(Guid customerId, CancellationToken ct = default);
     /// <summary>Müşterinin kampanya kullanımları: iptal edilmemiş ödenmiş siparişler ve sonucu beklenen ödemeler.</summary>
     Task<IReadOnlyList<CampaignUse>> ListUsesAsync(Guid customerId, CancellationToken ct = default);
     void Add(Campaign campaign);
