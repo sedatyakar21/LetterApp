@@ -1,11 +1,76 @@
 @model IReadOnlyList<LetterSummaryDto>
 @{
     ViewData["Title"] = "Mektuplarım";
+    // Gönderilenler: ödemesi alınıp yola çıkan (basım, kargo, teslim) mektuplar.
+    // Gönderilmeyenler: taslaklar, ödemesi beklenenler ve iptal edilenler.
+    static bool IsSent(LetterStatus s) => s is LetterStatus.Paid or LetterStatus.InProduction or LetterStatus.Shipped or LetterStatus.Delivered;
+    var sent = Model.Where(l => IsSent(l.Status)).ToList();
+    var unsent = Model.Where(l => !IsSent(l.Status)).ToList();
+    // Yarım kalmış mektup varsa önce o sekme açılır.
+    var showUnsent = unsent.Count > 0;
+
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    // Taslak düzenlemeye, ödemesi bekleyen ödemeye, diğerleri mektubun kendisine açılır.
+    static (string Action, string Label) OpenAction(LetterStatus s) => s switch
+    {
+        LetterStatus.Draft => ("Edit", "Düzenle"),
+        LetterStatus.AwaitingPayment => ("Checkout", "Ödemeye Git"),
+        _ => ("Details", "Oku")
+    };
+
+    Func<List<LetterSummaryDto>, object> letterList =
+        @<div class="table-responsive">
+            <table class="table table-bordered align-middle letters-table mb-0">
+                <tbody>
+                    @for (var i = 0; i < item.Count; i++)
+                    {
+                        var l = item[i];
+                        var open = OpenAction(l.Status);
+                        <tr>
+                            <td class="text-center fw-bold fs-5 letters-no">@(i + 1)</td>
+                            <td class="letters-info">
+                                <div class="fw-semibold text-truncate letters-preview">@(string.IsNullOrWhiteSpace(l.Preview) ? "(boş)" : l.Preview)</div>
+                                <div class="text-muted small">» @l.RecipientName · @l.RecipientType.DisplayName()</div>
+                                <div class="small">@l.UpdatedAt.ToTurkeyTime().ToString("d MMMM yyyy, dddd - HH:mm", tr)</div>
+                                <div class="mt-1"><partial name="_StatusBadge" model="l.Status" /></div>
+                            </td>
+                            <td class="text-center letters-btn">
+                                <a class="btn btn-sm btn-primary px-3" href="@Url.Action(open.Action, new { id = l.Id })">@open.Label</a>
+                            </td>
+                            <td class="text-center letters-btn">
+                                @if (l.CanDelete)
+                                {
+                                    <form asp-action="Delete" asp-route-id="@l.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Bu mektup listenizden silinecek. Emin misiniz?')">
+                                        <button class="btn btn-sm btn-danger px-3" type="submit">Sil</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="d-inline-block" tabindex="0" title="İşlemdeki bir mektup silinemez; teslim edildikten sonra silebilirsiniz.">
+                                        <button class="btn btn-sm btn-danger px-3" type="button" disabled>Sil</button>
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>;
 }
+<style>
+    .letters-table .letters-no { width: 3.5rem; }
+    .letters-table .letters-info { width: 100%; max-width: 0; }   /* uzun önizleme hücreyi taşırmadan kısalır */
+    .letters-table .letters-btn { width: 1%; white-space: nowrap; padding-left: 1.25rem; padding-right: 1.25rem; }
+    @@media (max-width: 575.98px) {
+        .letters-table .letters-no { width: 2.25rem; padding-left: .25rem; padding-right: .25rem; }
+        .letters-table .letters-btn { padding-left: .5rem; padding-right: .5rem; }
+    }
+</style>
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0">Mektuplarım</h1>
-        <a class="btn btn-primary" asp-action="Write">+ Yeni Mektup</a>
+        <a class="btn btn-primary" asp-action="Write" asp-route-yeni="true">+ Yeni Mektup</a>
     </div>
 
     @if (Model.Count == 0)
@@ -18,31 +83,44 @@
     }
     else
     {
-        <div class="list-group">
-            @foreach (var l in Model)
-            {
-                <a class="list-group-item list-group-item-action py-3"
-                   href="@(l.Status switch
-                         {
-                             LetterStatus.Draft => Url.Action("Edit", new { id = l.Id }),
-                             LetterStatus.AwaitingPayment => Url.Action("Checkout", new { id = l.Id }),
-                             _ => Url.Action("Details", new { id = l.Id })
-                         })">
-                    <div class="d-flex justify-content-between align-items-start gap-3">
-                        <div class="min-w-0">
-                            <div class="fw-semibold">
-                                @l.RecipientName
-                                <span class="text-muted small fw-normal">· @l.RecipientType.DisplayName()</span>
-                            </div>
-                            <div class="text-muted small text-truncate">@(string.IsNullOrWhiteSpace(l.Preview) ? "(boş)" : l.Preview)</div>
-                        </div>
-                        <div class="text-end flex-shrink-0">
-                            <partial name="_StatusBadge" model="l.Status" />
-                            <div class="text-muted small mt-1">@l.UpdatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</div>
-                        </div>
-                    </div>
-                </a>
-            }
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(showUnsent ? "active" : "")" id="tab-unsent" data-bs-toggle="tab" data-bs-target="#pane-unsent"
+                        type="button" role="tab" aria-controls="pane-unsent" aria-selected="@(showUnsent ? "true" : "false")">
+                    Gönderilmeyenler <span class="badge rounded-pill text-bg-secondary ms-1">@unsent.Count</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(showUnsent ? "" : "active")" id="tab-sent" data-bs-toggle="tab" data-bs-target="#pane-sent"
+                        type="button" role="tab" aria-controls="pane-sent" aria-selected="@(showUnsent ? "false" : "true")">
+                    Gönderilenler <span class="badge rounded-pill text-bg-secondary ms-1">@sent.Count</span>
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade @(showUnsent ? "show active" : "")" id="pane-unsent" role="tabpanel" aria-labelledby="tab-unsent" tabindex="0">
+                @if (unsent.Count == 0)
+                {
+                    <p class="text-center text-muted py-4 border rounded mb-0">Bekleyen mektubunuz yok, hepsi yola çıktı. 💌</p>
+                }
+                else
+                {
+                    <p class="text-muted small">Taslaklar, ödemesi tamamlanmamış ve iptal edilen mektuplarınız.</p>
+                    @letterList(unsent)
+                }
+            </div>
+            <div class="tab-pane fade @(showUnsent ? "" : "show active")" id="pane-sent" role="tabpanel" aria-labelledby="tab-sent" tabindex="0">
+                @if (sent.Count == 0)
+                {
+                    <p class="text-center text-muted py-4 border rounded mb-0">Henüz gönderilmiş bir mektubunuz yok.</p>
+                }
+                else
+                {
+                    <p class="text-muted small">Ödemesi alınıp basıma, kargoya verilen ve teslim edilen mektuplarınız.</p>
+                    @letterList(sent)
+                }
+            </div>
         </div>
     }
 </div>

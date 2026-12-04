@@ -77,6 +77,24 @@
                        @(s.AdminTypes.HasFlag(NotificationType.AdminNewOrder) ? "checked" : "") />
                 <label class="form-check-label" for="adminNewOrder">Sipariş alındığında <span class="text-muted small">(ödenen sipariş; havalede sipariş oluşunca)</span></label>
             </div>
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" role="switch" name="types" value="@((int)NotificationType.AdminUnconfirmedDaily)" id="adminUnconfirmedDaily"
+                       @(s.AdminTypes.HasFlag(NotificationType.AdminUnconfirmedDaily) ? "checked" : "") />
+                <label class="form-check-label" for="adminUnconfirmedDaily">Günlük onaylanmamış üyelik raporu</label>
+            </div>
+            <div class="d-flex align-items-center gap-2 mb-1 ms-4">
+                <label for="reportHour" class="small text-nowrap mb-0">Her gün saat</label>
+                <select id="reportHour" name="reportHour" class="form-select form-select-sm" style="width: auto">
+                    @for (var h = 0; h < 24; h++)
+                    {
+                        <option value="@h" selected="@(h == s.UnconfirmedReportHour)">@h.ToString("00"):00</option>
+                    }
+                </select>
+            </div>
+            <div class="form-text mb-2 ms-4">
+                Seçilen saatte, son 24 saatte kayıt formunu doldurup onay kodunu girmeyenlerin listesi gönderilir (Türkiye saati).
+                Kimse yoksa e-posta gitmez.
+            </div>
             <button class="btn btn-primary btn-sm">Kaydet</button>
         </form>
 

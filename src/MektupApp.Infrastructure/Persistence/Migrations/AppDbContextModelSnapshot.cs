@@ -1254,6 +1254,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<int>("SmsTypes")
                         .HasColumnType("int");
 
+                    b.Property<int>("UnconfirmedReportHour")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 

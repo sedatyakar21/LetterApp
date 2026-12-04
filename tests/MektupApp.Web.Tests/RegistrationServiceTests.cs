@@ -349,6 +349,7 @@ public class RegistrationServiceTests
             Task.FromResult(Items.FirstOrDefault(c => c.ReferralCode == referralCode));
         public Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default) => Task.FromResult(false);
         public Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default) => Task.FromResult(0);
+        public Task<IReadOnlyList<Customer>> ListUnconfirmedRegisteredAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Customer>>([]);
         public void Add(Customer customer) => Items.Add(customer);
     }
 

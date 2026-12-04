@@ -26,9 +26,14 @@ public class LettersController(LetterService letters, AccountService accounts, P
     public async Task<IActionResult> Index(CancellationToken ct) =>
         View(await letters.ListMineAsync(CustomerId, ct));
 
+    /// <param name="yeni">Taslak uyarısı gösterilmesin (Mektuplarım'dan "Yeni Mektup": taslaklar zaten orada görünüyor).</param>
     [HttpGet("mektup-yaz")]
-    public async Task<IActionResult> Write(CancellationToken ct)
+    public async Task<IActionResult> Write(bool yeni = false, CancellationToken ct = default)
     {
+        // Yarım kalmış taslak varsa sayfa açılırken sorulur: yeni mektup mu, Mektuplarım'daki taslağa mı devam?
+        if (!yeni)
+            ViewBag.DraftCount = (await letters.ListMineAsync(CustomerId, ct)).Count(l => l.Status == LetterStatus.Draft);
+
         var profile = await accounts.GetProfileAsync(CustomerId, ct);
         var model = new LetterFormViewModel { SenderName = profile?.FullName ?? string.Empty };
 

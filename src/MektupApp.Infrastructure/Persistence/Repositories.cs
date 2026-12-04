@@ -205,5 +205,11 @@ internal sealed class CustomerRepository(AppDbContext db) : ICustomerRepository
     public Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default) =>
         db.Customers.CountAsync(c => c.ReferredByCustomerId == referrerId, ct);
 
+    public async Task<IReadOnlyList<Customer>> ListUnconfirmedRegisteredAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
+        await db.Customers.AsNoTracking()
+            .Where(c => c.EmailConfirmedAt == null && c.DeletedAt == null && c.CreatedAt >= fromUtc && c.CreatedAt < toUtc)
+            .OrderBy(c => c.CreatedAt)
+            .ToListAsync(ct);
+
     public void Add(Customer customer) => db.Customers.Add(customer);
 }

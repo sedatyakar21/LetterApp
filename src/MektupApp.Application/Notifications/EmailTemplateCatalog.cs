@@ -174,6 +174,19 @@ public static class EmailTemplateCatalog
                 "Ödeme henüz gelmedi. Havale hesaba geçince yönetim panelindeki **Havale / EFT** ekranından onaylayın.",
                 "Siparişi Görüntüle")),
 
+        new(EmailTemplateKey.AdminUnconfirmedDaily, AdminGroup, "Onaylanmamış üyelikler (günlük)",
+            "Her gün yönetimde seçilen saatte; son 24 saatte kayıt formunu doldurup onay kodunu girmeyen kişiler varsa yöneticilere.",
+            [new("Gun", "Raporun günü", "04.12.2026"), new("Aralik", "Raporun kapsadığı 24 saat", "03.12.2026 09:00 – 04.12.2026 09:00"),
+             new("Adet", "Kişi sayısı", "2"),
+             new("Liste", "Kişiler: ad soyad, e-posta, telefon, kayıt zamanı (her biri ayrı satırda)",
+                 "1. Ayşe Demir · ayse@example.com · 0555 123 45 67 · 03.12 14:05\n2. Mehmet Kaya · mehmet@example.com · 0532 987 65 43 · 03.12 21:40")],
+            new("Onaylanmamış üyelikler – {Gun} ({Adet} kişi)", "Onay kodunu girmeyen üyeler ⏳",
+                "{Aralik} arasında kayıt formunu doldurup onay kodunu girmeyen **{Adet} kişi** var:\n\n" +
+                "{Liste}\n\n" +
+                "Bu kişiler kodu girene kadar giriş yapamaz. Arayıp yardımcı olabilir ya da kimliğinden eminseniz " +
+                "yönetim panelindeki üye sayfasından üyeliği onaylayabilirsiniz.",
+                "Onaylanmamış Üyeleri Gör")),
+
         new(EmailTemplateKey.Test, AdminGroup, "Test e-postası",
             "Yönetim → Bildirimler'deki \"test gönder\" ile.",
             [],

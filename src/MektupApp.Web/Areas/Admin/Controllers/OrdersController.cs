@@ -106,6 +106,8 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         // Zarfa basılan tahmini ağırlık (yönetim panelindeki birim ağırlıklardan).
         var unit = await weightService.GetCurrentAsync(ct);
         ViewBag.Weights = letters.ToDictionary(l => l.Id, l => WeightService.Estimate(l, unit));
+        // PTT entegrasyonu kapalıyken zarfa ağırlık ve barkod basılmaz (gönderi PTT kaydıyla verilmiyor).
+        ViewBag.CarrierEnabled = await shipping.IsIntegrationEnabledAsync(ct);
         return View(letters);
     }
 

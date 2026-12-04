@@ -52,7 +52,8 @@ public sealed record LetterSummaryDto(
     LetterStatus Status,
     string Preview,
     DateTime UpdatedAt,
-    string? TrackingCode);
+    string? TrackingCode,
+    bool CanDelete = false);
 
 public sealed record LetterPhotoDto(Guid Id, string OriginalFileName);
 

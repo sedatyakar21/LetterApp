@@ -6,6 +6,7 @@
     var title = single ? $"Yazdır — {Model[0].RecipientName}" : $"Yazdır — {Model.Count} sipariş";
     string OrderNo(LetterDetailsDto l) => "#" + OrderNumber.Format(l.Id);
     var weights = (Dictionary<Guid, WeightEstimate>)ViewBag.Weights;
+    var carrierEnabled = ViewBag.CarrierEnabled is true;
     string G(decimal grams) => grams.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + " g";
 }
 <!DOCTYPE html>
@@ -84,7 +85,7 @@
                 </div>
             </div>
 
-            @* 1b. Zarf çıktısı: sol üst aracı firma + gönderen, sağ alt alıcı, sol alt logo. Zarf boyutunda sayfa. *@
+            @* 1b. Zarf çıktısı: sol üst gönderen, sağ alt alıcı, sol alt logo. Zarf boyutunda sayfa. *@
             <section class="sheet part-label envelope-sheet">
                 <div class="env-from">
                     <div class="label-caption">GÖNDEREN</div>
@@ -100,7 +101,10 @@
                     <div>@l.RecipientAddress.Line</div>
                     <div class="fw-semibold">@l.RecipientAddress.District / @l.RecipientAddress.City @l.RecipientAddress.PostalCode</div>
                 </div>
-                @* Sağ üst: tahmini ağırlık, altında takip numarasının barkodu (Code 128) ve numara. *@
+                @* Sağ üst: tahmini ağırlık, altında takip numarasının barkodu (Code 128) ve numara.
+                   PTT entegrasyonu kapalıyken hiçbiri zarfa basılmaz. *@
+                @if (carrierEnabled)
+                {
                 <div class="env-weight">
                     <div>Tahmini ağırlık: <strong>@weight.RoundedGrams g</strong></div>
                     @if (l.TrackingCode is { } trackingCode)
@@ -113,9 +117,9 @@
                         <div class="env-no-tracking no-print">Takip no yok — mektup postaya verilince (PTT kaydı) oluşur.</div>
                     }
                 </div>
-                @* Sol alt: aracı firma yazısı ve hemen altında logo. *@
+                }
+                @* Sol alt: logo. *@
                 <div class="env-brand">
-                    <div class="envelope-intermediary">@EnvelopeText.Intermediary</div>
                     <img class="env-logo" src="~/img/bimektubum-logo.png" alt="BiMektubum" data-wait />
                 </div>
             </section>

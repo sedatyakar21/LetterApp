@@ -295,5 +295,7 @@ public interface ICustomerRepository
     Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default);
     Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default);
     Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default);
+    /// <summary>Verilen aralıkta [from, to) kayıt olup hâlâ onay kodunu girmemiş, silinmemiş üyeler (kayıt sırasına göre).</summary>
+    Task<IReadOnlyList<Customer>> ListUnconfirmedRegisteredAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
     void Add(Customer customer);
 }

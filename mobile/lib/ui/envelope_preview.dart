@@ -29,7 +29,6 @@ class EnvelopePreview extends StatelessWidget {
 
   static const _navy = Color(0xFF26304E);
   static const _burgundy = Color(0xFF8E2235);
-  static const intermediary = 'Aracı Firma : BiMektubum';
 
   @override
   Widget build(BuildContext context) {
@@ -115,11 +114,7 @@ class EnvelopePreview extends StatelessWidget {
             Positioned(
               left: 10 * mm,
               bottom: 8 * mm,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(intermediary, style: t(scale: 1, weight: FontWeight.w700)),
-                SizedBox(height: 1.5 * mm),
-                Image.asset('assets/images/logo.png', height: 32 * mm),
-              ]),
+              child: Image.asset('assets/images/logo.png', height: 32 * mm),
             ),
           ]),
         );

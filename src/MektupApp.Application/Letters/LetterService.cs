@@ -30,7 +30,7 @@ public sealed class LetterService(
         return list.Select(l => new LetterSummaryDto(
                 l.Id, l.Recipient.FullName.Length > 0 ? l.Recipient.FullName : NoRecipientYet, l.Recipient.Type, l.Status,
                 l.Content.Length > 120 ? l.Content[..120] + "…" : l.Content,
-                l.UpdatedAt, l.TrackingCode))
+                l.UpdatedAt, l.TrackingCode, l.CanDelete))
             .ToList();
     }
 

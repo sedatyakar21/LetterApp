@@ -27,6 +27,7 @@ public sealed record NotificationSettingsDto(NotificationType SmsTypes, Notifica
 {
     public string? AdminEmails { get; init; }
     public NotificationType AdminTypes { get; init; }
+    public int UnconfirmedReportHour { get; init; } = NotificationSettings.DefaultUnconfirmedReportHour;
 }
 
 /// <summary>Bildirimleri kuyruğa ekler: ayarlarda açık olan her kanal için bir kayıt oluşturur.</summary>
@@ -108,14 +109,16 @@ public sealed class NotificationAdminService(
         return new NotificationSettingsDto(s.SmsTypes, s.EmailTypes, sms.IsSimulation, sms.ProviderName, email.IsSimulation, email.ProviderName)
         {
             AdminEmails = s.AdminEmails,
-            AdminTypes = s.AdminTypes
+            AdminTypes = s.AdminTypes,
+            UnconfirmedReportHour = s.UnconfirmedReportHour
         };
     }
 
-    /// <summary>Yönetici bildirimleri: adresler (virgülle) ve açık olaylar.</summary>
-    public async Task UpdateAdminSettingsAsync(string? emails, NotificationType types, CancellationToken ct = default)
+    /// <summary>Yönetici bildirimleri: adresler (virgülle), açık olaylar ve günlük onaysız üyelik raporunun saati.</summary>
+    public async Task UpdateAdminSettingsAsync(string? emails, NotificationType types, CancellationToken ct = default,
+        int? unconfirmedReportHour = null)
     {
-        try { (await service.GetSettingsAsync(ct)).UpdateAdmin(emails, types); }
+        try { (await service.GetSettingsAsync(ct)).UpdateAdmin(emails, types, unconfirmedReportHour); }
         catch (DomainException ex) { throw new AppException(ex.Message); }
         await unitOfWork.SaveChangesAsync(ct);
     }

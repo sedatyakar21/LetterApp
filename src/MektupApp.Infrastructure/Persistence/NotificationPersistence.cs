@@ -67,6 +67,9 @@ internal sealed class NotificationRepository(AppDbContext db) : INotificationRep
     public Task<NotificationSettings?> GetSettingsAsync(CancellationToken ct = default) =>
         db.Set<NotificationSettings>().FirstOrDefaultAsync(s => s.Id == NotificationSettings.SingletonId, ct);
 
+    public Task<bool> ExistsSinceAsync(NotificationType type, DateTime sinceUtc, CancellationToken ct = default) =>
+        Set.AnyAsync(n => n.Type == type && n.CreatedAt >= sinceUtc, ct);
+
     public void Add(Notification notification) => Set.Add(notification);
 
     public void AddSettings(NotificationSettings settings) => db.Set<NotificationSettings>().Add(settings);

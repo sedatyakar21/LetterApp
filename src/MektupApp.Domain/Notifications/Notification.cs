@@ -24,7 +24,9 @@ public enum NotificationType
     /// <summary>Yöneticiye: yeni üye kaydı.</summary>
     [Display(Name = "Yeni üyelik")] AdminNewCustomer = 128,
     /// <summary>Yöneticiye: yeni sipariş (ödenen sipariş ya da ödemesi beklenen havale siparişi).</summary>
-    [Display(Name = "Yeni sipariş")] AdminNewOrder = 256
+    [Display(Name = "Yeni sipariş")] AdminNewOrder = 256,
+    /// <summary>Yöneticiye günlük: önceki gün kayıt formunu doldurup onay kodunu girmeyenlerin listesi.</summary>
+    [Display(Name = "Onaylanmamış üyelikler (günlük)")] AdminUnconfirmedDaily = 512
 }
 
 public enum NotificationStatus
@@ -134,7 +136,8 @@ public sealed class NotificationSettings : AggregateRoot
         NotificationType.Welcome | NotificationType.OrderPaid | NotificationType.LetterShipped | NotificationType.LetterDelivered |
         NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned;
 
-    public const NotificationType AdminTypeMask = NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder;
+    public const NotificationType AdminTypeMask =
+        NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedDaily;
     public const string DefaultAdminEmails = "info@bimektubum.com";
     public const int MaxAdminEmails = 5;
 
@@ -144,16 +147,34 @@ public sealed class NotificationSettings : AggregateRoot
     public NotificationType EmailTypes { get; private set; }
     /// <summary>Yönetici bildirimlerinin gideceği e-posta adresleri (virgülle ayrılmış; boşsa gönderilmez).</summary>
     public string? AdminEmails { get; private set; }
-    /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş).</summary>
+    /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş / günlük onaysız üyelik raporu).</summary>
     public NotificationType AdminTypes { get; private set; }
+    /// <summary>Onaylanmamış üyelik raporunun her gün gönderildiği saat (Türkiye saati, 0–23).</summary>
+    public int UnconfirmedReportHour { get; private set; } = DefaultUnconfirmedReportHour;
     public DateTime UpdatedAt { get; private set; }
+
+    public const int DefaultUnconfirmedReportHour = 9;
 
     public static NotificationSettings CreateDefault() =>
         new()
         {
             Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail,
-            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask, UpdatedAt = DateTime.UtcNow
+            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask,
+            UnconfirmedReportHour = DefaultUnconfirmedReportHour, UpdatedAt = DateTime.UtcNow
         };
+
+    /// <summary>
+    /// Şu ana kadar gönderim saati gelmiş en son rapor aralığı (UTC): bitiş, bugün (ya da saat gelmediyse dün) ayarlanan
+    /// saat; başlangıç ondan 24 saat önce. Ardışık raporlar boşluksuz birbirini izler, gece yarısı kayıt olan da kaçmaz.
+    /// </summary>
+    public (DateTime FromUtc, DateTime ToUtc) LatestUnconfirmedReportWindow(DateTime nowUtc)
+    {
+        var local = TurkeyTime.FromUtc(nowUtc);
+        var end = local.Date.AddHours(UnconfirmedReportHour);
+        if (local < end) end = end.AddDays(-1);
+        var endUtc = TurkeyTime.ToUtc(end);
+        return (endUtc.AddDays(-1), endUtc);
+    }
 
     public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
         (channel == NotificationChannel.Sms ? SmsTypes : EmailTypes).HasFlag(type) && type != NotificationType.None;
@@ -162,12 +183,16 @@ public sealed class NotificationSettings : AggregateRoot
     public IReadOnlyList<string> AdminRecipients(NotificationType type) =>
         type != NotificationType.None && AdminTypes.HasFlag(type) ? ParseEmails(AdminEmails) : [];
 
-    public void UpdateAdmin(string? emails, NotificationType types)
+    /// <param name="unconfirmedReportHour">Günlük onaysız üyelik raporunun saati (0–23); null ise değişmez.</param>
+    public void UpdateAdmin(string? emails, NotificationType types, int? unconfirmedReportHour = null)
     {
         var list = ParseEmails(emails);
         if (list.Count > MaxAdminEmails) throw new DomainException($"En fazla {MaxAdminEmails} yönetici e-posta adresi girilebilir.");
+        if (unconfirmedReportHour is not null and not (>= 0 and <= 23))
+            throw new DomainException("Rapor saati 0 ile 23 arasında olmalıdır.");
         AdminEmails = list.Count == 0 ? null : string.Join(", ", list);
         AdminTypes = types & AdminTypeMask;
+        UnconfirmedReportHour = unconfirmedReportHour ?? UnconfirmedReportHour;
         UpdatedAt = DateTime.UtcNow;
     }
 
@@ -193,6 +218,8 @@ public interface INotificationRepository
     Task<(IReadOnlyList<Notification> Items, int Total)> SearchAsync(NotificationChannel? channel, NotificationStatus? status,
         int page, int pageSize, CancellationToken ct = default);
     Task<NotificationSettings?> GetSettingsAsync(CancellationToken ct = default);
+    /// <summary>Bu türde, verilen zamandan sonra oluşturulmuş bildirim var mı (günlük raporun iki kez gitmemesi için).</summary>
+    Task<bool> ExistsSinceAsync(NotificationType type, DateTime sinceUtc, CancellationToken ct = default);
     void Add(Notification notification);
     void AddSettings(NotificationSettings settings);
 }

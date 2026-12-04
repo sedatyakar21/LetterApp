@@ -643,7 +643,6 @@ a:hover { color: var(--burgundy); }
     border: .22cqw dashed currentColor; border-radius: 1cqw;
 }
 .envp-brand { position: absolute; left: 5.56cqw; bottom: 4.44cqw; max-width: 40%; }
-.envp-intermediary { font-weight: 700; margin-bottom: .83cqw; white-space: nowrap; }
 .envp-brand img { display: block; height: 17.8cqw; width: auto; } /* 32 mm */
 
 /* Ödeme sekmesi: sağdaki güvenli kart formu çerçevesi (PayTR iFrame / test modu). */

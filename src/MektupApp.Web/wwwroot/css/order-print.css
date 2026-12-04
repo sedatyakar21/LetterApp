@@ -24,7 +24,7 @@
 }
 
 /* ---------- Zarf çıktısı ----------
-   Sol üst: aracı firma + gönderen · sağ alt: alıcı · sol alt: logo.
+   Sol üst: gönderen · sağ alt: alıcı · sol alt: logo.
    Zarf kendi boyutunda bir sayfaya basılır (kenar boşluğu yok); boyut araç çubuğundan seçilir. */
 @page envelope-z1318 { size: 180mm 130mm; margin: 0; } /* 13×18 cm zarf, yatay (varsayılan) */
 @page envelope-dl { size: 220mm 110mm; margin: 0; }
@@ -57,9 +57,8 @@
 .env-no-tracking { margin-top: 1.5mm; max-width: 50mm; font-size: .8em; color: #842029; background: #f8d7da; padding: 1mm 2mm; border-radius: 2px; }
 .env-c4 .env-weight { top: 12mm; right: 15mm; }
 
-/* Sol alt: aracı firma yazısı, altında logo. */
+/* Sol alt: logo. */
 .env-brand { position: absolute; left: 10mm; bottom: 8mm; max-width: 40%; }
-.env-brand .envelope-intermediary { margin-bottom: 1.5mm; white-space: nowrap; }
 .env-logo { display: block; height: 28mm; width: auto; }
 .env-z1318 .env-logo { height: 32mm; }
 .env-z1318 .env-to { right: 12mm; max-width: 60%; }
@@ -68,8 +67,6 @@
 .env-c4 .env-logo { height: 55mm; }
 .env-c4 .env-from { top: 12mm; left: 15mm; }
 .env-c4 .env-to { right: 25mm; bottom: 25mm; }
-
-.envelope-intermediary { font-weight: 700; margin-bottom: 2mm; }
 
 /* Zarftaki başlıklar logo renklerinde: GÖNDEREN lacivert ("Mektup"), ALICI bordo ("Bi"). */
 .envelope-sheet .label-caption {

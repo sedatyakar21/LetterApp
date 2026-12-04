@@ -312,7 +312,6 @@
                                     <div class="envp-place" id="pvRecipientPlace"></div>
                                 </div>
                                 <div class="envp-brand">
-                                    <div class="envp-intermediary">@MektupApp.Web.Infrastructure.EnvelopeText.Intermediary</div>
                                     <img src="~/img/bimektubum-logo.png" alt="BiMektubum" />
                                 </div>
                             </div>
@@ -488,8 +487,41 @@
     </div>
 </div>
 
+@* Yeni mektup açılırken yarım kalmış taslak varsa: yeni mektuba başla ya da Mektuplarım'a git. *@
+@if (Model.Id is null && ViewBag.DraftCount is int draftCount && draftCount > 0)
+{
+    <div class="modal fade" id="draftModal" tabindex="-1" aria-labelledby="draftModalTitle" aria-hidden="true"
+         data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="draftModalTitle">📝 Yarım kalmış @(draftCount == 1 ? "bir taslağınız" : $"{draftCount} taslağınız") var</h2>
+                </div>
+                <div class="modal-body">
+                    Daha önce yazmaya başladığınız @(draftCount == 1 ? "mektup" : "mektuplar") <strong>Mektuplarım</strong> sayfasında taslak olarak duruyor.
+                    Kaldığınız yerden devam edebilir ya da yeni bir mektup yazabilirsiniz.
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-outline-primary" asp-action="Index">Mektuplarım'a git</a>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Yeni mektup yaz</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Taslak uyarısı varsa sayfa açılınca gösterilir.
+        document.addEventListener("DOMContentLoaded", () => {
+            const draft = document.getElementById("draftModal");
+            if (!draft) return;
+            // main kendi katman bağlamını kurduğundan pencere gri katmanın altında kalır: body'ye taşı.
+            document.body.appendChild(draft);
+            bootstrap.Modal.getOrCreateInstance(draft).show();
+        });
+    </script>
     <script>
         window.letterEditor = {
             prices: @Json.Serialize(prices),

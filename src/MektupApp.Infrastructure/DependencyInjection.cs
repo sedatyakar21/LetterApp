@@ -94,6 +94,7 @@ public static class DependencyInjection
             services.AddSingleton<IEmailSender, Notifications.LoggingEmailSender>();
 
         services.AddHostedService<Notifications.NotificationSenderService>();
+        services.AddHostedService<Notifications.UnconfirmedRegistrationReportService>();
     }
 
     /// <summary>
