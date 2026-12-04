@@ -702,7 +702,9 @@ a:hover { color: var(--burgundy); }
     padding: 4px 2px 8px; scroll-padding-inline: 2px; scrollbar-width: thin; overscroll-behavior-x: contain;
 }
 .postcard-track > .postcard-option { flex: 0 0 auto; scroll-snap-align: start; }
-.postcard-track .postcard-tile { width: 150px; font-size: .78rem; }
+.postcard-track .postcard-tile { width: 170px; font-size: .78rem; }
+/* Küçük resimde kartpostal kırpılmaz: dikey / yatay hepsi tam görünür, boşluk kâğıt renginde kalır. */
+.postcard-track .postcard-tile img { aspect-ratio: 4 / 3; object-fit: contain; padding: 3px; }
 .postcard-option .postcard-tile { cursor: zoom-in; }
 .postcard-option input:checked + .postcard-tile { cursor: pointer; }
 /* Kartpostal önizleme penceresindeki büyük görsel. */
