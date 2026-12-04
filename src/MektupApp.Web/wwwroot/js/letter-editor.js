@@ -178,6 +178,12 @@
         const count = selectedPostcards().length;
         picker.querySelectorAll('input[name="PostcardIds"]').forEach(i => i.disabled = !i.checked && count >= max);
         $("postcardCount").textContent = count === 0 ? "" : `${count} kartpostal seçildi${count >= max ? " (sınır)" : ""}.`;
+        // Her kategorinin başlığında o kategoriden seçilen sayı: "Doğa (2)".
+        picker.querySelectorAll(".postcard-group-head").forEach(head => {
+            const n = head.nextElementSibling?.querySelectorAll('input[name="PostcardIds"]:checked').length ?? 0;
+            const badge = head.querySelector(".postcard-group-count");
+            if (badge) badge.textContent = n > 0 ? ` (${n})` : "";
+        });
     }
 
     // Kartpostal seçmeden önce büyük hali gösterilir: seçili olmayana tıklanınca önizleme açılır, "Ekle +" ile seçilir.
