@@ -144,7 +144,7 @@ public class LetterTests
     public void Pricing_adds_extras_and_mobile_surcharge()
     {
         var letter = NewDraft(new string('a', LetterPages.CharsPerPage * 2 + 1)); // 3 sayfa
-        letter.ChangeStyle(LetterStyle.Default with { Paper = PaperColor.Pink });
+        letter.ChangeStyle(LetterStyle.Default with { Paper = "Pink" });
         letter.ChooseScent(new LetterScent(Guid.NewGuid(), "Lavanta"));
         letter.SetPostcards([new Postcard(Guid.NewGuid(), "Gül Bahçesi", "Aşk")]);
         letter.AddPhoto("k.jpg", "a.jpg");

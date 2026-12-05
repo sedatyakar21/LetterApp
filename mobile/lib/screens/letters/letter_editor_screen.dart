@@ -511,7 +511,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         title: 'Zarf rengi',
         trailing: Text('Renkli: +${money(p.coloredEnvelope)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
         child: _chips(s.envelopeColors, _draft.envelope, (v) => _draft.envelope = v,
-            avatar: (v) => Swatch(LetterLook.envelope[v] ?? Colors.white)),
+            avatar: (v) => Swatch(LetterLook.envelopeColor(v))),
       ),
       const SizedBox(height: 16),
       Container(

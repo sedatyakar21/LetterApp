@@ -178,8 +178,9 @@ public sealed class LetterFormViewModel
     [StringLength(LetterRichText.MaxFormattedLength)]
     public string? ContentFormatted { get; set; }
 
-    [Display(Name = "Kağıt Rengi")] public PaperColor Paper { get; set; }
-    [Display(Name = "Zarf Rengi")] public EnvelopeColor Envelope { get; set; }
+    /// <summary>Kağıt / zarf rengi kodu (Yönetim → Renkler).</summary>
+    [Display(Name = "Kağıt Rengi")] public string Paper { get; set; } = LetterColorOption.BaseCode;
+    [Display(Name = "Zarf Rengi")] public string Envelope { get; set; } = LetterColorOption.BaseCode;
     [Display(Name = "Yazı Stili")] public LetterFont Font { get; set; }
     [Display(Name = "Mürekkep")] public InkColor Ink { get; set; }
     [Display(Name = "Yazı Boyutu")] public TextSize Size { get; set; } = TextSize.Medium;

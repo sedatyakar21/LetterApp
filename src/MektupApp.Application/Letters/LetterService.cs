@@ -15,7 +15,8 @@ public sealed class LetterService(
     MektupApp.Domain.Scents.IScentRepository scents,
     CheckoutCalculator checkout,
     IFileStorage fileStorage,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    ILetterColorRepository colors)
 {
     private static readonly HashSet<string> AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     public const long MaxPhotoBytes = 5 * 1024 * 1024;
@@ -77,7 +78,11 @@ public sealed class LetterService(
         // Web editörü biçimli metni gönderir; mobil düz metin (metin aynıysa biçim korunur).
         if (cmd.ContentFormatted is not null) letter.WriteFormattedContent(cmd.ContentFormatted);
         else letter.WriteContent(cmd.Content);
-        letter.ChangeStyle(new LetterStyle(cmd.Paper, cmd.Envelope, cmd.Font, cmd.Ink, cmd.Size));
+        // Kağıt / zarf rengi yönetimdeki listeden olmalı (mektupta zaten seçili, sonradan silinmiş renk korunur).
+        var catalog = LetterColorService.Catalog(await colors.ListAllAsync(ct));
+        var paper = LetterColorService.Resolve(catalog, LetterColorKind.Paper, cmd.Paper, letter.Style.Paper);
+        var envelope = LetterColorService.Resolve(catalog, LetterColorKind.Envelope, cmd.Envelope, letter.Style.Envelope);
+        letter.ChangeStyle(new LetterStyle(paper, envelope, cmd.Font, cmd.Ink, cmd.Size));
         letter.ChooseScent(await ResolveScentAsync(letter.Scent, cmd.ScentId, ct));
         letter.SetPostcards(await ResolvePostcardsAsync(letter.Postcards, cmd.PostcardIds, ct));
         if (cmd.DateOnEnvelope is { } dateOnEnvelope) letter.ShowDateOnEnvelope(dateOnEnvelope);

@@ -20,7 +20,7 @@ class EnvelopePreview extends StatelessWidget {
     this.weightGrams,
   });
 
-  /// Zarf rengi (White, Kraft, Red, Navy, Pink).
+  /// Zarf rengi kodu (Yönetim → Renkler; ör. White, Kraft).
   final String envelope;
   final String senderName, senderLine, senderPlace;
   final String recipientName, recipientLine, recipientPlace;
@@ -32,7 +32,7 @@ class EnvelopePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = envelope == 'Red' || envelope == 'Navy';
+    final dark = LetterLook.isDarkEnvelope(envelope);
     final ink = dark ? Colors.white : Colors.black;
     return AspectRatio(
       aspectRatio: 180 / 130,
@@ -59,7 +59,7 @@ class EnvelopePreview extends StatelessWidget {
 
         return Container(
           decoration: BoxDecoration(
-            color: LetterLook.envelope[envelope] ?? Colors.white,
+            color: LetterLook.envelopeColor(envelope),
             borderRadius: BorderRadius.circular(4),
             border: Border.all(color: const Color(0xFFE3DFD2)),
             boxShadow: const [BoxShadow(color: Color(0x24000000), blurRadius: 10, offset: Offset(0, 2))],

@@ -10,10 +10,13 @@ List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) f) =>
     (v as List? ?? const []).map((e) => f(e as Map<String, dynamic>)).toList();
 
 class Option {
-  const Option(this.value, this.label);
+  const Option(this.value, this.label, [this.color]);
   final String value;
   final String label;
-  factory Option.fromJson(Map<String, dynamic> j) => Option(j['value'] as String, j['label'] as String);
+
+  /// Kağıt / zarf renklerinde "#rrggbb" (Yönetim → Renkler); diğer seçeneklerde null.
+  final String? color;
+  factory Option.fromJson(Map<String, dynamic> j) => Option(j['value'] as String, j['label'] as String, j['color'] as String?);
 }
 
 class Prices {
@@ -96,6 +99,27 @@ class PostcardInfo {
   final String? imageUrl;
 }
 
+/// Kağıt / zarf renkleri (Yönetim → Renkler): koddan renge. Ayarlar okununca doldurulur; önizlemeler buradan okur.
+class LetterPalette {
+  static final Map<String, int> _paper = {}, _envelope = {};
+
+  static void register(List<Option> paper, List<Option> envelope) {
+    void fill(Map<String, int> map, List<Option> options) {
+      for (final o in options) {
+        final hex = o.color;
+        if (hex != null && hex.length == 7) map[o.value] = 0xFF000000 | int.parse(hex.substring(1), radix: 16);
+      }
+    }
+
+    fill(_paper, paper);
+    fill(_envelope, envelope);
+  }
+
+  /// ARGB; bilinmiyorsa null.
+  static int? paper(String code) => _paper[code];
+  static int? envelope(String code) => _envelope[code];
+}
+
 /// Formdaki seçenekler, fiyatlar ve sınırlar (/api/mobile/config).
 class AppSettings {
   AppSettings.fromJson(Map<String, dynamic> j)
@@ -125,7 +149,9 @@ class AppSettings {
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
         paymentSimulation = j['paymentSimulation'] as bool,
         support = Support(j['support']['whatsAppNumber'] as String?, j['support']['whatsAppDisplay'] as String?,
-            j['support']['email'] as String?, j['support']['hours'] as String?);
+            j['support']['email'] as String?, j['support']['hours'] as String?) {
+    LetterPalette.register(paperColors, envelopeColors);
+  }
 
   final Prices prices;
   final List<Option> recipientTypes, paperColors, envelopeColors, fonts, inks, acquisitionChannels;

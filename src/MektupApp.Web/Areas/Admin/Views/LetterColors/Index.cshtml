@@ -1,0 +1,93 @@
+@model MektupApp.Web.Areas.Admin.Controllers.LetterColorsIndexViewModel
+@using MektupApp.Domain.Letters
+@{
+    ViewData["Title"] = "Renkler";
+    var sections = new[]
+    {
+        (Kind: LetterColorKind.Paper, Title: "Kağıt renkleri", Placeholder: "ör. Lila, Şeftali", Price: "Renkli kâğıt"),
+        (Kind: LetterColorKind.Envelope, Title: "Zarf renkleri", Placeholder: "ör. Bordo, Yeşil", Price: "Renkli zarf"),
+    };
+}
+
+<div class="mb-3">
+    <h1 class="h4 mb-0">Renkler</h1>
+    <div class="small text-muted">
+        Mektup formundaki kâğıt ve zarf rengi listeleri buradan gelir (bu sırayla). "Beyaz" standart ve ücretsizdir, silinemez;
+        diğer renkler <a asp-controller="Pricing" asp-action="Index">Fiyatlar</a>'daki renkli kâğıt / renkli zarf ücretiyle ücretlenir.
+        Silinen renk müşterilere gösterilmez; onu seçmiş mektuplar rengini korur.
+    </div>
+</div>
+
+<div class="row g-3">
+    @foreach (var s in sections)
+    {
+        var items = Model.Items.Where(c => c.Kind == s.Kind).ToList();
+        var isFormKind = Model.NewColor.Kind == s.Kind;
+        <div class="col-lg-6">
+            <div class="admin-card p-3 h-100">
+                <h2 class="h6 mb-2">@s.Title <span class="text-muted fw-normal">(@items.Count)</span></h2>
+
+                <form asp-action="Create" method="post" class="mb-3">
+                    <input type="hidden" name="NewColor.Kind" value="@s.Kind" />
+                    @if (isFormKind)
+                    {
+                        <div asp-validation-summary="All" class="text-danger small"></div>
+                    }
+                    <div class="row g-2 align-items-end">
+                        <div class="col">
+                            <label class="form-label small mb-1" for="name-@s.Kind">Yeni renk</label>
+                            <input id="name-@s.Kind" name="NewColor.Name" value="@(isFormKind ? Model.NewColor.Name : "")" maxlength="@LetterColorOption.NameMax"
+                                   class="form-control" placeholder="@s.Placeholder" required />
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label small mb-1" for="hex-@s.Kind">Renk</label>
+                            <input id="hex-@s.Kind" name="NewColor.Hex" type="color" value="@(isFormKind ? Model.NewColor.Hex : "#f4b6c6")"
+                                   class="form-control form-control-color" title="Renk seçin" />
+                        </div>
+                        <div class="col-auto" style="width:5.5rem">
+                            <label class="form-label small mb-1" for="sort-@s.Kind">Sıra</label>
+                            <input id="sort-@s.Kind" name="NewColor.SortOrder" type="number" min="0" max="9999"
+                                   value="@(isFormKind && Model.NewColor.SortOrder > 0 ? Model.NewColor.SortOrder : items.Count == 0 ? 0 : items.Max(c => c.SortOrder) + 1)" class="form-control" />
+                        </div>
+                        <div class="col-auto">
+                            <button class="btn btn-primary">+ Ekle</button>
+                        </div>
+                    </div>
+                </form>
+
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Renk</th><th style="width:5rem">Sıra</th><th class="text-end">İşlem</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in items)
+                        {
+                            var formId = $"color-{c.Id:N}";
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input form="@formId" name="hex" type="color" value="@c.Hex" class="form-control form-control-color form-control-sm" title="Renk" />
+                                        <input form="@formId" name="name" value="@c.Name" maxlength="@LetterColorOption.NameMax" class="form-control form-control-sm" style="min-width:7rem" required aria-label="Renk adı" />
+                                        @if (c.IsBase) { <span class="badge text-bg-light border" title="Standart (ücretsiz) renk">Standart</span> }
+                                    </div>
+                                </td>
+                                <td><input form="@formId" name="sortOrder" type="number" min="0" max="9999" value="@c.SortOrder" class="form-control form-control-sm" aria-label="Sıra" /></td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <form id="@formId" asp-action="Update" asp-route-id="@c.Id" method="post">
+                                            <button class="btn btn-sm btn-outline-secondary">Kaydet</button>
+                                        </form>
+                                        @if (!c.IsBase)
+                                        {
+                                            <form asp-action="Delete" asp-route-id="@c.Id" method="post" data-confirm="&quot;@c.Name&quot; rengi silinecek. Emin misiniz?" onsubmit="return confirm(this.dataset.confirm);">
+                                                <button class="btn btn-sm btn-outline-danger">Sil</button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

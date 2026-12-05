@@ -131,15 +131,34 @@ public sealed record Recipient
     }
 }
 
-/// <summary>Mektubun görünümü: kağıt, zarf, yazı tipi, mürekkep ve yazı boyutu.</summary>
-public sealed record LetterStyle(PaperColor Paper, EnvelopeColor Envelope, LetterFont Font, InkColor Ink,
-    TextSize Size = TextSize.Medium)
+/// <summary>
+/// Mektubun görünümü: kağıt ve zarf rengi (yönetimdeki <see cref="LetterColorOption"/> kodları), yazı tipi, mürekkep ve yazı boyutu.
+/// </summary>
+public sealed record LetterStyle
 {
-    public static LetterStyle Default { get; } =
-        new(PaperColor.White, EnvelopeColor.White, LetterFont.Serif, InkColor.Black);
+    public LetterStyle(string? paper, string? envelope, LetterFont font, InkColor ink, TextSize size = TextSize.Medium)
+    {
+        Paper = ColorCode(paper, "Kağıt rengi");
+        Envelope = ColorCode(envelope, "Zarf rengi");
+        Font = font;
+        Ink = ink;
+        Size = size;
+    }
 
-    public bool HasColoredPaper => Paper != PaperColor.White;
-    public bool HasColoredEnvelope => Envelope != EnvelopeColor.White;
+    public string Paper { get; init; }
+    public string Envelope { get; init; }
+    public LetterFont Font { get; init; }
+    public InkColor Ink { get; init; }
+    public TextSize Size { get; init; }
+
+    public static LetterStyle Default { get; } =
+        new(LetterColorOption.BaseCode, LetterColorOption.BaseCode, LetterFont.Serif, InkColor.Black);
+
+    public bool HasColoredPaper => Paper != LetterColorOption.BaseCode;
+    public bool HasColoredEnvelope => Envelope != LetterColorOption.BaseCode;
+
+    private static string ColorCode(string? code, string field) =>
+        string.IsNullOrWhiteSpace(code) ? LetterColorOption.BaseCode : Guard.Required(code, field, LetterColorOption.CodeMax);
 }
 
 /// <summary>Mektuba sürülen koku: katalogdaki kimliği ve o anki adı (anlık kopya).</summary>

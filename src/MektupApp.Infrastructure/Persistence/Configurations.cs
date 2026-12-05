@@ -60,8 +60,9 @@ internal sealed class LetterConfiguration : IEntityTypeConfiguration<Letter>
         });
         b.ComplexProperty(l => l.Style, s =>
         {
-            s.Property(x => x.Paper).HasColumnName("PaperColor").HasConversion<string>().HasMaxLength(20);
-            s.Property(x => x.Envelope).HasColumnName("EnvelopeColor").HasConversion<string>().HasMaxLength(20);
+            // Kağıt / zarf: Yönetim → Renkler'deki rengin kodu (başlangıç renklerinin kodları eski enum adlarıyla aynı).
+            s.Property(x => x.Paper).HasColumnName("PaperColor").HasMaxLength(LetterColorOption.CodeMax).IsRequired();
+            s.Property(x => x.Envelope).HasColumnName("EnvelopeColor").HasMaxLength(LetterColorOption.CodeMax).IsRequired();
             s.Property(x => x.Font).HasColumnName("Font").HasConversion<string>().HasMaxLength(20);
             s.Property(x => x.Ink).HasColumnName("InkColor").HasConversion<string>().HasMaxLength(20);
             s.Property(x => x.Size).HasColumnName("TextSize").HasConversion<string>().HasMaxLength(20);
@@ -90,6 +91,42 @@ internal sealed class LetterConfiguration : IEntityTypeConfiguration<Letter>
 
         b.HasMany(l => l.History).WithOne().HasForeignKey(h => h.LetterId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(l => l.History).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+    }
+}
+
+internal sealed class LetterColorOptionConfiguration : IEntityTypeConfiguration<LetterColorOption>
+{
+    public void Configure(EntityTypeBuilder<LetterColorOption> b)
+    {
+        b.ToTable("LetterColors");
+        b.HasKey(c => c.Id);
+        b.Property(c => c.Id).ValueGeneratedNever();
+        b.Ignore(c => c.DomainEvents);
+        b.Ignore(c => c.IsBase);
+        b.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+        b.Property(c => c.Code).HasMaxLength(LetterColorOption.CodeMax).IsRequired();
+        b.Property(c => c.Name).HasMaxLength(LetterColorOption.NameMax).IsRequired();
+        b.Property(c => c.Hex).HasMaxLength(7).IsRequired();
+        b.HasIndex(c => new { c.Kind, c.Code }).IsUnique();
+
+        // Başlangıç renkleri: kodları eski sabit listedeki adlar, böylece mevcut mektuplar aynen çözülür.
+        var at = new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Utc);
+        object Seed(int n, LetterColorKind kind, string code, string name, string hex) => new
+        {
+            Id = new Guid($"c0104000-0000-0000-0000-{n:D12}"), Kind = kind, Code = code, Name = name, Hex = hex,
+            SortOrder = n % 10, IsDeleted = false, CreatedAt = at, UpdatedAt = at
+        };
+        b.HasData(
+            Seed(1, LetterColorKind.Paper, "White", "Beyaz", "#ffffff"),
+            Seed(2, LetterColorKind.Paper, "Cream", "Krem", "#fbf3df"),
+            Seed(3, LetterColorKind.Paper, "Pink", "Pembe", "#fde4ea"),
+            Seed(4, LetterColorKind.Paper, "Blue", "Mavi", "#e3eefb"),
+            Seed(5, LetterColorKind.Paper, "Green", "Yeşil", "#e5f4e3"),
+            Seed(11, LetterColorKind.Envelope, "White", "Beyaz", "#ffffff"),
+            Seed(12, LetterColorKind.Envelope, "Kraft", "Kraft", "#d2b48c"),
+            Seed(13, LetterColorKind.Envelope, "Red", "Kırmızı", "#b8323f"),
+            Seed(14, LetterColorKind.Envelope, "Navy", "Lacivert", "#1f2f55"),
+            Seed(15, LetterColorKind.Envelope, "Pink", "Pembe", "#f4b6c6"));
     }
 }
 

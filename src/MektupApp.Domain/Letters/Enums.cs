@@ -21,24 +21,6 @@ public enum RecipientType
     [Display(Name = "Cezaevi")] Inmate = 2
 }
 
-public enum PaperColor
-{
-    [Display(Name = "Beyaz")] White = 0,
-    [Display(Name = "Krem")] Cream = 1,
-    [Display(Name = "Pembe")] Pink = 2,
-    [Display(Name = "Mavi")] Blue = 3,
-    [Display(Name = "Yeşil")] Green = 4
-}
-
-public enum EnvelopeColor
-{
-    [Display(Name = "Beyaz")] White = 0,
-    [Display(Name = "Kraft")] Kraft = 1,
-    [Display(Name = "Kırmızı")] Red = 2,
-    [Display(Name = "Lacivert")] Navy = 3,
-    [Display(Name = "Pembe")] Pink = 4
-}
-
 public enum LetterFont
 {
     [Display(Name = "Klasik")] Serif = 0,

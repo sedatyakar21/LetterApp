@@ -1,5 +1,6 @@
-@model LetterDetailsDto
+﻿@model LetterDetailsDto
+@inject MektupApp.Application.Letters.LetterColorService LetterColors
 @* Mektubun basılacağı halinin önizlemesi. Baskıda olduğu gibi altta gönderen imzası yoktur. *@
-<div class="paper paper-@Model.Style.Paper font-@Model.Style.Font ink-@Model.Style.Ink tsize-@Model.Style.Size">
+<div style="@MektupApp.Web.Infrastructure.LetterColorStyles.Paper((await LetterColors.CatalogAsync()).Paper(Model.Style.Paper))" class="paper font-@Model.Style.Font ink-@Model.Style.Ink tsize-@Model.Style.Size">
     <div class="paper-content">@Html.Raw(Model.ContentHtml)</div>
 </div>

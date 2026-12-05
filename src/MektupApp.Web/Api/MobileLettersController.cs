@@ -21,8 +21,9 @@ public sealed record LetterSaveRequest(
     string? RecipientDetail,
     AddressDto? RecipientAddress,
     string? Content,
-    PaperColor Paper,
-    EnvelopeColor Envelope,
+    /// <summary>Kağıt / zarf rengi kodu (yapılandırmadaki paperColors / envelopeColors "value" değeri).</summary>
+    string? Paper,
+    string? Envelope,
     LetterFont Font,
     InkColor Ink,
     Guid? ScentId,
@@ -383,7 +384,7 @@ public sealed class MobileLettersController(
 
         return new LetterApiDto(
             l.Id, l.SenderName, l.SenderAddress, l.RecipientName, l.RecipientType.ToString(), l.RecipientDetail, l.RecipientAddress,
-            l.Content, l.Style.Paper.ToString(), l.Style.Envelope.ToString(), l.Style.Font.ToString(), l.Style.Ink.ToString(),
+            l.Content, l.Style.Paper, l.Style.Envelope, l.Style.Font.ToString(), l.Style.Ink.ToString(),
             l.Scent is { } sc ? new ScentApiDto(sc.ScentId, sc.Name) : null,
             l.Postcards.Select(pc => new PostcardApiDto(pc.DesignId, pc.Title, pc.Category,
                 pc.DesignId is { } pcId ? MektupApp.Web.Controllers.PostcardsController.ImageUrl(Url, pcId) : null)).ToList(),

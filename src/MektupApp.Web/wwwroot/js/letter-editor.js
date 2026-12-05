@@ -149,12 +149,24 @@
     editor.addEventListener("drop", (e) => e.preventDefault());
 
     const enumNames = {
-        Paper: ["White", "Cream", "Pink", "Blue", "Green"],
-        Envelope: ["White", "Kraft", "Red", "Navy", "Pink"],
         Font: ["Serif", "Sans", "Handwriting"],
         Ink: ["Black", "Navy", "Burgundy"],
         Size: ["Small", "Medium", "Large"]
     };
+
+    // Kağıt / zarf renkleri Yönetim → Renkler'den: seçeneğin data-hex değeri (zarfta koyu / açık renk sınıfı data-class).
+    const selectedOption = (name) => field(name).selectedOptions[0];
+    function applyPaperColor(el) {
+        const hex = selectedOption("Paper")?.dataset.hex || "#ffffff";
+        el.style.setProperty("--paper-color", hex);
+        el.style.backgroundColor = hex;
+    }
+    function applyEnvelopeColor(el) {
+        const o = selectedOption("Envelope");
+        el.style.background = o?.dataset.hex || "#ffffff";
+        el.classList.remove("env-dark", "env-pale");
+        if (o?.dataset.class) el.classList.add(o.dataset.class);
+    }
 
     function swapClass(el, prefix, value) {
         [...el.classList].filter(c => c.startsWith(prefix)).forEach(c => el.classList.remove(c));
@@ -259,8 +271,8 @@
         if (cfg.documentCount > 0) lines.push([cfg.documentCount === 1 ? `Belge (${docPages} sayfa)` : `Belge × ${cfg.documentCount} (${docPages} sayfa)`, docPages * p.document]);
         const cards = selectedPostcards().length;
         if (cards > 0) lines.push([cards === 1 ? "Kartpostal" : `Kartpostal × ${cards}`, cards * p.postcard]);
-        if (field("Paper").value !== "0") lines.push(["Renkli kâğıt", p.coloredPaper]);
-        if (field("Envelope").value !== "0") lines.push(["Renkli zarf", p.coloredEnvelope]);
+        if (field("Paper").value !== "White") lines.push(["Renkli kâğıt", p.coloredPaper]);
+        if (field("Envelope").value !== "White") lines.push(["Renkli zarf", p.coloredEnvelope]);
         if (field("ScentId").value) lines.push(["Koku", p.scent]);
         return lines;
     }
@@ -328,14 +340,14 @@
         $("estimate").textContent = money(estimate(pages));
 
         const paper = $("paperPreview");
-        swapClass(paper, "paper-", enumNames.Paper[field("Paper").value]);
+        applyPaperColor(paper);
         swapClass(paper, "font-", enumNames.Font[field("Font").value]);
         swapClass(paper, "ink-", enumNames.Ink[field("Ink").value]);
         swapClass(paper, "tsize-", enumNames.Size[field("Size").value]);
-        swapClass($("envelopePreview"), "env-color-", enumNames.Envelope[field("Envelope").value]);
+        applyEnvelopeColor($("envelopePreview"));
 
         // Editörün kendisi de seçilen kâğıt rengi, yazı stili ve mürekkeple görünür.
-        swapClass(editor, "paper-", enumNames.Paper[field("Paper").value]);
+        applyPaperColor(editor);
         swapClass(editor, "font-", enumNames.Font[field("Font").value]);
         swapClass(editor, "ink-", enumNames.Ink[field("Ink").value]);
         swapClass(editor, "tsize-", enumNames.Size[field("Size").value]);

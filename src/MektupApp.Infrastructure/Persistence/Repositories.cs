@@ -59,6 +59,22 @@ internal sealed class WeightSettingsRepository(AppDbContext db) : IWeightSetting
     public void Add(WeightSettings settings) => db.Set<WeightSettings>().Add(settings);
 }
 
+internal sealed class LetterColorRepository(AppDbContext db) : ILetterColorRepository
+{
+    private DbSet<LetterColorOption> Set => db.Set<LetterColorOption>();
+
+    public Task<LetterColorOption?> GetAsync(Guid id, CancellationToken ct = default) => Set.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<LetterColorOption>> ListAllAsync(CancellationToken ct = default) =>
+        await Set.OrderBy(c => c.Kind).ThenBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(ct);
+
+    // SQL Server varsayılan harmanlaması büyük/küçük harf duyarsızdır.
+    public Task<bool> NameExistsAsync(LetterColorKind kind, string name, Guid? exceptId, CancellationToken ct = default) =>
+        Set.AnyAsync(c => c.Kind == kind && !c.IsDeleted && c.Name == name && c.Id != exceptId, ct);
+
+    public void Add(LetterColorOption color) => Set.Add(color);
+}
+
 internal sealed class ScentRepository(AppDbContext db) : MektupApp.Domain.Scents.IScentRepository
 {
     private DbSet<MektupApp.Domain.Scents.ScentOption> Set => db.Set<MektupApp.Domain.Scents.ScentOption>();

@@ -15,7 +15,8 @@ using Microsoft.Extensions.Options;
 
 namespace MektupApp.Web.Api;
 
-public sealed record OptionDto(string Value, string Label);
+/// <param name="Color">Kağıt / zarf renklerinde "#rrggbb" (uygulamadaki renk örneği ve önizleme için); diğerlerinde null.</param>
+public sealed record OptionDto(string Value, string Label, string? Color = null);
 
 public sealed record SupportDto(string? WhatsAppNumber, string? WhatsAppDisplay, string? Email, string? Hours);
 
@@ -76,6 +77,7 @@ public sealed class MobileContentController(
     MektupApp.Application.Postcards.PostcardService postcards,
     MektupApp.Application.Scents.ScentService scents,
     WeightService weights,
+    LetterColorService colors,
     IOptions<SupportOptions> support) : MobileApiController
 {
     /// <summary>Formdaki seçenekler, fiyatlar ve sınırlar. Uygulama açılışta bir kez okur.</summary>
@@ -84,9 +86,13 @@ public sealed class MobileContentController(
     {
         var s = support.Value;
         var prices = await pricing.GetCurrentAsync(ct);
+        // Kağıt / zarf renkleri Yönetim → Renkler'den (silinmemişler, sırasıyla); "Beyaz" standart ve ücretsizdir.
+        var palette = await colors.CatalogAsync(ct);
+        IReadOnlyList<OptionDto> ColorOptions(LetterColorKind kind) =>
+            palette.Choices(kind).Select(c => new OptionDto(c.Code, c.Name, c.Hex)).ToList();
         return new MobileConfigDto(
             prices,
-            Options<RecipientType>(), Options<PaperColor>(), Options<EnvelopeColor>(), Options<LetterFont>(),
+            Options<RecipientType>(), ColorOptions(LetterColorKind.Paper), ColorOptions(LetterColorKind.Envelope), Options<LetterFont>(),
             Options<InkColor>(),
             // Yönetim → Kokular'daki aktif kokular (sırasıyla); "Kokusuz" uygulamada ilk seçenektir.
             (await scents.ListActiveAsync(ct)).Select(s => new ScentApiDto(s.Id, s.Name)).ToList(),

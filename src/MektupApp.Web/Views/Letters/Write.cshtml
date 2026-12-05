@@ -1,5 +1,7 @@
-@model LetterFormViewModel
+﻿@model LetterFormViewModel
 @using MektupApp.Web.Controllers
+@using MektupApp.Web.Infrastructure
+@inject MektupApp.Application.Letters.LetterColorService LetterColors
 @{
     ViewData["Title"] = Model.Id is null ? "Mektup Yaz" : "Mektubu Düzenle";
     var prices = (PriceList)ViewBag.Prices;
@@ -12,6 +14,10 @@
         scents.Add(new(scentId, Model.ScentName, false, int.MaxValue));
     // Adımlar (mobil uygulamadakiyle aynı): mektup → ekstralar → bilgiler (alıcı ve gönderen) → kontrol → ödeme.
     var steps = new[] { "Mektup", "Ekstralar", "Bilgiler", "Kontrol", "Ödeme" };
+    // Kağıt / zarf renkleri Yönetim → Renkler'den; mektupta seçili olup sonradan silinen renk de listede kalır.
+    var palette = await LetterColors.CatalogAsync();
+    var paperColor = palette.Paper(Model.Paper);
+    var envelopeColor = palette.Envelope(Model.Envelope);
 }
 
 <div class="container py-4">
@@ -51,14 +57,24 @@
                                         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
                                         @Html.DisplayNameFor(m => m.Envelope) :
                                     </span>
-                                    <select asp-for="Envelope" asp-items="Html.GetEnumSelectList<EnvelopeColor>()" class="form-select"></select>
+                                    <select asp-for="Envelope" class="form-select">
+                                        @foreach (var c in palette.Choices(LetterColorKind.Envelope, Model.Envelope))
+                                        {
+                                            <option value="@c.Code" data-hex="@c.Hex" data-class="@LetterColorStyles.EnvelopeClass(c)">@c.Name</option>
+                                        }
+                                    </select>
                                 </label>
                                 <label class="editor-option" for="Paper">
                                     <span class="editor-option-label">
                                         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 2.5h8l4.5 4.5V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 12.5h7M8.5 16.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                                         @Html.DisplayNameFor(m => m.Paper) :
                                     </span>
-                                    <select asp-for="Paper" asp-items="Html.GetEnumSelectList<PaperColor>()" class="form-select"></select>
+                                    <select asp-for="Paper" class="form-select">
+                                        @foreach (var c in palette.Choices(LetterColorKind.Paper, Model.Paper))
+                                        {
+                                            <option value="@c.Code" data-hex="@c.Hex">@c.Name</option>
+                                        }
+                                    </select>
                                 </label>
                             </div>
                             @* Editör: araç çubuğunda yazı stili ve boyutu (tüm mektup), kalın / italik / altı çizili / renk / biçimi temizle
@@ -100,7 +116,7 @@
                                 <select asp-for="Ink" asp-items="Html.GetEnumSelectList<InkColor>()" class="d-none" tabindex="-1" aria-hidden="true"></select>
                                 <input type="hidden" asp-for="Content" />
                                 <input type="hidden" asp-for="ContentFormatted" />
-                                <div id="letterEditor" class="letter-textarea paper-@Model.Paper font-@Model.Font ink-@Model.Ink tsize-@Model.Size"
+                                <div id="letterEditor" style="@LetterColorStyles.Paper(paperColor)" class="letter-textarea font-@Model.Font ink-@Model.Ink tsize-@Model.Size"
                                      contenteditable="true" role="textbox" aria-multiline="true" aria-label="@Html.DisplayNameFor(m => m.Content)"
                                      data-placeholder="Sevgili ..., (emoji kullanabilirsiniz 😊)" aria-describedby="contentError" spellcheck="true"></div>
                             </div>
@@ -333,7 +349,7 @@
                             <div class="review-label">Zarf <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-goto-step="1">Düzenle</button></div>
                             @* Yönetim panelindeki zarf çıktısının aynısı (13×18 cm oranında): sol üst gönderen, sağ üst tahmini ağırlık
                                ve barkod alanı, sağ alt alıcı, sol alt aracı firma + logo. Zarf renginde gösterilir. *@
-                            <div class="env-preview env-color-@Model.Envelope mb-3" id="envelopePreview" aria-label="Zarf önizlemesi">
+                            <div class="env-preview @LetterColorStyles.EnvelopeClass(envelopeColor) mb-3" style="@LetterColorStyles.Envelope(envelopeColor)" id="envelopePreview" aria-label="Zarf önizlemesi">
                                 <div class="envp-from-col">
                                     <div class="envp-from">
                                         <div class="envp-caption">GÖNDEREN</div>
@@ -361,7 +377,7 @@
                             </div>
 
                             <div class="review-label">Mektup <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-goto-step="1">Düzenle</button></div>
-                            <div class="paper paper-@Model.Paper font-@Model.Font ink-@Model.Ink tsize-@Model.Size mb-3" id="paperPreview">
+                            <div class="paper font-@Model.Font ink-@Model.Ink tsize-@Model.Size mb-3" style="@LetterColorStyles.Paper(paperColor)" id="paperPreview">
                                 <div class="paper-content" id="pvContent"></div>
                             </div>
 

@@ -21,8 +21,10 @@ public sealed record SaveLetterCommand(
     string? RecipientDetail,
     AddressDto RecipientAddress,
     string? Content,
-    PaperColor Paper,
-    EnvelopeColor Envelope,
+    /// <summary>Kağıt rengi kodu (Yönetim → Renkler); boşsa beyaz.</summary>
+    string? Paper,
+    /// <summary>Zarf rengi kodu (Yönetim → Renkler); boşsa beyaz.</summary>
+    string? Envelope,
     LetterFont Font,
     InkColor Ink,
     Guid? ScentId,

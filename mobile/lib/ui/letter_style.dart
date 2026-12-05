@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../api/models.dart';
+
 /// Mektup önizlemesindeki renkler ve yazı stilleri (sitedeki site.css ile aynı).
 class LetterLook {
   static const paper = {
@@ -24,7 +26,13 @@ class LetterLook {
     'Burgundy': Color(0xFF7A1F33),
   };
 
-  static Color paperColor(String v) => paper[v] ?? Colors.white;
+  /// Yönetim → Renkler'den gelen renk (ayarlar okunduysa), yoksa yerleşik varsayılan.
+  static Color paperColor(String v) => _color(LetterPalette.paper(v)) ?? paper[v] ?? Colors.white;
+  static Color envelopeColor(String v) => _color(LetterPalette.envelope(v)) ?? envelope[v] ?? Colors.white;
+  static Color? _color(int? argb) => argb == null ? null : Color(argb);
+
+  /// Koyu zarf: üstündeki yazı beyaz (sitedeki env-dark ile aynı eşik).
+  static bool isDarkEnvelope(String v) => envelopeColor(v).computeLuminance() < 0.18;
   static Color inkColor(String v) => ink[v] ?? const Color(0xFF222222);
 
   /// Yazı boyutu çarpanı (sitedeki .tsize-* ile aynı): Küçük %85, Orta %100, Büyük %120.

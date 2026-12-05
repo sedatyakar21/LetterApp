@@ -794,6 +794,173 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.ToTable("Letters", (string)null);
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Letters.LetterColorOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Hex")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "Code")
+                        .IsUnique();
+
+                    b.ToTable("LetterColors", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000001"),
+                            Code = "White",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#ffffff",
+                            IsDeleted = false,
+                            Kind = "Paper",
+                            Name = "Beyaz",
+                            SortOrder = 1,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000002"),
+                            Code = "Cream",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#fbf3df",
+                            IsDeleted = false,
+                            Kind = "Paper",
+                            Name = "Krem",
+                            SortOrder = 2,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000003"),
+                            Code = "Pink",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#fde4ea",
+                            IsDeleted = false,
+                            Kind = "Paper",
+                            Name = "Pembe",
+                            SortOrder = 3,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000004"),
+                            Code = "Blue",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#e3eefb",
+                            IsDeleted = false,
+                            Kind = "Paper",
+                            Name = "Mavi",
+                            SortOrder = 4,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000005"),
+                            Code = "Green",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#e5f4e3",
+                            IsDeleted = false,
+                            Kind = "Paper",
+                            Name = "Yeşil",
+                            SortOrder = 5,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000011"),
+                            Code = "White",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#ffffff",
+                            IsDeleted = false,
+                            Kind = "Envelope",
+                            Name = "Beyaz",
+                            SortOrder = 1,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000012"),
+                            Code = "Kraft",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#d2b48c",
+                            IsDeleted = false,
+                            Kind = "Envelope",
+                            Name = "Kraft",
+                            SortOrder = 2,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000013"),
+                            Code = "Red",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#b8323f",
+                            IsDeleted = false,
+                            Kind = "Envelope",
+                            Name = "Kırmızı",
+                            SortOrder = 3,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000014"),
+                            Code = "Navy",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#1f2f55",
+                            IsDeleted = false,
+                            Kind = "Envelope",
+                            Name = "Lacivert",
+                            SortOrder = 4,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("c0104000-0000-0000-0000-000000000015"),
+                            Code = "Pink",
+                            CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Hex = "#f4b6c6",
+                            IsDeleted = false,
+                            Kind = "Envelope",
+                            Name = "Pembe",
+                            SortOrder = 5,
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("MektupApp.Domain.Letters.LetterDocument", b =>
                 {
                     b.Property<Guid>("Id")
