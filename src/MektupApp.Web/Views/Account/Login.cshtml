@@ -2,6 +2,7 @@
 @inject MektupApp.Application.Customers.PasswordResetService PasswordResets
 @{
     ViewData["Title"] = "Giriş Yap";
+    ViewData["NoIndex"] = true; // giriş formu arama sonuçlarında yer almaz (açıklaması yönetimden düzenlenebilir kalır)
     var resetOptions = await PasswordResets.GetOptionsAsync();
 }
 <div class="container py-4" style="max-width: 440px">
