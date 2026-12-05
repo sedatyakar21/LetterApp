@@ -330,6 +330,22 @@
                                 <span asp-validation-for="SenderName" class="text-danger small"></span>
                             </div>
                             <partial name="_AddressFields" model="new AddressFieldsModel(nameof(Model.SenderAddress), Model.SenderAddress)" />
+
+                            @* Postaya verileceği en erken gün (hafta içi 16:00'a kadar ödenen aynı gün); yalnızca bilgi, seçilmez. *@
+                            <div class="posting-date mt-3 pt-3 border-top">
+                                <label class="form-label small mb-1" for="postingDate">Postaya Verileceği Tarih :</label>
+                                <div class="input-group">
+                                    <span class="input-group-text" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="20" height="20"><rect x="3.5" y="5" width="17" height="15.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                                    </span>
+                                    <input type="text" class="form-control fw-semibold" id="postingDate" readonly tabindex="-1"
+                                           value="@PostingSchedule.EarliestPostingDate().ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))" />
+                                </div>
+                                <div class="small mt-1">
+                                    <span class="text-muted">↑ Yukarıdaki tarih mektubunuzun yola çıkabileceği en erken tarihtir.</span>
+                                    <span class="posting-date-warn">Bu tarih resmi tatile denk geliyorsa bir sonraki ilk iş gününde postaya verilecektir.</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="wizard-nav">
@@ -389,6 +405,21 @@
                                 <dt class="col-sm-3">Fotoğraflar</dt><dd class="col-sm-9"><div class="attach-list review-photos" id="rvPhotos" data-gallery>—</div></dd>
                                 <dt class="col-sm-3">Belgeler</dt><dd class="col-sm-9"><ul class="list-unstyled mb-0" id="rvDocuments"><li>—</li></ul></dd>
                             </dl>
+                            @* Adrese tahmini teslim: postaya verileceği en erken günden, aynı ilde 1, farklı ilde 2 iş günü sonra.
+                               Alıcı ve gönderen ili değişince letter-editor.js yeniden hesaplar. *@
+                            <div class="delivery-estimate mt-3 pt-3 border-top" id="deliveryEstimate"
+                                 data-today="@DateOnly.FromDateTime(MektupApp.Domain.Common.TurkeyTime.Now).ToString("yyyy-MM-dd")"
+                                 data-posting="@PostingSchedule.EarliestPostingDate().ToString("yyyy-MM-dd")"
+                                 data-same-city="@PostingSchedule.SameCityDeliveryDays" data-other-city="@PostingSchedule.OtherCityDeliveryDays">
+                                <div class="review-label mb-1">Adrese Tahmini Teslim Tarihi <span class="delivery-estimate-in" id="deliveryIn"></span></div>
+                                <div class="input-group">
+                                    <span class="input-group-text" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 7.5h11v9H3zM14 10.5h3.5L21 13.5v3h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17.5" cy="17.5" r="1.8" fill="currentColor"/></svg>
+                                    </span>
+                                    <input type="text" class="form-control fw-semibold" id="deliveryDate" readonly tabindex="-1" aria-label="Adrese tahmini teslim tarihi" />
+                                </div>
+                                <div class="small mt-1 delivery-estimate-note" id="deliveryNote"></div>
+                            </div>
                         </div>
                     </div>
                     <div class="wizard-nav">
@@ -493,10 +524,7 @@
                                 <strong id="estimate">—</strong>
                             </div>
                             <div class="text-muted small">Fotoğraf: <span id="photoCountText">@Model.PhotoCount</span> adet · Belge: <span id="documentCountText">@Model.DocumentCount</span> adet (<span id="documentPagesText">@Model.Documents.Sum(d => Math.Max(1, d.PageCount))</span> sayfa). Kesin tutar ödeme adımında gösterilir.</div>
-                            @* Mektup sekmesinde gizli: orada taslak "Devam et" ile kaydedilir. *@
-                            <div class="d-grid mt-3 d-none" id="saveDraftBox">
-                                <button type="submit" name="next" value="save" class="btn btn-outline-secondary">Taslak Kaydet</button>
-                            </div>
+                            <div class="same-day-note small mt-2">Saat 16:00'a kadar ödemesi tamamlanan mektuplar aynı gün PTT Kargo/APS Şubesine teslim edilir! 🕊️</div>
                         </div>
                     </div>
                 </div>

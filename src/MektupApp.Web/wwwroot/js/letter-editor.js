@@ -382,6 +382,25 @@
 
     const dash = () => { const s = document.createElement("span"); s.className = "text-muted"; s.textContent = "Yok"; return s; };
 
+    // Adrese tahmini teslim (domain'deki PostingSchedule ile aynı kural): postaya verileceği günden aynı ilde 1,
+    // farklı ilde 2 iş günü sonra (hafta sonları atlanır).
+    function renderDeliveryEstimate() {
+        const box = $("deliveryEstimate");
+        if (!box) return;
+        const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+        const sameCity = (valueOf("SenderAddress.City") || "").trim().toLocaleLowerCase("tr-TR");
+        const days = sameCity && sameCity === (valueOf("RecipientAddress.City") || "").trim().toLocaleLowerCase("tr-TR")
+            ? Number(box.dataset.sameCity) : Number(box.dataset.otherCity);
+        const date = parse(box.dataset.posting);
+        for (let i = 0; i < days; i++) {
+            do date.setDate(date.getDate() + 1); while (date.getDay() === 0 || date.getDay() === 6);
+        }
+        const inDays = Math.round((date - parse(box.dataset.today)) / 86400000);
+        $("deliveryDate").value = `${date.toLocaleDateString("tr-TR", { weekday: "long" })}, ${date.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}`;
+        $("deliveryIn").textContent = `(${inDays} gün sonra)`;
+        $("deliveryNote").textContent = `Bu bölgeye ortalama teslimat süresi ${days}. iş gününde gerçekleşmektedir.`;
+    }
+
     function renderReview() {
         if (!$("rvScent")) return;
         // Zarf: yönetim panelindeki zarf çıktısıyla aynı satırlar.
@@ -400,6 +419,7 @@
         $("pvRecipientLine").textContent = valueOf("RecipientAddress.Line");
         $("pvRecipientPlace").textContent = place("RecipientAddress");
         $("pvWeight").textContent = cfg.weights ? `${estimateWeight()} g` : "—";
+        renderDeliveryEstimate();
         // Ekstralar'da "Zarfa tarih eklensin" seçildiyse gönderen kutusunun altında yazılış tarihi.
         const dateOn = field("DateOnEnvelope")?.value === "true";
         $("pvDate")?.classList.toggle("d-none", !dateOn);
@@ -479,8 +499,6 @@
             t.classList.toggle("done", i < n);
             t.setAttribute("aria-selected", i === n ? "true" : "false");
         });
-        // Mektup sekmesinde "Taslak Kaydet" yok (taslak "Devam et" ile kaydedilir); Kontrol sekmesinde de gereksiz.
-        $("saveDraftBox").classList.toggle("d-none", n === 1 || n === 4);
         // Ödeme sekmesi iki sütunlu (kalemler + kart formu): sağdaki tahmini tutar kartı gizlenir, alan genişler.
         const paying = n === 5;
         $("wizardSide").classList.toggle("d-none", paying);
@@ -514,7 +532,7 @@
                 return true;
             } catch (e) {
                 draftStatus.className = "small text-danger";
-                draftStatus.textContent = `Taslak kaydedilemedi: ${e.message} Sonra "Taslak Kaydet" ile tekrar deneyebilirsiniz.`;
+                draftStatus.textContent = `Taslak kaydedilemedi: ${e.message} "Devam et" ile tekrar deneyebilirsiniz.`;
                 return false;
             } finally {
                 saving = null;

@@ -887,3 +887,18 @@ body.app-prompt-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .app-prompt, .app-prompt-sheet { transition: none; } }
 .app-badge.is-soon .app-badge-name { font-size: .95rem; }
 .app-promo { background: var(--surface-2); border: 1px solid var(--line); border-radius: 1rem; }
+
+/* Aynı gün postaya teslim bilgisi (ana sayfa ve mektup yazma ekranındaki tutar kartı). */
+.same-day-note { display: inline-block; padding: .35rem .75rem; border-radius: .5rem; background: rgba(46, 125, 50, .1); color: #1e5e24; font-weight: 600; }
+[data-bs-theme=dark] .same-day-note { background: rgba(129, 199, 132, .15); color: #a5d6a7; }
+
+/* Bilgiler sekmesi: postaya verileceği en erken tarih (salt okunur) ve resmi tatil uyarısı. */
+.posting-date .form-control[readonly] { background-color: var(--bs-tertiary-bg); }
+.posting-date-warn { color: #b26a00; }
+[data-bs-theme=dark] .posting-date-warn { color: #ffb74d; }
+
+/* Kontrol sekmesi: adrese tahmini teslim tarihi. */
+.delivery-estimate .form-control[readonly] { background-color: var(--bs-tertiary-bg); }
+.delivery-estimate-in { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--bs-body-color); }
+.delivery-estimate-note { color: #b26a00; font-weight: 600; }
+[data-bs-theme=dark] .delivery-estimate-note { color: #ffb74d; }
