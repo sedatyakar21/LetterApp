@@ -5,6 +5,7 @@ import '../../api/models.dart';
 import '../../state/session.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
+import '../site_menu.dart';
 
 class CampaignsScreen extends StatefulWidget {
   const CampaignsScreen({super.key});
@@ -33,32 +34,77 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Kampanyalar')),
+      appBar: SiteAppBar.brand(actions: const [SiteMenuButton()]),
       body: RefreshIndicator(
         onRefresh: _reload,
         child: AsyncView<List<CampaignCard>>(
           future: _future,
           onRetry: _reload,
           builder: (context, items) => items.isEmpty
-              ? ListView(children: const [
-                  SizedBox(height: 120),
-                  EmptyView(
-                      icon: Icons.local_offer_outlined,
-                      title: 'Şu an aktif kampanya yok',
-                      message: 'Yeni kampanyalar başladığında burada göreceksiniz.'),
+              ? ListView(children: [
+                  const _CampaignsHero(),
+                  const SizedBox(height: 40),
+                  const Text('🎈', textAlign: TextAlign.center, style: TextStyle(fontSize: 30)),
+                  const SizedBox(height: 8),
+                  Text('Şu an devam eden bir kampanya yok.',
+                      textAlign: TextAlign.center, style: TextStyle(color: Brand.ink, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text('Yeni kampanyalar başladığında burada göreceksiniz.',
+                        textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 13)),
+                  ),
                 ])
               : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => CampaignTile(
-                    campaign: items[i],
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => CampaignDetailScreen(slug: items[i].slug, title: items[i].title))),
-                  ),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  itemCount: items.length + 1,
+                  separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 16 : 12),
+                  itemBuilder: (context, i) => i == 0
+                      ? const _CampaignsHero()
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: CampaignTile(
+                            campaign: items[i - 1],
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => CampaignDetailScreen(slug: items[i - 1].slug, title: items[i - 1].title))),
+                          ),
+                        ),
                 ),
         ),
       ),
+    );
+  }
+}
+
+/// Web'deki kampanyalar sayfasının başlığı: "Güncel Kampanyalar", hafif renkli kağıt zemin.
+class _CampaignsHero extends StatelessWidget {
+  const _CampaignsHero();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0.7, -0.6),
+          radius: 1.2,
+          colors: [Color.alphaBlend(Brand.burgundy.withValues(alpha: 0.06), Brand.paper), Brand.paper],
+        ),
+        border: Border(bottom: BorderSide(color: Brand.line)),
+      ),
+      child: Column(children: [
+        Text.rich(
+          TextSpan(children: [
+            const TextSpan(text: 'Güncel '),
+            TextSpan(text: 'Kampanyalar', style: TextStyle(color: Brand.burgundy, fontStyle: FontStyle.italic)),
+          ]),
+          textAlign: TextAlign.center,
+          style: Brand.serif(size: 28, color: Brand.navy),
+        ),
+        const SizedBox(height: 8),
+        Text('Özel günlere özel fırsatlar. Mektubunuzu yazmak için güzel bir bahane.',
+            textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 16)),
+      ]),
     );
   }
 }
@@ -86,7 +132,7 @@ class CampaignTile extends StatelessWidget {
                 if (c.couponCode != null) _CouponPill(code: c.couponCode!),
               ]),
               const SizedBox(height: 8),
-              Text(c.title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Brand.navy)),
+              Text(c.title, style: Brand.serif(size: 18, color: Brand.navy)),
               const SizedBox(height: 4),
               Text(c.summary, style: TextStyle(color: Brand.ink)),
               const SizedBox(height: 8),
@@ -109,7 +155,7 @@ class CampaignDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: SiteAppBar(title: Text(title)),
       body: AsyncView<CampaignCard>(
         future: AppScope.read(context).api.campaign(slug),
         builder: (context, c) => ListView(padding: const EdgeInsets.all(16), children: [

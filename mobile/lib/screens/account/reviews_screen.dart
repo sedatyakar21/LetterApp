@@ -48,7 +48,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
   Widget build(BuildContext context) {
     final last = _last;
     return Scaffold(
-      appBar: AppBar(title: const Text('Müşteri Yorumları')),
+      appBar: SiteAppBar(title: const Text('Müşteri Yorumları')),
       body: last == null
           ? (_error != null ? ErrorView(message: _error!, onRetry: _loadMore) : const Center(child: CircularProgressIndicator()))
           : ListView(padding: const EdgeInsets.all(16), children: [

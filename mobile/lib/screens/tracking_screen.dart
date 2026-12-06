@@ -4,6 +4,7 @@ import '../api/models.dart';
 import '../state/session.dart';
 import '../ui/common.dart';
 import '../ui/theme.dart';
+import 'site_menu.dart';
 
 /// Gönderi takibi (giriş gerektirmez): PTT takip numarasıyla mektubun durumu.
 class TrackingScreen extends StatefulWidget {
@@ -51,31 +52,33 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Widget build(BuildContext context) {
     final r = _result;
     return Scaffold(
-      appBar: AppBar(title: const Text('Gönderi Takibi'), automaticallyImplyLeading: widget.standalone),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        SectionCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Mektubun takip numarasını girin', style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text('Takip numarası mektup postaya verildiğinde SMS / e-posta ile gönderilir.',
-                style: TextStyle(color: Brand.muted, fontSize: 13)),
-            const SizedBox(height: 12),
-            TextField(
+      // Giriş ekranından açıldığında geri okuyla, menüden açıldığında web'deki gibi logolu üst çubuk ve ☰ menü.
+      appBar: widget.standalone ? SiteAppBar(title: const Text('Gönderi Takibi')) : SiteAppBar.brand(actions: const [SiteMenuButton()]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 16), children: [
+        // Web'deki takip sayfası: başlık, yanında "Sorgula" butonu olan tek satırlık alan.
+        if (!widget.standalone) const PageHeading('Gönderi Takibi', padding: EdgeInsets.only(bottom: 14)),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: TextField(
               controller: _code,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),
-              decoration: const InputDecoration(hintText: 'Ör. RR123456789TR', prefixIcon: Icon(Icons.qr_code_2)),
+              decoration: const InputDecoration(hintText: 'Ör. RR123456789TR'),
             ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _busy ? null : _search,
-              child: _busy
-                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                  : const Text('Sorgula'),
-            ),
-          ]),
-        ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 50), padding: const EdgeInsets.symmetric(horizontal: 18)),
+            onPressed: _busy ? null : _search,
+            child: _busy
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                : const Text('Sorgula'),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text('Takip numarası mektup postaya verildiğinde SMS / e-posta ile gönderilir.',
+            style: TextStyle(color: Brand.muted, fontSize: 13)),
         if (_error != null) ...[
           const SizedBox(height: 16),
           EmptyView(icon: Icons.search_off, title: 'Bulunamadı', message: _error),

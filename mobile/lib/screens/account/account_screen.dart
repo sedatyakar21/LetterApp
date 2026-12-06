@@ -10,6 +10,7 @@ import '../counter/counter_screen.dart';
 import 'delete_account_screen.dart';
 import 'points_screen.dart';
 import 'reviews_screen.dart';
+import '../site_menu.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -46,17 +47,42 @@ class AccountScreen extends StatelessWidget {
     }
   }
 
-  /// E-posta / telefon satırı: onay bekleyen değişiklik varsa altında belirtilir; dokununca değiştirme penceresi açılır.
-  Widget _contactTile(BuildContext context, Me me,
-      {required String kind, required IconData icon, required String title, required String value}) {
+  /// Web'deki Hesabım kartının satırı: küçük gri etiket, altında değer; sağda isteğe bağlı buton.
+  Widget _infoRow(String label, String value, {String? note, Widget? action}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(color: Brand.muted, fontSize: 12)),
+            const SizedBox(height: 2),
+            Text(value, style: TextStyle(color: Brand.ink, fontSize: 15)),
+            if (note != null) Text(note, style: TextStyle(color: Brand.warnTitle, fontSize: 12)),
+          ]),
+        ),
+        ?action,
+      ]),
+    );
+  }
+
+  /// E-posta / telefon satırı: onay bekleyen değişiklik varsa altında belirtilir; "Değiştir" ile değiştirme penceresi açılır.
+  Widget _contactRow(BuildContext context, Me me, {required String kind, required String title, required String value}) {
     final pending = me.pending(kind == 'email' ? 'Email' : 'Phone');
-    return ListTile(
-      leading: Icon(icon, color: Brand.navy),
-      title: Text(title),
-      subtitle: Text(pending == null ? value : '$value\nOnay bekliyor: ${pending.destination}'),
-      isThreeLine: pending != null,
-      trailing: Text(pending == null ? 'Değiştir' : 'Kodu gir', style: TextStyle(color: Brand.burgundy, fontWeight: FontWeight.w600)),
-      onTap: () => showDialog<void>(context: context, builder: (_) => ContactChangeDialog(me: me, kind: kind)),
+    return _infoRow(
+      title,
+      value,
+      note: pending == null ? null : 'Onay bekliyor: ${pending.destination}',
+      action: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 34),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: Brand.burgundy,
+          side: BorderSide(color: Brand.burgundy),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        onPressed: () => showDialog<void>(context: context, builder: (_) => ContactChangeDialog(me: me, kind: kind)),
+        child: Text(pending == null ? '✏️ Değiştir' : 'Kodu gir'),
+      ),
     );
   }
 
@@ -69,26 +95,21 @@ class AccountScreen extends StatelessWidget {
     if (me == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Hesabım')),
+      appBar: SiteAppBar.brand(actions: const [SiteMenuButton()]),
       body: RefreshIndicator(
         onRefresh: () => session.refreshMe().catchError((_) {}),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          BrandHeader(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(me.fullName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(me.email, style: const TextStyle(color: Colors.white70)),
-              Text(me.phone, style: const TextStyle(color: Colors.white70)),
-              const SizedBox(height: 10),
-              Text('Üyelik: ${dateText(me.memberSince)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            ]),
-          ),
-          const SizedBox(height: 12),
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 16), children: [
+          const PageHeading('Hesabım'),
+          // Web'deki Hesabım kartı: ad, iletişim bilgileri (Değiştir), üyelik tarihi, referans no.
           Card(
             child: Column(children: [
-              _contactTile(context, me, kind: 'email', icon: Icons.mail_outline, title: 'E-posta', value: me.email),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              _contactTile(context, me, kind: 'phone', icon: Icons.phone_iphone, title: 'Cep telefonu', value: me.phone),
+              _infoRow('Ad Soyad', me.fullName),
+              const Divider(height: 1),
+              _contactRow(context, me, kind: 'email', title: 'E-posta', value: me.email),
+              const Divider(height: 1),
+              _contactRow(context, me, kind: 'phone', title: 'Cep Telefonu', value: me.phone),
+              const Divider(height: 1),
+              _infoRow('Üyelik tarihi', dateText(me.memberSince)),
             ]),
           ),
           const SizedBox(height: 12),
@@ -149,7 +170,7 @@ class AccountScreen extends StatelessWidget {
                 Row(children: [
                   Icon(Icons.dark_mode_outlined, color: Brand.navy),
                   const SizedBox(width: 12),
-                  const Text('Görünüm', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  Text('Görünüm', style: Brand.serif(size: 17, color: Brand.navy)),
                 ]),
                 const SizedBox(height: 10),
                 SegmentedButton<ThemeMode>(

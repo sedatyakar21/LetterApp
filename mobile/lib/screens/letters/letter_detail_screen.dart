@@ -272,7 +272,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
   Widget build(BuildContext context) {
     final l = _letter;
     return Scaffold(
-      appBar: AppBar(
+      appBar: SiteAppBar(
         title: Text(l?.recipientName ?? 'Mektup'),
         actions: [
           if (l != null && (l.canChangeAddress || l.canCancel || l.canDelete))

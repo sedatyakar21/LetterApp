@@ -66,7 +66,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Hesabımı Sil')),
+      appBar: SiteAppBar(title: const Text('Hesabımı Sil')),
       body: SafeArea(
         child: AsyncView<AccountDeletionInfo>(future: _info, onRetry: _reload, builder: (_, info) => _content(info)),
       ),

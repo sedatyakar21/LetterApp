@@ -13,6 +13,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Intl.defaultLocale = 'tr_TR';
   await initializeDateFormatting('tr_TR');
+  Brand.webFonts = true;
   final session = Session();
   runApp(BiMektupApp(session: session));
   session.start();
@@ -118,7 +119,7 @@ class _Splash extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const BrandLogo(width: 180),
+          const BrandWordmark(size: 30),
           const SizedBox(height: 32),
           const CircularProgressIndicator(),
         ]),

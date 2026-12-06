@@ -176,7 +176,7 @@ class _CounterEditScreenState extends State<CounterEditScreen> {
         : (s.date.isBefore(now) ? 'Seçtiğiniz tarih geçmişte; sayaç "Gün geldi!" gösterir. "Geçen süre"yi mi seçmek istersiniz?' : null);
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.initial == null ? 'Sayaç oluştur' : 'Sayacı düzenle')),
+      appBar: SiteAppBar(title: Text(widget.initial == null ? 'Sayaç oluştur' : 'Sayacı düzenle')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         // Canlı önizleme
         ClipRRect(

@@ -86,7 +86,7 @@ class _CounterScreenState extends State<CounterScreen> {
     if (s == null) {
       if (_error case final error?) {
         return Scaffold(
-          appBar: AppBar(title: const Text('Özlem Sayacı')),
+          appBar: SiteAppBar(title: const Text('Özlem Sayacı')),
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -269,7 +269,7 @@ class _EmptyCounter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Özlem Sayacı')),
+      appBar: SiteAppBar(title: const Text('Özlem Sayacı')),
       body: ListView(padding: const EdgeInsets.all(24), children: [
         const SizedBox(height: 40),
         const Text('❤️', textAlign: TextAlign.center, style: TextStyle(fontSize: 64)),

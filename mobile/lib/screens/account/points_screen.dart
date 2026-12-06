@@ -13,7 +13,7 @@ class PointsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = AppScope.read(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('MektupPuan')),
+      appBar: SiteAppBar(title: const Text('MektupPuan')),
       body: AsyncView<PointsInfo>(
         future: session.api.points(),
         builder: (context, p) => ListView(padding: const EdgeInsets.all(16), children: [

@@ -6,15 +6,16 @@ import '../../ui/common.dart';
 import '../../ui/theme.dart';
 import 'letter_detail_screen.dart';
 import 'letter_editor_screen.dart';
+import '../site_menu.dart';
 
 class LettersScreen extends StatefulWidget {
   const LettersScreen({super.key});
 
   @override
-  State<LettersScreen> createState() => _LettersScreenState();
+  State<LettersScreen> createState() => LettersScreenState();
 }
 
-class _LettersScreenState extends State<LettersScreen> {
+class LettersScreenState extends State<LettersScreen> {
   Future<List<LetterSummary>>? _future;
   int _version = -1;
 
@@ -42,7 +43,8 @@ class _LettersScreenState extends State<LettersScreen> {
         .push(MaterialPageRoute(builder: (_) => LetterDetailScreen(letterId: id, openCheckout: checkout)));
   }
 
-  Future<void> _write() => _afterEditor(
+  /// Yeni mektup (menüdeki "Mektup Yaz" de bunu çağırır).
+  Future<void> write() => _afterEditor(
       Navigator.of(context).push<EditorOutcome>(MaterialPageRoute(builder: (_) => const LetterEditorScreen())));
 
   /// Taslak doğrudan düzenleme ekranında açılır (ekstralar, fotoğraf / belge ve ödeme orada);
@@ -74,16 +76,18 @@ class _LettersScreenState extends State<LettersScreen> {
   @override
   Widget build(BuildContext context) {
     final me = AppScope.of(context).me;
+    // Web'deki Mektuplarım sayfası: başlık ve yanında "+ Yeni Mektup".
+    final heading = PageHeading(
+      'Mektuplarım',
+      subtitle: me == null ? null : 'Merhaba ${me.firstName} 👋',
+      action: FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 14)),
+        onPressed: write,
+        child: const Text('+ Yeni Mektup'),
+      ),
+    );
     return Scaffold(
-      appBar: AppBar(
-        title: Text(me == null ? 'Mektuplarım' : 'Merhaba ${me.firstName} 👋'),
-        actions: [IconButton(tooltip: 'Yenile', onPressed: _reload, icon: const Icon(Icons.refresh))],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _write,
-        icon: const Icon(Icons.edit_outlined),
-        label: const Text('Mektup Yaz'),
-      ),
+      appBar: SiteAppBar.brand(actions: const [SiteMenuButton()]),
       body: RefreshIndicator(
         onRefresh: _reload,
         child: AsyncView<List<LetterSummary>>(
@@ -91,23 +95,34 @@ class _LettersScreenState extends State<LettersScreen> {
           onRetry: _reload,
           builder: (context, letters) {
             if (letters.isEmpty) {
-              return ListView(children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.6,
-                  child: EmptyView(
-                    icon: Icons.drafts_outlined,
-                    title: 'Henüz mektubunuz yok',
-                    message: 'İlk mektubunuzu yazın; biz basıp zarflayalım ve kayıtlı postayla gönderelim.',
-                    action: FilledButton.icon(onPressed: _write, icon: const Icon(Icons.edit), label: const Text('Mektup Yaz')),
+              return ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: [
+                heading,
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+                    child: Column(children: [
+                      const Text('✉️', style: TextStyle(fontSize: 34)),
+                      const SizedBox(height: 12),
+                      Text('Henüz bir mektubunuz yok.', textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 16)),
+                      const SizedBox(height: 16),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                            foregroundColor: Brand.burgundy, side: BorderSide(color: Brand.burgundy)),
+                        onPressed: write,
+                        child: const Text('İlk mektubunu yaz'),
+                      ),
+                    ]),
                   ),
                 ),
               ]);
             }
             return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              itemCount: letters.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, i) => _LetterTile(letter: letters[i], onTap: () => _openLetter(letters[i])),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              itemCount: letters.length + 1,
+              separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 0 : 10),
+              itemBuilder: (context, i) => i == 0
+                  ? heading
+                  : _LetterTile(letter: letters[i - 1], onTap: () => _openLetter(letters[i - 1])),
             );
           },
         ),

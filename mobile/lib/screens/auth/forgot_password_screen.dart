@@ -104,7 +104,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Şifremi Unuttum')),
+      appBar: SiteAppBar(title: const Text('Şifremi Unuttum')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

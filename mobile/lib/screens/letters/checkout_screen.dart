@@ -137,7 +137,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final settings = AppScope.of(context).settings!;
     final q = _quote;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ödeme')),
+      appBar: SiteAppBar(title: const Text('Ödeme')),
       body: q == null
           ? AsyncView<Quote>(future: _future, onRetry: _load, builder: (_, _) => const SizedBox())
           : Stack(children: [

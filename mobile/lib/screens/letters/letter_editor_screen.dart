@@ -336,7 +336,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         if (await _confirmLeave() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: SiteAppBar(
           title: Text(widget.letter == null ? 'Mektup Yaz' : 'Mektubu Düzenle'),
           // Mektup adımında "Taslak kaydet" yok (taslak "Devam et" ile kaydedilir); Kontrol adımında da gereksiz.
           actions: [

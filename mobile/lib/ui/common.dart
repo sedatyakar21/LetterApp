@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../api/api_client.dart';
 import 'theme.dart';
@@ -43,26 +43,6 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
 }
 
 /// Yükleniyor / hata (tekrar dene) / içerik.
-/// Logo (lacivert-bordo çizgiler). Koyu modda okunabilmesi için açık "kağıt" zemin üzerinde gösterilir.
-class BrandLogo extends StatelessWidget {
-  const BrandLogo({super.key, this.height, this.width});
-  final double? height;
-  final double? width;
-
-  @override
-  Widget build(BuildContext context) {
-    final image = Image.asset('assets/images/logo.png', height: height, width: width);
-    if (!Brand.dark) return image;
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: const Color(0xFFF7F6F0), borderRadius: BorderRadius.circular(20)),
-        child: image,
-      ),
-    );
-  }
-}
-
 class AsyncView<T> extends StatelessWidget {
   const AsyncView({super.key, required this.future, required this.builder, this.onRetry});
   final Future<T>? future;
@@ -135,6 +115,140 @@ class EmptyView extends StatelessWidget {
   }
 }
 
+/// Web sitesinin üst menüsü gibi üst çubuk: krem zemin, altında lacivert→bordo şerit.
+/// [SiteAppBar.brand] sekme köklerinde başlık yerine logoyu gösterir.
+class SiteAppBar extends AppBar {
+  SiteAppBar({
+    super.key,
+    super.leading,
+    super.automaticallyImplyLeading,
+    super.title,
+    super.actions,
+    PreferredSizeWidget? bottom,
+  }) : super(bottom: _stripeUnder(bottom));
+
+  SiteAppBar.brand({super.key, super.actions})
+      : super(
+          title: const BrandWordmark(),
+          automaticallyImplyLeading: false,
+          titleSpacing: 16,
+          toolbarHeight: 60,
+          bottom: _stripeUnder(null),
+        );
+
+  static PreferredSizeWidget _stripeUnder(PreferredSizeWidget? bottom) => PreferredSize(
+        preferredSize: Size.fromHeight((bottom?.preferredSize.height ?? 0) + 3),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ?bottom,
+          const DecoratedBox(decoration: BoxDecoration(gradient: Brand.gradient), child: SizedBox(height: 3, width: double.infinity)),
+        ]),
+      );
+}
+
+/// Web sitesindeki marka: zarf-kalem işareti ve "BiMektubum" (Bi bordo italik, i'nin noktası kalp).
+class BrandWordmark extends StatelessWidget {
+  const BrandWordmark({super.key, this.size = 23});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Brand.serif(size: size, weight: FontWeight.w700, color: Brand.navy, height: 1);
+    final bi = style.copyWith(color: Brand.burgundy, fontStyle: FontStyle.italic);
+    Widget mark = Image.asset('assets/images/mark.png', height: size * 1.45);
+    // Koyu modda çizgiler kaybolmasın diye işaret açık zeminde.
+    if (Brand.dark) {
+      mark = Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: const Color(0xFFF7F6F0), borderRadius: BorderRadius.circular(6)),
+        child: mark,
+      );
+    }
+    return Semantics(
+      label: 'BiMektubum',
+      excludeSemantics: true,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        mark,
+        SizedBox(width: size * 0.4),
+        Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          // Noktasız ı'nın üstüne kalp (site.css .heart-i).
+          CustomPaint(foregroundPainter: _HeartDot(bi), child: Text('Bı', style: bi)),
+          Text('Mektubum', style: style),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// "Bı" yazısında ı'nın üstüne nokta yerine küçük kalp çizer. Ölçüm çizim anında yapılır (yazı tipi sonradan yüklenebilir).
+class _HeartDot extends CustomPainter {
+  _HeartDot(this.style);
+  final TextStyle style;
+
+  TextPainter _measure(String text, TextStyle s) => TextPainter(text: TextSpan(text: text, style: s), textDirection: TextDirection.ltr)..layout();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fontSize = style.fontSize ?? 20;
+    final b = _measure('B', style).width;
+    final i = _measure('ı', style).width;
+    final heart = _measure(
+      String.fromCharCode(Icons.favorite.codePoint),
+      TextStyle(fontFamily: Icons.favorite.fontFamily, fontSize: fontSize * 0.42, color: style.color, height: 1),
+    );
+    // İtalik ı yukarı doğru sağa yatık: kalp harfin üst ucuna denk gelsin.
+    heart.paint(canvas, Offset(b + i * 0.62 - heart.width / 2, -fontSize * 0.08));
+  }
+
+  @override
+  bool shouldRepaint(_HeartDot old) => old.style != style;
+}
+
+/// Web sayfalarındaki gibi Lora sayfa başlığı; sağında isteğe bağlı eylem butonu.
+class PageHeading extends StatelessWidget {
+  const PageHeading(this.title, {super.key, this.subtitle, this.action, this.padding = const EdgeInsets.fromLTRB(0, 4, 0, 16)});
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: Brand.serif(size: 25, color: Brand.navy, height: 1.2)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(subtitle!, style: TextStyle(color: Brand.muted)),
+            ],
+          ]),
+        ),
+        if (action != null) ...[const SizedBox(width: 12), action!],
+      ]),
+    );
+  }
+}
+
+/// Web formlarındaki gibi alanın üstünde duran etiket; sağında isteğe bağlı bağlantı.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        Expanded(child: Text(text, style: TextStyle(color: Brand.ink, fontSize: 15))),
+        ?trailing,
+      ]),
+    );
+  }
+}
+
 /// Başlıklı beyaz kart.
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, this.title, this.trailing, required this.child, this.padding = const EdgeInsets.all(16)});
@@ -157,7 +271,7 @@ class SectionCard extends StatelessWidget {
               spacing: 12,
               runSpacing: 2,
               children: [
-                Text(title!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Brand.navy)),
+                Text(title!, style: Brand.serif(size: 17, color: Brand.navy)),
                 ?trailing,
               ],
             ),

@@ -60,7 +60,7 @@ class _ConfirmEmailScreenState extends State<ConfirmEmailScreen> {
   Widget build(BuildContext context) {
     final t = _pending.expiresAt;
     return Scaffold(
-      appBar: AppBar(title: const Text('E-postanızı Onaylayın')),
+      appBar: SiteAppBar(title: const Text('E-postanızı Onaylayın')),
       body: SafeArea(
         child: Form(
           key: _form,

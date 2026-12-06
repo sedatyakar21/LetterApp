@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 /// Sitedeki marka renkleri (site.css). Zemine bağlı renkler (yazı, çizgi, kağıt, vurgu) koyu modda
 /// okunaklı karşılıklarına döner; [dark] uygulama kökünde temayla birlikte güncellenir.
 class Brand {
   /// Etkin tema koyu mu (kökteki tema seçiminden ayarlanır).
   static bool dark = false;
+
+  /// Başlıklarda web sitesindeki Lora yazı tipi kullanılsın mı. Yazı tipi Google Fonts'tan bir kez indirilip
+  /// önbelleğe alınır (web sitesiyle aynı kaynak); testlerde ağ olmadığı için kapalıdır ve sistemin serif yazısı kullanılır.
+  static bool webFonts = false;
+
+  /// Web sitesindeki başlık yazısı (site.css --font-serif: Lora).
+  static TextStyle serif({double? size, FontWeight weight = FontWeight.w600, Color? color, FontStyle? style, double? height}) {
+    final base = TextStyle(fontSize: size, fontWeight: weight, color: color, fontStyle: style, height: height);
+    return webFonts ? GoogleFonts.lora(textStyle: base) : base.copyWith(fontFamily: 'serif');
+  }
 
   // Sabit marka renkleri (logo, degrade, koyu zemin üstünde beyaz yazı).
   static const navyBase = Color(0xFF26304E);
@@ -53,63 +64,92 @@ ThemeData buildTheme(Brightness brightness) {
     error: dark ? const Color(0xFFF2B8B5) : const Color(0xFFB3261E),
   );
 
+  // Web sitesindeki Bootstrap ölçüleri: buton / alan köşesi .375rem, kart köşesi .75rem.
+  const radius = 6.0;
   OutlineInputBorder border(Color c, [double w = 1]) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
+      OutlineInputBorder(borderRadius: BorderRadius.circular(radius), borderSide: BorderSide(color: c, width: w));
+  final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+  final base = ThemeData(useMaterial3: true, brightness: brightness).textTheme;
+  final heading = Brand.serif(color: Brand.navy);
 
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: Brand.paper,
+    // Başlıklar web sitesindeki gibi lacivert Lora; gövde yazısı sistem yazısı.
+    textTheme: base.copyWith(
+      headlineLarge: base.headlineLarge?.merge(heading),
+      headlineMedium: base.headlineMedium?.merge(heading),
+      headlineSmall: base.headlineSmall?.merge(heading),
+      titleLarge: base.titleLarge?.merge(heading),
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: Brand.paper,
+      surfaceTintColor: Colors.transparent,
       foregroundColor: Brand.navy,
       elevation: 0,
-      scrolledUnderElevation: 1,
+      // Ayrımı üst çubuğun altındaki lacivert-bordo şerit yapar (SiteAppBar).
+      scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(color: Brand.navy, fontSize: 20, fontWeight: FontWeight.w700),
+      titleTextStyle: Brand.serif(size: 20, color: Brand.navy),
     ),
     cardTheme: CardThemeData(
       color: Brand.card,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Brand.line)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Brand.line)),
     ),
+    // Web'deki form alanları: beyaz kart içinde krem zeminli, ince çizgili kutu.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Brand.card,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      fillColor: Brand.paper,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       border: border(Brand.line),
       enabledBorder: border(Brand.line),
-      focusedBorder: border(Brand.burgundy, 1.6),
+      focusedBorder: border(Brand.burgundy.withValues(alpha: 0.7), 1.6),
       errorBorder: border(scheme.error),
       focusedErrorBorder: border(scheme.error, 1.6),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(64, 50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(64, 48),
+        shape: buttonShape,
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
+    // İkincil butonlar web'deki .btn-outline-secondary gibi lacivert çerçeveli.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 48),
+        minimumSize: const Size(64, 46),
         foregroundColor: Brand.navy,
-        side: BorderSide(color: Brand.line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: BorderSide(color: Brand.navy.withValues(alpha: 0.35)),
+        shape: buttonShape,
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Brand.burgundy)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Brand.burgundy, shape: buttonShape)),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(buttonShape),
+        side: WidgetStatePropertyAll(BorderSide(color: scheme.primary)),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? scheme.primary : Brand.card),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : Brand.burgundy),
+        iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : Brand.burgundy),
+      ),
+    ),
     chipTheme: ChipThemeData(
       side: BorderSide(color: Brand.line),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: buttonShape,
       selectedColor: Brand.burgundy.withValues(alpha: dark ? 0.22 : 0.12),
       checkmarkColor: Brand.burgundy,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Brand.card,
-      indicatorColor: Brand.burgundy.withValues(alpha: dark ? 0.22 : 0.12),
+      surfaceTintColor: Colors.transparent,
+      height: 66,
+      indicatorShape: buttonShape,
+      indicatorColor: Brand.burgundy.withValues(alpha: dark ? 0.22 : 0.10),
       labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
           fontSize: 12,
           fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
@@ -121,7 +161,11 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: scheme.primary,
       foregroundColor: Colors.white,
     ),
-    dialogTheme: DialogThemeData(backgroundColor: Brand.card),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Brand.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      titleTextStyle: Brand.serif(size: 20, color: Brand.navy),
+    ),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: Brand.card),
     dividerTheme: DividerThemeData(color: Brand.line, space: 1),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),

@@ -122,7 +122,7 @@ class _PaymentWebViewState extends State<PaymentWebView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: SiteAppBar(
         title: const Text('Güvenli Ödeme'),
         leading: IconButton(
           tooltip: 'Kapat',

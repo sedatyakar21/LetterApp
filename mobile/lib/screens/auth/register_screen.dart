@@ -99,7 +99,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final settings = AppScope.of(context).settings!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Üye Ol')),
+      appBar: SiteAppBar(title: const Text('Üye Ol')),
       body: SafeArea(
         child: Form(
           key: _form,

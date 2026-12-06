@@ -6,6 +6,7 @@ import '../../ui/theme.dart';
 import '../tracking_screen.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
+import '../site_menu.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -64,81 +65,89 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Web sitesindeki giriş sayfası: logolu üst çubuk, Lora başlık, etiketleri üstte duran alanlarla beyaz kart.
+    final link = TextStyle(color: Brand.navy, decoration: TextDecoration.underline, decorationColor: Brand.navy.withValues(alpha: 0.35));
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _form,
-                child: AutofillGroup(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const BrandLogo(height: 150),
-                    const SizedBox(height: 8),
-                    Text('Sevdiklerinize gerçek mektup gönderin',
-                        textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 15)),
-                    const SizedBox(height: 28),
-                    if (_error != null) ...[
-                      _ErrorBox(_error!),
-                      const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.mail_outline)),
-                      validator: (v) => (v ?? '').contains('@') ? null : 'Geçerli bir e-posta girin.',
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _obscure,
-                      autofillHints: const [AutofillHints.password],
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'Şifre',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip: _obscure ? 'Şifreyi göster' : 'Şifreyi gizle',
-                          icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                          onPressed: () => setState(() => _obscure = !_obscure),
+      appBar: SiteAppBar.brand(actions: const [SiteMenuButton()]),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Form(
+              key: _form,
+              child: AutofillGroup(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const PageHeading('Giriş Yap', subtitle: 'Sevdiklerinize kağıt kokan bir mektup gönderin.'),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (_error != null) ...[
+                          _ErrorBox(_error!),
+                          const SizedBox(height: 16),
+                        ],
+                        const FieldLabel('E-posta'),
+                        TextFormField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => (v ?? '').contains('@') ? null : 'Geçerli bir e-posta girin.',
                         ),
-                      ),
-                      validator: (v) => (v ?? '').isEmpty ? 'Şifre zorunludur.' : null,
+                        const SizedBox(height: 16),
+                        FieldLabel(
+                          'Şifre',
+                          trailing: GestureDetector(
+                            onTap: _busy ? null : _forgotPassword,
+                            child: Text('Şifremi unuttum', style: link.copyWith(fontSize: 14)),
+                          ),
+                        ),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: _obscure,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            suffixIcon: IconButton(
+                              tooltip: _obscure ? 'Şifreyi göster' : 'Şifreyi gizle',
+                              icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                              onPressed: () => setState(() => _obscure = !_obscure),
+                            ),
+                          ),
+                          validator: (v) => (v ?? '').isEmpty ? 'Şifre zorunludur.' : null,
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: _busy ? null : _submit,
+                          child: _busy
+                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                              : const Text('Giriş Yap'),
+                        ),
+                        const SizedBox(height: 14),
+                        Center(
+                          child: Wrap(alignment: WrapAlignment.center, children: [
+                            Text('Hesabın yok mu? ', style: TextStyle(color: Brand.ink)),
+                            GestureDetector(
+                              onTap: _busy
+                                  ? null
+                                  : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+                              child: Text('Ücretsiz kayıt ol', style: link),
+                            ),
+                          ]),
+                        ),
+                      ]),
                     ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _busy ? null : _forgotPassword,
-                        child: const Text('Şifremi unuttum'),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    FilledButton(
-                      onPressed: _busy ? null : _submit,
-                      child: _busy
-                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                          : const Text('Giriş Yap'),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                      child: const Text('Hesabınız yok mu? Üye olun'),
-                    ),
-                    const SizedBox(height: 24),
-                    TextButton.icon(
-                      onPressed: () => Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const TrackingScreen(standalone: true))),
-                      icon: const Icon(Icons.local_shipping_outlined),
-                      label: const Text('Gönderi takibi'),
-                    ),
-                  ]),
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => const TrackingScreen(standalone: true))),
+                    icon: const Icon(Icons.local_shipping_outlined),
+                    label: const Text('Gönderi Takibi'),
+                  ),
+                ]),
               ),
             ),
           ),

@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'account/account_screen.dart';
 import 'campaigns/campaigns_screen.dart';
 import 'letters/letters_screen.dart';
+import 'site_menu.dart';
 import 'tracking_screen.dart';
 
-/// Alt menülü ana ekran: Mektuplarım, Kampanyalar, Takip, Hesabım (özlem sayacı Hesabım'dan açılır).
+/// Ana ekran. Web sitesindeki gibi alt menü yok: sayfalar üst çubuktaki ☰ menüsünden ([SiteMenuButton]) seçilir.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -14,28 +15,34 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  final _letters = GlobalKey<LettersScreenState>();
+  ShellPage _page = ShellPage.letters;
+
+  void _select(ShellPage page) => setState(() => _page = page);
+
+  void _writeLetter() {
+    _select(ShellPage.letters);
+    _letters.currentState?.write();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(index: _index, children: const [
-        LettersScreen(),
-        CampaignsScreen(),
-        TrackingScreen(),
-        AccountScreen(),
-      ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.mail_outline), selectedIcon: Icon(Icons.mail), label: 'Mektuplarım'),
-          NavigationDestination(
-              icon: Icon(Icons.local_offer_outlined), selectedIcon: Icon(Icons.local_offer), label: 'Kampanyalar'),
-          NavigationDestination(
-              icon: Icon(Icons.local_shipping_outlined), selectedIcon: Icon(Icons.local_shipping), label: 'Takip'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Hesabım'),
-        ],
+    return ShellScope(
+      page: _page,
+      select: _select,
+      writeLetter: _writeLetter,
+      // Mektuplarım dışındaki bir sayfadayken geri tuşu önce Mektuplarım'a döner (web'de ana sayfa gibi).
+      child: PopScope(
+        canPop: _page == ShellPage.letters,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _select(ShellPage.letters);
+        },
+        child: IndexedStack(index: _page.index, children: [
+          LettersScreen(key: _letters),
+          const CampaignsScreen(),
+          const TrackingScreen(),
+          const AccountScreen(),
+        ]),
       ),
     );
   }
