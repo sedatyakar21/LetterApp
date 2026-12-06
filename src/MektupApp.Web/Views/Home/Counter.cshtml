@@ -1,0 +1,145 @@
+@inject MektupApp.Application.Seo.SeoService SeoSettingsForApps
+@{
+    ViewData["Title"] = "Özlem Sayacı";
+    ViewData["Description"] = "Ayrılık gününden bu yana geçen ya da kavuşmanıza kalan süreyi gün, saat, dakika ve saniye olarak sayın. Arka plana kendi fotoğrafınızı koyun; ücretsiz.";
+    var appSeo = await SeoSettingsForApps.GetAsync();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+
+<section class="container py-4" style="max-width: 960px">
+    <div class="text-center mb-3">
+        <h1 class="h3 section-title mb-1">❤️ Özlem Sayacı</h1>
+        <p class="text-muted mb-0">
+            Ayrılık gününden bu yana geçen ya da kavuşmanıza kalan süreyi saniye saniye takip edin.
+            Arka plana kendi fotoğrafınızı koyabilirsiniz.
+        </p>
+    </div>
+
+    @* Sayaç sahnesi (counter.js): üyelerin sayacı hesaplarında, ziyaretçilerinki bu tarayıcıda saklanır. JavaScript kapalıysa örnek sayaç görünür. *@
+    <div class="counter-stage" id="counterStage" data-signed-in="@(signedIn ? "true" : "false")"
+         data-api="@Url.Action("Get", "Counter")" data-api-save="@Url.Action("Save", "Counter")"
+         data-api-image="@Url.Action("SetImage", "Counter")" data-api-image-remove="@Url.Action("RemoveImage", "Counter")"
+         data-api-delete="@Url.Action("Delete", "Counter")">
+        <div class="counter-bg" id="counterBg"></div>
+        <div class="counter-tools">
+            <button type="button" class="counter-tool" id="counterFullscreen" title="Tam ekran" aria-label="Tam ekran">⛶</button>
+            <button type="button" class="counter-tool" id="counterEditBtn" title="Sayacı düzenle" aria-label="Sayacı düzenle"
+                    aria-controls="counterForm" aria-expanded="false">⚙️</button>
+        </div>
+        <div class="counter-face" aria-live="off">
+            <div class="counter-line"><span id="cTopEmoji">❤️</span> <span id="cTopText">Sensiz</span></div>
+            <div class="counter-units" id="cUnits">
+                <div class="counter-unit u-days"><span class="counter-num" id="cDays">0</span><span class="counter-label">Gün</span></div>
+                <div class="counter-unit u-hours"><span class="counter-num" id="cHours">00</span><span class="counter-label">Saat</span></div>
+                <div class="counter-unit u-minutes"><span class="counter-num" id="cMinutes">00</span><span class="counter-label">Dakika</span></div>
+                <div class="counter-unit u-seconds"><span class="counter-num" id="cSeconds">00</span><span class="counter-label">Saniye</span></div>
+            </div>
+            <div class="counter-done" id="cDone" hidden>Gün geldi! 🎉</div>
+            <div class="counter-line"><span id="cBottomText">Geçti</span> <span id="cBottomEmoji">😔</span></div>
+        </div>
+        <div class="counter-since" id="cSince"></div>
+    </div>
+
+    <div class="alert alert-light border small mt-2 mb-0 d-none" id="counterDemoNote">
+        Bu örnek bir sayaç. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-open-counter-form>Kendi sayacınızı oluşturun →</button>
+    </div>
+    @if (signedIn)
+    {
+        @* hidden özniteliği d-flex (!important) ile ezilmesin diye düzen içteki kutuda. *@
+        <div class="alert alert-info small mt-2 mb-0" id="counterLocalNote" hidden>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="me-auto">Bu sayaç yalnızca bu tarayıcıda kayıtlı. Hesabınıza kaydedin; mobil uygulamada da görünsün.</span>
+                <button type="button" class="btn btn-primary btn-sm" id="counterUpload">Hesabıma kaydet</button>
+            </div>
+        </div>
+        <div class="alert alert-danger small mt-2 mb-0" id="counterError" hidden></div>
+    }
+    else
+    {
+        <div class="alert alert-light border small mt-2 mb-0" id="counterLoginNote">
+            🔒 <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/sayac">Giriş yapın</a>, sayacınız hesabınıza kaydedilsin;
+            başka cihazlarda ve mobil uygulamada da görünsün. Giriş yapmadan oluşturduğunuz sayaç yalnızca bu tarayıcıda kalır.
+        </div>
+    }
+
+    <form class="card mt-3" id="counterForm" hidden autocomplete="off">
+        @Html.AntiForgeryToken()
+        <div class="card-body">
+            <h2 class="h5 mb-3">Sayacı düzenle</h2>
+            <div class="btn-group w-100 mb-1" role="group" aria-label="Sayaç türü">
+                <input type="radio" class="btn-check" name="mode" id="modeSince" value="since" checked />
+                <label class="btn btn-outline-primary" for="modeSince">⏮ Geçen süre</label>
+                <input type="radio" class="btn-check" name="mode" id="modeUntil" value="until" />
+                <label class="btn btn-outline-primary" for="modeUntil">⏳ Kalan süre</label>
+            </div>
+            <div class="form-text mb-3" id="modeHelp">Ayrılık gününden bu yana geçen süreyi sayar (ör. "Sensiz 120 gün geçti").</div>
+
+            <div class="row g-2 mb-1">
+                <div class="col-sm-7">
+                    <label class="form-label" for="cDate" id="cDateLabel">Başlangıç tarihi</label>
+                    <input type="date" class="form-control" id="cDate" required min="1950-01-01" max="2100-12-31" />
+                </div>
+                <div class="col-sm-5">
+                    <label class="form-label" for="cTime">Saat</label>
+                    <input type="time" class="form-control" id="cTime" value="00:00" />
+                </div>
+            </div>
+            <div class="form-text text-warning-emphasis mb-3" id="cDateWarn" hidden></div>
+
+            <div class="row g-2 mb-2">
+                <div class="col-3 col-sm-2">
+                    <label class="form-label" for="fTopEmoji">Emoji</label>
+                    <input class="form-control text-center fs-5" id="fTopEmoji" maxlength="8" />
+                </div>
+                <div class="col">
+                    <label class="form-label" for="fTopText">Üst yazı</label>
+                    <input class="form-control" id="fTopText" maxlength="30" placeholder="ör. Sensiz" />
+                </div>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-3 col-sm-2">
+                    <label class="form-label" for="fBottomEmoji">Emoji</label>
+                    <input class="form-control text-center fs-5" id="fBottomEmoji" maxlength="8" />
+                </div>
+                <div class="col">
+                    <label class="form-label" for="fBottomText">Alt yazı</label>
+                    <input class="form-control" id="fBottomText" maxlength="30" placeholder="ör. Geçti" />
+                </div>
+            </div>
+
+            <label class="form-label" for="fImage">Arka plan fotoğrafı</label>
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                <input type="file" class="form-control" id="fImage" accept="image/*" style="max-width: 22rem" />
+                <button type="button" class="btn btn-outline-secondary" id="fImageRemove" hidden>Fotoğrafı kaldır</button>
+            </div>
+            <div class="form-text mb-3">
+                @(signedIn
+                    ? "Fotoğrafınız hesabınıza kaydedilir ve yalnızca size gösterilir."
+                    : "Fotoğrafınız sunucuya yüklenmez; yalnızca bu tarayıcıda saklanır.")
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary px-4" id="fSave">Kaydet</button>
+                <button type="button" class="btn btn-outline-secondary" id="fCancel">Vazgeç</button>
+                <button type="button" class="btn btn-link text-danger ms-auto" id="fDelete" hidden>Sayacı sil</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="counter-cta text-center mt-4">
+        <p class="mb-2">Özlediğiniz kişiye bugün ne kadar özlediğinizi yazın. 💌</p>
+        <a class="btn btn-primary px-4" asp-controller="Letters" asp-action="Write">Ona Bir Mektup Yaz</a>
+        <div class="small text-muted mt-3">
+            @(signedIn ? "Sayacınız hesabınızla birlikte mobil uygulamada da görünür." : "Telefonunuzda her an yanınızda olsun diye")
+            @(appSeo.HasApps ? (signedIn ? "Uygulamayı indirin:" : "mobil uygulamamızda da var:") : (signedIn ? "Uygulamamız yakında yayında." : "yakında mobil uygulamamızda da olacak."))
+        </div>
+        @if (appSeo.HasApps)
+        {
+            <div class="d-flex justify-content-center mt-2"><partial name="_AppBadges" model="appSeo" /></div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/counter.js" asp-append-version="true"></script>
+}

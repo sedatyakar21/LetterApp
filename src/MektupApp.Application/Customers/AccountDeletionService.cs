@@ -1,5 +1,6 @@
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Notifications;
+using MektupApp.Domain.Counters;
 using MektupApp.Domain.Customers;
 using MektupApp.Domain.Letters;
 using MektupApp.Domain.Loyalty;
@@ -27,13 +28,14 @@ public sealed record AccountDeletionInfoDto(bool HasPassword, bool IsAdmin, IRea
 }
 
 /// <summary>
-/// Üyenin hesabını silmesi. Kişisel bilgiler, mektup metinleri, fotoğraf / belgeler, yorumlar ve bildirimler silinir;
+/// Üyenin hesabını silmesi. Kişisel bilgiler, mektup metinleri, fotoğraf / belgeler, özlem sayacı, yorumlar ve bildirimler silinir;
 /// sipariş ve ödeme kayıtları (alıcı / gönderen adresi ve tutarlar) yasal saklama için kalır. Geri alınamaz.
 /// </summary>
 public sealed class AccountDeletionService(
     ICustomerRepository customers,
     IAccountEraser eraser,
     ILoyaltyAccountRepository loyaltyAccounts,
+    ILoveCounterRepository counters,
     IPasswordHasher hasher,
     IFileStorage files,
     IEmailSender email,
@@ -78,6 +80,11 @@ public sealed class AccountDeletionService(
         if (await loyaltyAccounts.GetByCustomerAsync(customerId, ct) is { Balance: > 0 } account)
             account.Adjust(-account.Balance, "Hesap silindi.");
         await eraser.RemovePersonalRecordsAsync(customerId, address, ct);
+        if (await counters.GetByCustomerAsync(customerId, ct) is { } counter)
+        {
+            if (counter.ImageKey is not null) fileKeys.Add(counter.ImageKey);
+            counters.Remove(counter);
+        }
 
         customer.DeleteAccount(DateTime.UtcNow);
         while (await customers.ReferralCodeExistsAsync(customer.ReferralCode, ct)) customer.RegenerateReferralCode();

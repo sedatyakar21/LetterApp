@@ -128,7 +128,16 @@ class ApiClient {
     });
   }
 
-  Future<dynamic> _withAuth(Future<http.Response> Function() call) async {
+  /// Yetkili istekle dosya indirir (ör. sayaç fotoğrafı).
+  Future<List<int>> getBytes(String path) async {
+    final res = await _authed(() => _http.get(Uri.parse(absolute(path)), headers: authHeaders).timeout(const Duration(seconds: 60)));
+    if (res.statusCode >= 200 && res.statusCode < 300) return res.bodyBytes;
+    return _decode(res) as Never; // hata mesajıyla ApiException fırlatır
+  }
+
+  Future<dynamic> _withAuth(Future<http.Response> Function() call) async => _decode(await _authed(call));
+
+  Future<http.Response> _authed(Future<http.Response> Function() call) async {
     http.Response res;
     try {
       res = await call();
@@ -146,7 +155,7 @@ class ApiClient {
       await clearTokens();
       onSessionExpired?.call();
     }
-    return _decode(res);
+    return res;
   }
 
   /// Aynı anda gelen 401'ler için tek yenileme isteği yapılır.

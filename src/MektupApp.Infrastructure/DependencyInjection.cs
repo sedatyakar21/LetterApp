@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<ILoyaltyAccountRepository, LoyaltyAccountRepository>();
         services.AddScoped<ILoyaltySettingsRepository, LoyaltySettingsRepository>();
         services.AddScoped<MektupApp.Domain.Prisons.IPrisonRepository, PrisonRepository>();
+        services.AddScoped<MektupApp.Domain.Counters.ILoveCounterRepository, LoveCounterRepository>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         AddNotifications(services, config);

@@ -27,6 +27,10 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
     [HttpGet("iletisim")]
     public IActionResult Contact() => View();
 
+    /// <summary>Özlem sayacı: ayarlar ve arka plan fotoğrafı yalnızca ziyaretçinin tarayıcısında saklanır (sunucuya gönderilmez).</summary>
+    [HttpGet("sayac")]
+    public IActionResult Counter() => View();
+
     /// <summary>Eski adres (kayıt formu, mobil uygulama): yönetim panelinden girilen üyelik sözleşmesine yönlendirir.</summary>
     [HttpGet("uyelik-sozlesmesi")]
     public IActionResult Terms() =>
