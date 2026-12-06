@@ -109,17 +109,25 @@ class _CounterScreenState extends State<CounterScreen> {
           _Background(imagePath: s.imagePath),
           SafeArea(
             child: Column(children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: IconButton.filledTonal(
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  // Hesabım'dan açıldığında geri dönüş.
+                  if (Navigator.of(context).canPop())
+                    IconButton.filledTonal(
+                      tooltip: 'Geri',
+                      style: IconButton.styleFrom(backgroundColor: Colors.black26, foregroundColor: Colors.white),
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                  const Spacer(),
+                  IconButton.filledTonal(
                     tooltip: 'Sayacı düzenle',
                     style: IconButton.styleFrom(backgroundColor: Colors.black26, foregroundColor: Colors.white),
                     onPressed: _edit,
                     icon: const Icon(Icons.tune),
                   ),
-                ),
+                ]),
               ),
               Expanded(child: Center(child: SingleChildScrollView(child: CounterFace(settings: s, now: DateTime.now())))),
               Padding(

@@ -100,7 +100,6 @@
                             <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Letters" asp-action="Write">Mektup Yaz</a></li>
                         }
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Campaigns" asp-action="Index">Kampanyalar</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Counter">Sayaç</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Blog" asp-action="Index">Blog</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Reviews" asp-action="Index">Yorumlar</a></li>
                         <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Faq">S.S.S.</a></li>
@@ -119,6 +118,7 @@
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="Profile">👤 Hesabım</a></li>
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Points" asp-action="Index">🎁 Puanlarım</a></li>
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Letters" asp-action="Index">✉️ Mektuplarım</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Home" asp-action="Counter">❤️ Özlem Sayacı</a></li>
                                     @if (User.IsInRole("Admin"))
                                     {
                                         <li><a class="dropdown-item" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">⚙️ Yönetim Paneli</a></li>

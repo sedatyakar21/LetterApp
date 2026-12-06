@@ -6,6 +6,7 @@ import '../../api/models.dart';
 import '../../state/session.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
+import '../counter/counter_screen.dart';
 import 'delete_account_screen.dart';
 import 'points_screen.dart';
 import 'reviews_screen.dart';
@@ -99,6 +100,14 @@ class AccountScreen extends StatelessWidget {
                 subtitle: Text('${number(me.pointsBalance)} puan · ${money(me.pointsBalance * me.pointValue)} değerinde'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PointsScreen())),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: Icon(Icons.favorite_border, color: Brand.burgundy),
+                title: const Text('Özlem Sayacı'),
+                subtitle: const Text('Geçen ya da kavuşmanıza kalan süre'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CounterScreen())),
               ),
               const Divider(height: 1, indent: 16, endIndent: 16),
               ListTile(
