@@ -731,10 +731,12 @@
         pay.quote = q;
         pay.method = q.method;
         $("payRecipient").textContent = [field("RecipientName").value.trim(), addressText("RecipientAddress")].filter(Boolean).join(" — ");
-        $("payMethods").classList.toggle("d-none", !q.mobilePaymentAvailable && !q.bankTransferAvailable);
+        // Yönetimde açık olan yöntemler; tek yöntem açıksa seçim gösterilmez.
+        const available = { Card: q.cardPaymentAvailable !== false, Mobile: q.mobilePaymentAvailable, BankTransfer: q.bankTransferAvailable };
+        $("payMethods").classList.toggle("d-none", Object.values(available).filter(Boolean).length < 2);
         $("payMethods").querySelectorAll("[data-method]").forEach(b => {
             const m = b.dataset.method;
-            b.classList.toggle("d-none", (m === "Mobile" && !q.mobilePaymentAvailable) || (m === "BankTransfer" && !q.bankTransferAvailable));
+            b.classList.toggle("d-none", !available[m]);
             b.classList.toggle("btn-primary", m === q.method);
             b.classList.toggle("btn-outline-primary", m !== q.method);
         });
@@ -865,6 +867,7 @@
                 $("payFreeBox").classList.remove("d-none");
                 return;
             }
+            if (q.paymentBlocked) { payStatus("Şu an çevrimiçi ödeme alınamıyor. Lütfen daha sonra tekrar deneyin.", "danger"); return; }
             if (q.method === "BankTransfer") { payStatus(""); showBankTransfer(q); return; }
             const body = new FormData();
             body.append("method", pay.method);

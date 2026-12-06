@@ -92,10 +92,11 @@ class PaymentStepState extends State<PaymentStep> {
       if (!mounted) return;
       setState(() {
         _quote = q;
-        _method = q.method; // havale / mobil kapalıysa sunucu karta döner
+        _method = q.method; // seçilen yöntem kapalıysa sunucu açık olan ilk yönteme döner
       });
       // Ücretsiz veya havale: ödeme hemen başlatılmaz, müşteri düğmeyle siparişi tamamlar.
-      if (q.amountToPay <= 0 || q.method == 'BankTransfer') return;
+      // Hiçbir ödeme yöntemi açık değilse ödeme başlatılmaz (uyarı gösterilir).
+      if (q.amountToPay <= 0 || q.method == 'BankTransfer' || q.paymentBlocked) return;
       final r = await api.pay(widget.letterId,
           method: _method, usePoints: _usePoints, coupon: q.couponApplied ? q.couponCode : null);
       if (!mounted) return;
@@ -200,11 +201,12 @@ class PaymentStepState extends State<PaymentStep> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_busy) const LinearProgressIndicator(minHeight: 2),
       if (q != null) ...[
-        if (q.mobilePaymentAvailable || q.bankTransferAvailable) ...[
+        if (q.availableMethods.length > 1) ...[
           SegmentedButton<String>(
             showSelectedIcon: false,
             segments: [
-              const ButtonSegment(value: 'Card', icon: Icon(Icons.credit_card), label: Text('Kart')),
+              if (q.cardPaymentAvailable)
+                const ButtonSegment(value: 'Card', icon: Icon(Icons.credit_card), label: Text('Kart')),
               if (q.mobilePaymentAvailable)
                 const ButtonSegment(value: 'Mobile', icon: Icon(Icons.phone_iphone), label: Text('Mobil')),
               if (q.bankTransferAvailable)
@@ -348,6 +350,10 @@ class PaymentStepState extends State<PaymentStep> {
           label: Text(q.pointsUsed > 0 ? 'Puanla Öde ve Gönder' : 'Ücretsiz Gönder'),
         ),
       ]);
+    }
+    if (q.paymentBlocked) {
+      return Text('Şu an çevrimiçi ödeme alınamıyor. Lütfen daha sonra tekrar deneyin.',
+          style: TextStyle(color: Theme.of(context).colorScheme.error));
     }
     if (q.method == 'BankTransfer') {
       final b = q.bankAccount;

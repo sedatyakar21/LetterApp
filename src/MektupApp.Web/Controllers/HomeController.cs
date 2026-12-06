@@ -7,10 +7,21 @@ using Microsoft.AspNetCore.Mvc;
 namespace MektupApp.Web.Controllers;
 
 public class HomeController(PricingService pricing, MektupApp.Application.Blog.BlogService blog,
-    MektupApp.Application.Campaigns.CampaignService campaigns, MektupApp.Application.Reviews.ReviewService reviews) : Controller
+    MektupApp.Application.Campaigns.CampaignService campaigns, MektupApp.Application.Reviews.ReviewService reviews,
+    MektupApp.Application.Counters.CounterService counters) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken ct)
     {
+        // Üyenin özlem sayacı varsa ana sayfadaki görselin yerinde gösterilir (ziyaretçininki tarayıcıdan okunur).
+        if (User.ViewerId() is { } viewer && await counters.GetAsync(viewer, ct) is { } counter)
+            ViewBag.Counter = new
+            {
+                date = counter.Date,
+                mode = counter.Mode == MektupApp.Domain.Counters.CounterMode.Until ? "until" : "since",
+                top = counter.TopText, bottom = counter.BottomText,
+                topEmoji = counter.TopEmoji, bottomEmoji = counter.BottomEmoji,
+                image = counter.ImageVersion is null ? null : Url.Action("Image", "Counter", new { v = counter.ImageVersion })
+            };
         ViewBag.LatestPosts = await blog.LatestAsync(3, ct);
         ViewBag.ActiveCampaigns = (await campaigns.ListActiveAsync(User.ViewerId(), ct)).Take(3).ToList(); // üyeye özel olanlar en önde
         ViewBag.Reviews = (await reviews.ListApprovedAsync(1, 3, ct)).Items;

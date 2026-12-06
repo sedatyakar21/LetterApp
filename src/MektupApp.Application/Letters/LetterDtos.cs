@@ -182,8 +182,32 @@ public sealed record QuoteDto(
     public MektupApp.Domain.Campaigns.AppliedCampaign? MobileAppOffer { get; init; }
     public bool ShowMobileAppOffer => MobileAppOffer is { } o && o.Discount > CampaignDiscount;
     public decimal CampaignDiscount => Campaign?.Discount ?? 0;
+    /// <summary>Kart ile ödeme müşteriye sunuluyor mu (yönetim → Fiyatlar'da açık).</summary>
+    public bool CardPaymentAvailable { get; init; } = true;
     /// <summary>Havale / EFT müşteriye sunuluyor mu (yönetim panelinde açık ve hesap bilgileri tam).</summary>
     public bool BankTransferAvailable { get; init; }
+
+    public bool IsAvailable(PaymentMethod method) => method switch
+    {
+        PaymentMethod.Card => CardPaymentAvailable,
+        PaymentMethod.Mobile => MobilePaymentAvailable,
+        PaymentMethod.BankTransfer => BankTransferAvailable,
+        _ => false
+    };
+
+    /// <summary>Ekranda gösterilen sırayla açık ödeme yöntemleri (kart, mobil ödeme, havale / EFT).</summary>
+    public IReadOnlyList<PaymentMethod> AvailableMethods =>
+        [.. new[] { PaymentMethod.Card, PaymentMethod.Mobile, PaymentMethod.BankTransfer }.Where(IsAvailable)];
+
+    /// <summary>
+    /// İstenen yöntem kapalıysa geçilecek yöntem: önce kart, sonra havale / EFT, sonra mobil ödeme (farksız olanlar önce).
+    /// Hiçbiri açık değilse null (yalnızca tamamı puan / kampanyayla ödenen sipariş verilebilir).
+    /// </summary>
+    public PaymentMethod? FallbackMethod =>
+        new[] { PaymentMethod.Card, PaymentMethod.BankTransfer, PaymentMethod.Mobile }.Where(IsAvailable).Select(m => (PaymentMethod?)m).FirstOrDefault();
+
+    /// <summary>Ödenecek tutar varken seçili yöntem kapalı: ödeme başlatılamaz (hiçbir yöntem açık değil).</summary>
+    public bool PaymentBlocked => AmountToPay > 0 && !IsAvailable(Method);
     /// <summary>Havale / EFT indirim oranı (0,05 = %5).</summary>
     public decimal BankTransferRate { get; init; }
     /// <summary>Seçilen yöntem Havale / EFT ise uygulanan indirim (kampanyadan sonra, puandan önce).</summary>

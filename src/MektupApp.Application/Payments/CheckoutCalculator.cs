@@ -98,6 +98,7 @@ public sealed class CheckoutCalculator(
             MobileAppOffer = channel == CheckoutChannel.Web
                 ? CampaignDiscountPolicy.Best(current.Where(c => c.MobileAppOnly), cart, couponCode, today, who, CheckoutChannel.MobileApp)
                 : null,
+            CardPaymentAvailable = prices.CardPaymentEnabled,
             BankTransferAvailable = bank.IsAvailable,
             BankTransferRate = bank.DiscountRate,
             BankTransferDiscount = bankDiscount,

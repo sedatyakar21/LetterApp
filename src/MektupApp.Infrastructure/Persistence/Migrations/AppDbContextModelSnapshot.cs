@@ -1123,6 +1123,12 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                                 .HasColumnType("decimal(10,2)")
                                 .HasColumnName("BasePrice");
 
+                            b1.Property<bool>("CardPaymentEnabled")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("bit")
+                                .HasDefaultValue(true)
+                                .HasColumnName("CardPaymentEnabled");
+
                             b1.Property<decimal>("ColoredEnvelope")
                                 .HasPrecision(10, 2)
                                 .HasColumnType("decimal(10,2)")

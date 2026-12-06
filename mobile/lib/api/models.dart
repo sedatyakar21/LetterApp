@@ -610,6 +610,8 @@ class Quote {
         couponCode = j['couponCode'] as String?,
         couponApplied = j['couponApplied'] as bool,
         couponMessage = j['couponMessage'] as String?,
+        cardPaymentAvailable = j['cardPaymentAvailable'] as bool? ?? true,
+        paymentBlocked = j['paymentBlocked'] as bool? ?? false,
         bankTransferAvailable = j['bankTransferAvailable'] as bool? ?? false,
         bankTransferPercent = _d(j['bankTransferPercent'] ?? 0),
         bankTransferDiscount = _d(j['bankTransferDiscount'] ?? 0),
@@ -623,7 +625,17 @@ class Quote {
   final String? campaignTitle, couponCode, couponMessage;
   final bool usePoints, loyaltyEnabled, mobilePaymentAvailable, providerIsSimulation, couponApplied;
   final bool bankTransferAvailable;
+
+  /// Kart ile ödeme yönetimde açık mı; [paymentBlocked]: ödenecek tutar var ama açık ödeme yöntemi yok.
+  final bool cardPaymentAvailable, paymentBlocked;
   final double bankTransferPercent, bankTransferDiscount;
+
+  /// Ekranda gösterilecek (yönetimde açık) ödeme yöntemleri, sırasıyla.
+  List<String> get availableMethods => [
+        if (cardPaymentAvailable) 'Card',
+        if (mobilePaymentAvailable) 'Mobile',
+        if (bankTransferAvailable) 'BankTransfer',
+      ];
 
   /// KDV oranı (yüzde) ve indirimler sonrası tutara eklenen KDV; 0 ise kalem gösterilmez.
   final double vatPercent, vatAmount;

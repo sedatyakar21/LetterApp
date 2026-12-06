@@ -91,16 +91,21 @@ public sealed class PaymentService(
         if (letter.PaymentReference is { } previous && await payments.GetByMerchantOidAsync(previous, ct) is { IsPending: true } open)
             await CloseUnpaidAsync(open, letter, p => p.Expire("Yeni ödeme denemesi başlatıldı."), "Yeni ödeme denemesi başlatıldı.", ct);
         if (cmd.Method == PaymentMethod.Mobile && !provider.SupportsMobilePayment)
-            throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen kart ile ödeyin.");
+            throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen başka bir ödeme yöntemi seçin.");
         var bank = await bankTransfers.GetAsync(ct) ?? BankTransferSettings.CreateDefault();
         if (cmd.Method == PaymentMethod.BankTransfer && !bank.IsAvailable)
-            throw new AppException("Havale / EFT ile ödeme şu an kullanılamıyor. Lütfen kart ile ödeyin.");
+            throw new AppException("Havale / EFT ile ödeme şu an kullanılamıyor. Lütfen başka bir ödeme yöntemi seçin.");
 
         var customer = await customers.GetAsync(cmd.CustomerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
         var (quote, account) = await checkout.CalculateAsync(letter, cmd.Method, cmd.UsePoints, ct, cmd.CouponCode, cmd.Channel);
-        // Operatör farkı yönetimde 0 yapıldıysa mobil ödeme kapalıdır.
+        // Operatör farkı yönetimde 0 yapıldıysa mobil ödeme, Fiyatlar'da kapatıldıysa kart ödemesi kapalıdır.
+        // Tutarın tamamı puan / kampanyayla karşılanıyorsa yöntem önemli değildir (tahsilat yapılmaz).
         if (cmd.Method == PaymentMethod.Mobile && !quote.MobilePaymentAvailable)
-            throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen kart ile ödeyin.");
+            throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen başka bir ödeme yöntemi seçin.");
+        if (cmd.Method == PaymentMethod.Card && quote.AmountToPay > 0 && !quote.CardPaymentAvailable)
+            throw new AppException(quote.FallbackMethod is null
+                ? "Şu an çevrimiçi ödeme alınamıyor. Lütfen daha sonra tekrar deneyin."
+                : "Kart ile ödeme şu an kullanılamıyor. Lütfen başka bir ödeme yöntemi seçin.");
         // Kupon girilmiş ama artık geçerli değilse (süresi doldu vb.) müşteri farklı tutarla karşılaşmasın.
         if (quote.CouponCode is not null && !quote.CouponApplied)
             throw new AppException($"\"{quote.CouponCode}\" kupon kodu geçerli değil veya bu sipariş için kullanılamıyor.");

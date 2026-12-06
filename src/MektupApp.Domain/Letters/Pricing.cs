@@ -14,6 +14,8 @@ public sealed record PriceList
     public decimal ColoredPaper { get; init; } = 15m;
     public decimal ColoredEnvelope { get; init; } = 15m;
     public decimal Scent { get; init; } = 40m;
+    /// <summary>Kredi / banka kartıyla ödeme müşteriye sunulsun mu (yönetim → Fiyatlar). Kapalıysa kart ödemesi başlatılamaz.</summary>
+    public bool CardPaymentEnabled { get; init; } = true;
     public decimal MobilePaymentSurchargeRate { get; init; } = 0.30m;
     /// <summary>Operatör farkı 0 girildiyse mobil ödeme müşteriye sunulmaz.</summary>
     public bool MobilePaymentOffered => MobilePaymentSurchargeRate > 0;

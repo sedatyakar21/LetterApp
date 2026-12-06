@@ -19,11 +19,10 @@
         </div>
     </div>
 
-    @if (q.MobilePaymentAvailable || q.BankTransferAvailable)
+    @if (q.AvailableMethods.Count > 1)
     {
         <div class="btn-group w-100 mb-3" role="group" aria-label="Ödeme yöntemi">
-            @foreach (var m in Enum.GetValues<PaymentMethod>().Where(m => (m != PaymentMethod.Mobile || q.MobilePaymentAvailable)
-                         && (m != PaymentMethod.BankTransfer || q.BankTransferAvailable)))
+            @foreach (var m in q.AvailableMethods)
             {
                 <a class="btn @(q.Method == m ? "btn-primary" : "btn-outline-primary")"
                    asp-action="Checkout" asp-route-id="@l.Id" asp-route-method="@m" asp-route-usePoints="@q.UsePoints" asp-route-kupon="@coupon">@m.DisplayName()</a>
@@ -162,7 +161,11 @@
         </div>
     }
 
-    @if (q.AmountToPay > 0 && q.Method == PaymentMethod.BankTransfer)
+    @if (q.PaymentBlocked)
+    {
+        <div class="alert alert-warning small">Şu an çevrimiçi ödeme alınamıyor. Lütfen daha sonra tekrar deneyin.</div>
+    }
+    else if (q.AmountToPay > 0 && q.Method == PaymentMethod.BankTransfer)
     {
         <div class="small text-muted mb-3">🏦 Siparişi oluşturduktan sonra hesap bilgilerimiz ve sipariş numaranız gösterilir; havale hesabımıza geçince mektubunuz basıma alınır.</div>
     }
@@ -193,7 +196,7 @@
         <input type="hidden" name="method" value="@q.Method" />
         <input type="hidden" name="usePoints" value="@(q.UsePoints ? "true" : "false")" />
         @if (coupon is not null) { <input type="hidden" name="coupon" value="@coupon" /> }
-        <button type="submit" class="btn btn-primary btn-lg w-100">
+        <button type="submit" class="btn btn-primary btn-lg w-100" disabled="@q.PaymentBlocked">
             @(q.AmountToPay > 0 && q.Method == PaymentMethod.BankTransfer ? "Havale ile Siparişi Oluştur"
               : q.AmountToPay > 0 ? $"{new Money(q.AmountToPay)} Ödemeye Geç"
               : q.PointsUsed > 0 ? "Puanla Öde ve Gönder" : "Ücretsiz Gönder")

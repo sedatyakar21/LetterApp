@@ -125,6 +125,9 @@ public sealed class PricingFormViewModel
     [Display(Name = "Koku")]
     public decimal Scent { get; set; }
 
+    [Display(Name = "Kart ile ödeme")]
+    public bool CardPaymentEnabled { get; set; } = true;
+
     [Range(0, 100, ErrorMessage = "0 ile 100 arasında bir oran girin.")]
     [Display(Name = "Mobil ödeme farkı (%)")]
     public decimal MobileSurchargePercent { get; set; }
@@ -146,6 +149,7 @@ public sealed class PricingFormViewModel
         ColoredPaper = ColoredPaper,
         ColoredEnvelope = ColoredEnvelope,
         Scent = Scent,
+        CardPaymentEnabled = CardPaymentEnabled,
         MobilePaymentSurchargeRate = MobileSurchargePercent / 100m,
         VatRate = VatPercent / 100m
     };
@@ -160,6 +164,7 @@ public sealed class PricingFormViewModel
         ColoredPaper = p.ColoredPaper,
         ColoredEnvelope = p.ColoredEnvelope,
         Scent = p.Scent,
+        CardPaymentEnabled = p.CardPaymentEnabled,
         MobileSurchargePercent = p.MobilePaymentSurchargeRate * 100m,
         VatPercent = p.VatRate * 100m,
         UpdatedAt = updatedAt == DateTime.MinValue ? null : updatedAt,

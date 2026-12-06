@@ -522,7 +522,8 @@
                     <div class="card">
                         <div class="card-body">
                             <div class="d-flex justify-content-between">
-                                <span>Tahmini tutar <span class="text-muted small">(kart ile@(prices.VatRate > 0 ? ", KDV dahil" : ""))</span></span>
+                                <span>Tahmini tutar @{ var estimateNote = string.Join(", ", new[] { prices.CardPaymentEnabled ? "kart ile" : null, prices.VatRate > 0 ? "KDV dahil" : null }.OfType<string>()); }
+                                @if (estimateNote.Length > 0) { <span class="text-muted small">(@estimateNote)</span> }</span>
                                 <strong id="estimate">—</strong>
                             </div>
                             <div class="text-muted small">Fotoğraf: <span id="photoCountText">@Model.PhotoCount</span> adet · Belge: <span id="documentCountText">@Model.DocumentCount</span> adet (<span id="documentPagesText">@Model.Documents.Sum(d => Math.Max(1, d.PageCount))</span> sayfa). Kesin tutar ödeme adımında gösterilir.</div>

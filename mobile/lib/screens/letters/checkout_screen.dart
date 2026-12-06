@@ -41,7 +41,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         .api
         .quote(widget.letterId, method: _method, usePoints: _usePoints, coupon: _appliedCoupon);
     f.then((q) {
-      if (mounted) setState(() => _quote = q);
+      // Seçilen yöntem yönetimde kapalıysa sunucu açık olan ilk yönteme döner.
+      if (mounted) {
+        setState(() {
+          _quote = q;
+          _method = q.method;
+        });
+      }
     }).catchError((Object e) {
       // İlk yüklemede hata AsyncView'da görünür; sonraki güncellemelerde mesaj gösterilir.
       if (mounted && _quote != null) showMessage(context, errorText(e), error: true);
@@ -77,6 +83,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       session.lettersChanged();
       if (!mounted) return;
       if (r.completed) return _done(true);
+      // Havale / EFT: ödeme formu yok; hesap bilgileri mektup detayında gösterilir.
+      if (r.formUrl == null && !r.simulation) {
+        showMessage(context, 'Siparişiniz oluşturuldu. Havale / EFT bilgileri mektup detayında.');
+        Navigator.of(context).pop(true);
+        return;
+      }
 
       final (outcome, reason) = await PaymentFlow.complete(context,
           merchantOid: r.merchantOid,
@@ -155,17 +167,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ]),
                     ),
                   ),
+                if (q.paymentBlocked)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text('Şu an çevrimiçi ödeme alınamıyor. Lütfen daha sonra tekrar deneyin.',
+                        style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600)),
+                  ),
+                if (q.availableMethods.length > 1) ...[
                 SectionCard(
                   title: 'Ödeme yöntemi',
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     SegmentedButton<String>(
+                      showSelectedIcon: false,
                       segments: [
-                        const ButtonSegment(value: 'Card', icon: Icon(Icons.credit_card), label: Text('Kart')),
-                        ButtonSegment(
-                            value: 'Mobile',
-                            icon: const Icon(Icons.phone_iphone),
-                            label: const Text('Mobil ödeme'),
-                            enabled: q.mobilePaymentAvailable),
+                        if (q.cardPaymentAvailable)
+                          const ButtonSegment(value: 'Card', icon: Icon(Icons.credit_card), label: Text('Kart')),
+                        if (q.mobilePaymentAvailable)
+                          const ButtonSegment(value: 'Mobile', icon: Icon(Icons.phone_iphone), label: Text('Mobil')),
+                        if (q.bankTransferAvailable)
+                          const ButtonSegment(
+                              value: 'BankTransfer', icon: Icon(Icons.account_balance_outlined), label: Text('Havale')),
                       ],
                       selected: {_method},
                       onSelectionChanged: (v) {
@@ -183,6 +204,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ]),
                 ),
                 const SizedBox(height: 12),
+                ],
                 if (q.loyaltyEnabled || q.pointsBalance > 0) ...[
                   SectionCard(
                     child: SwitchListTile(
@@ -264,11 +286,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: FilledButton.icon(
-                  onPressed: _paying ? null : _pay,
+                  onPressed: _paying || q.paymentBlocked ? null : _pay,
                   icon: _paying
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : Icon(q.amountToPay == 0 ? Icons.send : Icons.lock_outline),
-                  label: Text(q.amountToPay == 0 ? 'Ücretsiz Gönder' : '${money(q.amountToPay)} Öde'),
+                  label: Text(q.amountToPay == 0
+                      ? 'Ücretsiz Gönder'
+                      : q.method == 'BankTransfer'
+                          ? 'Havale ile Siparişi Oluştur'
+                          : '${money(q.amountToPay)} Öde'),
                 ),
               ),
             ),

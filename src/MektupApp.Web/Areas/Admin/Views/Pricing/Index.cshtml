@@ -35,6 +35,17 @@
     }
 
     <div class="row g-2 align-items-center mb-3">
+        <label asp-for="CardPaymentEnabled" class="col-sm-7 col-form-label"></label>
+        <div class="col-sm-5">
+            <div class="form-check form-switch mt-1">
+                <input asp-for="CardPaymentEnabled" class="form-check-input" role="switch" />
+                <label asp-for="CardPaymentEnabled" class="form-check-label">Müşteriye sunulsun</label>
+            </div>
+            <div class="form-text">Kapatılırsa ödeme ekranında kart seçeneği gösterilmez ve kartla ödeme başlatılamaz (web ve mobil uygulama).</div>
+        </div>
+    </div>
+
+    <div class="row g-2 align-items-center mb-3">
         <label asp-for="MobileSurchargePercent" class="col-sm-7 col-form-label"></label>
         <div class="col-sm-5">
             <div class="input-group">

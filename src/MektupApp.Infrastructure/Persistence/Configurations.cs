@@ -312,6 +312,8 @@ internal sealed class PricingSettingsConfiguration : IEntityTypeConfiguration<Pr
             p.Property(x => x.ColoredEnvelope).HasColumnName("ColoredEnvelope").HasPrecision(10, 2);
             p.Property(x => x.Scent).HasColumnName("Scent").HasPrecision(10, 2);
             p.Property(x => x.MobilePaymentSurchargeRate).HasColumnName("MobilePaymentSurchargeRate").HasPrecision(5, 4);
+            // Var olan kayıtta kart ödemesi açık başlar. Sentinel true: yeni kayıtta "false" da yazılır (varsayılana düşmez).
+            p.Property(x => x.CardPaymentEnabled).HasColumnName("CardPaymentEnabled").HasDefaultValue(true).HasSentinel(true);
             p.Property(x => x.VatRate).HasColumnName("VatRate").HasPrecision(5, 4);
         });
     }

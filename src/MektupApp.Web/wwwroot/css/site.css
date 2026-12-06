@@ -924,6 +924,17 @@ body.app-prompt-open { overflow: hidden; }
 .counter-tool:hover, .counter-tool:focus-visible { background: rgba(0,0,0,.5); }
 .counter-tool[hidden] { display: none; }
 
+/* Ana sayfa: kullanıcının sayacı logo görselinin yerinde (home-counter.js). */
+.home-counter { min-height: 22rem; color: #fff; box-shadow: 0 12px 32px rgba(38, 48, 78, .25); transition: transform .2s; }
+.home-counter:hover { color: #fff; transform: translateY(-2px); }
+.home-counter[hidden], .hero-art[hidden] { display: none; }
+.home-counter .counter-face { padding: 2rem 1rem; }
+.home-counter .counter-line { font-size: clamp(2rem, 4.5vw, 3rem); }
+.home-counter .u-days .counter-num { font-size: clamp(3.2rem, 8vw, 5rem); }
+.home-counter .u-hours .counter-num { font-size: clamp(2.4rem, 6vw, 3.6rem); }
+.home-counter .u-minutes .counter-num { font-size: clamp(1.9rem, 4.6vw, 2.7rem); }
+.home-counter .u-seconds .counter-num { font-size: clamp(1.5rem, 3.6vw, 2.1rem); }
+
 /* Uygulamaya özel indirim duyurusu: Android penceresi, ana sayfa uygulama bölümü, web ödeme ekranı. */
 .app-prompt-offer, .app-offer-tag, .app-offer-note {
     border-radius: .5rem; background: rgba(139, 30, 52, .08); color: #8b1e34; border: 1px dashed rgba(139, 30, 52, .35);

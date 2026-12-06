@@ -139,6 +139,10 @@ public sealed record QuoteApiDto(
     decimal BankTransferDiscount = 0,
     BankAccountApiDto? BankAccount = null)
 {
+    /// <summary>Kart ile ödeme açık mı (yönetim → Fiyatlar).</summary>
+    public bool CardPaymentAvailable { get; init; } = true;
+    /// <summary>Ödenecek tutar var ama açık ödeme yöntemi yok: ödeme başlatılamaz.</summary>
+    public bool PaymentBlocked { get; init; }
     /// <summary>KDV oranı (yüzde); 0 ise KDV kalemi yok.</summary>
     public decimal VatPercent { get; init; }
     /// <summary>İndirimler sonrası tutara eklenen KDV (ayrı kalem).</summary>
@@ -288,8 +292,9 @@ public sealed class MobileLettersController(
     {
         // Uygulamadan yapılan ödeme: uygulamaya özel kampanyalar da uygulanır.
         var q = await letters.GetQuoteAsync(id, CustomerId, method, usePoints, ct, coupon, CheckoutChannel.MobileApp);
-        if (q.Method == PaymentMethod.BankTransfer && !q.BankTransferAvailable)
-            q = await letters.GetQuoteAsync(id, CustomerId, PaymentMethod.Card, usePoints, ct, coupon, CheckoutChannel.MobileApp);
+        // Seçilen yöntem kapalıysa (yönetimde kart / havale kapatıldı, mobil ödeme farkı 0) açık olan ilk yönteme geç.
+        if (!q.IsAvailable(q.Method) && q.FallbackMethod is { } fallback)
+            q = await letters.GetQuoteAsync(id, CustomerId, fallback, usePoints, ct, coupon, CheckoutChannel.MobileApp);
         var bank = q.BankTransferAvailable ? await bankTransfers.GetAsync(ct) : null;
         string? couponMessage = q.CouponCode switch
         {
@@ -306,6 +311,8 @@ public sealed class MobileLettersController(
             q.BankTransferAvailable, decimal.Round(q.BankTransferRate * 100, 2), q.BankTransferDiscount,
             bank is null ? null : new BankAccountApiDto(bank.BankName, bank.AccountHolder, bank.IbanDisplay, bank.Note, bank.ValidDays))
         {
+            CardPaymentAvailable = q.CardPaymentAvailable,
+            PaymentBlocked = q.PaymentBlocked,
             VatPercent = decimal.Round(q.VatRate * 100, 2),
             VatAmount = q.VatAmount,
             PointsRedeemable = q.PointsRedeemable,

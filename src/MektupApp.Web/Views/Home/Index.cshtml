@@ -35,7 +35,24 @@
             </div>
             <div class="col-lg-6 order-1 order-lg-2 text-center hero-art-wrap">
                 <img src="~/img/bimektubum-logo.png" alt="BiMektubum — kalpli zarf ve dolma kalem" class="img-fluid hero-art"
-                     width="640" height="525" data-parallax="0.12" />
+                     width="640" height="525" data-parallax="0.12" id="heroArt" hidden="@((object?)ViewBag.Counter is not null)" />
+                @* Özlem sayacı: üyenin hesabındaki ya da ziyaretçinin bu tarayıcıda oluşturduğu sayaç varsa görselin yerinde (home-counter.js). *@
+                <a href="/sayac" class="counter-stage home-counter text-decoration-none" id="homeCounter" hidden
+                   data-counter="@(ViewBag.Counter is null ? "" : System.Text.Json.JsonSerializer.Serialize((object)ViewBag.Counter))"
+                   data-signed-in="@(User.Identity?.IsAuthenticated == true ? "true" : "false")" aria-label="Özlem sayacım">
+                    <div class="counter-bg" data-c="bg"></div>
+                    <div class="counter-face">
+                        <div class="counter-line"><span data-c="topEmoji"></span> <span data-c="top"></span></div>
+                        <div class="counter-units" data-c="units">
+                            <div class="counter-unit u-days"><span class="counter-num" data-c="days">0</span><span class="counter-label">Gün</span></div>
+                            <div class="counter-unit u-hours"><span class="counter-num" data-c="hours">00</span><span class="counter-label">Saat</span></div>
+                            <div class="counter-unit u-minutes"><span class="counter-num" data-c="minutes">00</span><span class="counter-label">Dakika</span></div>
+                            <div class="counter-unit u-seconds"><span class="counter-num" data-c="seconds">00</span><span class="counter-label">Saniye</span></div>
+                        </div>
+                        <div class="counter-done" data-c="done" hidden>Gün geldi! 🎉</div>
+                        <div class="counter-line"><span data-c="bottom"></span> <span data-c="bottomEmoji"></span></div>
+                    </div>
+                </a>
             </div>
         </div>
     </div>
@@ -175,4 +192,8 @@ Seni çok özledim, mektubunu dört gözle bekliyorum. 💌</div>
             }
         </div>
     </section>
+}
+
+@section Scripts {
+    <script src="~/js/home-counter.js" asp-append-version="true"></script>
 }

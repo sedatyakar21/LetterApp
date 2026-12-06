@@ -226,9 +226,9 @@ public class LettersController(LetterService letters, AccountService accounts, P
         try
         {
             var quote = await letters.GetQuoteAsync(id, CustomerId, method, usePoints, ct, coupon);
-            if ((quote.Method == PaymentMethod.Mobile && !quote.MobilePaymentAvailable)
-                || (quote.Method == PaymentMethod.BankTransfer && !quote.BankTransferAvailable))
-                return RedirectToAction(nameof(Checkout), new { id, method = PaymentMethod.Card, usePoints, kupon = quote.CouponCode });
+            // Seçilen yöntem kapalıysa açık olan ilk yönteme geç (hiçbiri açık değilse sayfa uyarı gösterir).
+            if (!quote.IsAvailable(quote.Method) && quote.FallbackMethod is { } fallback)
+                return RedirectToAction(nameof(Checkout), new { id, method = fallback, usePoints, kupon = quote.CouponCode });
             return View(new CheckoutViewModel { Letter = letter, Quote = quote });
         }
         catch (DomainException ex)
@@ -248,13 +248,14 @@ public class LettersController(LetterService letters, AccountService accounts, P
         try
         {
             var q = await letters.GetQuoteAsync(id, CustomerId, method, usePoints, ct, coupon);
-            if ((q.Method == PaymentMethod.Mobile && !q.MobilePaymentAvailable)
-                || (q.Method == PaymentMethod.BankTransfer && !q.BankTransferAvailable))
-                q = await letters.GetQuoteAsync(id, CustomerId, PaymentMethod.Card, usePoints, ct, coupon);
+            if (!q.IsAvailable(q.Method) && q.FallbackMethod is { } fallback)
+                q = await letters.GetQuoteAsync(id, CustomerId, fallback, usePoints, ct, coupon);
             var bank = q.BankTransferAvailable ? await bankTransfers.GetAsync(ct) : null;
             return Ok(new
             {
                 method = q.Method.ToString(),
+                q.CardPaymentAvailable,
+                q.PaymentBlocked,
                 q.MobilePaymentAvailable,
                 q.BankTransferAvailable,
                 bankTransferPercent = decimal.Round(q.BankTransferRate * 100, 2),
