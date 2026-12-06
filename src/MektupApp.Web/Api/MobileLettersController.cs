@@ -31,7 +31,12 @@ public sealed record LetterSaveRequest(
     IReadOnlyList<Guid>? PostcardIds,
     string? RecipientFatherName = null,
     string? RecipientWard = null,
-    TextSize Size = TextSize.Medium);
+    TextSize Size = TextSize.Medium,
+    /// <summary>
+    /// Biçimli metin (kalın / italik / altı çizili / mürekkep; web editörüyle aynı dar HTML). Verilirse metin bundan alınır
+    /// ve sunucuda temizlenir; verilmezse (eski uygulama sürümleri) <see cref="Content"/> düz metin olarak yazılır.
+    /// </summary>
+    string? ContentFormatted = null);
 
 public sealed record LetterPrefillApiDto(
     string RecipientType, string RecipientName, string? RecipientDetail, string? RecipientFatherName, string? RecipientWard,
@@ -416,7 +421,7 @@ public sealed class MobileLettersController(
             r.RecipientName?.Trim() ?? "", r.RecipientType, string.IsNullOrWhiteSpace(r.RecipientDetail) ? null : r.RecipientDetail.Trim(),
             Clean(r.RecipientAddress, "Alıcı"), r.Content, r.Paper, r.Envelope, r.Font, r.Ink, r.ScentId,
             r.PostcardIds,
-            r.RecipientFatherName, r.RecipientWard, r.Size);
+            r.RecipientFatherName, r.RecipientWard, r.Size, r.ContentFormatted);
 
     /// <summary>Boş alanlar kabul edilir (taslak); posta kodu isteğe bağlı, girilirse 5 haneli.</summary>
     private static AddressDto Clean(AddressDto? a, string who)

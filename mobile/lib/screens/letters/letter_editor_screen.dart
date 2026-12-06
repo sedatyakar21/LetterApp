@@ -9,6 +9,7 @@ import '../../ui/common.dart';
 import '../../ui/envelope_preview.dart';
 import '../../ui/letter_style.dart';
 import '../../ui/photo_viewer.dart';
+import '../../ui/rich_text_controller.dart';
 import '../../ui/theme.dart';
 import 'payment_step.dart';
 
@@ -40,7 +41,10 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
 
   final _forms = List.generate(5, (_) => GlobalKey<FormState>());
   late final LetterDraft _draft;
-  late final TextEditingController _recipientName, _recipientDetail, _fatherName, _ward, _content, _senderName;
+  late final TextEditingController _recipientName, _recipientDetail, _fatherName, _ward, _senderName;
+
+  /// Mektup metni: kalın / italik / altı çizili biçimiyle (web editörüyle aynı).
+  late final RichTextController _content;
   late final AddressControllers _recipientAddress, _senderAddress;
   int _step = 0;
   bool _busy = false;
@@ -63,7 +67,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     _recipientDetail = TextEditingController(text: _draft.recipientDetail ?? '');
     _fatherName = TextEditingController(text: _draft.recipientFatherName ?? '');
     _ward = TextEditingController(text: _draft.recipientWard ?? '');
-    _content = TextEditingController(text: _draft.content);
+    _content = RichTextController.fromContent(_draft.content, html: l?.contentFormatted);
     _senderName = TextEditingController(text: _draft.senderName);
     _recipientAddress = AddressControllers(_draft.recipientAddress);
     _senderAddress = AddressControllers(_draft.senderAddress);
@@ -140,6 +144,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     ..recipientWard = _ward.text.trim().isEmpty ? null : _ward.text.trim()
     ..recipientAddress = _recipientAddress.value
     ..content = _content.text
+    ..contentFormatted = _content.toHtml()
     ..senderName = _senderName.text.trim()
     ..senderAddress = _senderAddress.value;
 
@@ -344,7 +349,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
               TextButton(onPressed: _busy ? null : () => _save(checkout: false), child: const Text('Taslak kaydet')),
           ],
           bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(56), child: _StepBar(steps: _steps, current: _step, onTap: _goTo)),
+              preferredSize: const Size.fromHeight(_StepBar.height), child: _StepBar(steps: _steps, current: _step, onTap: _goTo)),
         ),
         body: SafeArea(
           child: IndexedStack(index: _step, children: [
@@ -500,18 +505,23 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     final p = s.prices;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Kağıt ve zarf rengi mektubun hemen üstünde (sitedeki formla aynı): kâğıdın rengi yazarken görülür.
+      // Açılır listeler yan yana (web'deki select kutuları gibi); renk örneği her seçenekte görünür.
       SectionCard(
-        title: 'Kâğıt rengi',
-        trailing: Text('Renkli: +${money(p.coloredPaper)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
-        child: _chips(s.paperColors, _draft.paper, (v) => _draft.paper = v,
-            avatar: (v) => Swatch(LetterLook.paperColor(v))),
-      ),
-      const SizedBox(height: 12),
-      SectionCard(
-        title: 'Zarf rengi',
-        trailing: Text('Renkli: +${money(p.coloredEnvelope)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
-        child: _chips(s.envelopeColors, _draft.envelope, (v) => _draft.envelope = v,
-            avatar: (v) => Swatch(LetterLook.envelopeColor(v))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: _colorSelect('Kâğıt rengi', s.paperColors, _draft.paper, (v) => _draft.paper = v, LetterLook.paperColor),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _colorSelect(
+                  'Zarf rengi', s.envelopeColors, _draft.envelope, (v) => _draft.envelope = v, LetterLook.envelopeColor),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Text('Renkli kâğıt +${money(p.coloredPaper)}, renkli zarf +${money(p.coloredEnvelope)}${p.vat}',
+              style: TextStyle(color: Brand.muted, fontSize: 12)),
+        ]),
       ),
       const SizedBox(height: 16),
       Container(
@@ -553,6 +563,16 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
                 value: _draft.textSize,
                 onSelect: (v) => _draft.textSize = v,
               ),
+              // Web editöründeki gibi: seçili metni (ya da bundan sonra yazılacakları) kalın / italik / altı çizili yapar.
+              // Bölge, dokununca metin alanının odağı ve seçimi kaybolmasın diye alanın parçası sayılır.
+              TextFieldTapRegion(
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  _formatButton(Icons.format_bold, 'Kalın', RichAttr.bold),
+                  _formatButton(Icons.format_italic, 'İtalik', RichAttr.italic),
+                  _formatButton(Icons.format_underlined, 'Altı çizili', RichAttr.underline),
+                  _formatButton(Icons.format_clear, 'Biçimi temizle', null),
+                ]),
+              ),
             ]),
           ),
           Padding(
@@ -560,6 +580,19 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextFormField(
             controller: _content,
+            // Seçim menüsü (Kes / Kopyala …) metnin üstünde açılıp araç çubuğunu kapatabildiği için biçim seçenekleri menüde de var.
+            contextMenuBuilder: (context, editable) {
+              final items = [
+                if (!editable.textEditingValue.selection.isCollapsed) ...[
+                  for (final (label, attr) in const [('Kalın', RichAttr.bold), ('İtalik', RichAttr.italic), ('Altı çizili', RichAttr.underline)])
+                    ContextMenuButtonItem(label: label, onPressed: () => _content.toggle(attr)),
+                  if (_content.selectionHasFormatting)
+                    ContextMenuButtonItem(label: 'Biçimi temizle', onPressed: _content.clearFormatting),
+                ],
+                ...editable.contextMenuButtonItems,
+              ];
+              return AdaptiveTextSelectionToolbar.buttonItems(anchors: editable.contextMenuAnchors, buttonItems: items);
+            },
             minLines: 14,
             maxLines: null,
             maxLength: s.maxContentLength,
@@ -603,17 +636,29 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       const SizedBox(height: 4),
       Text('İlk sayfa fiyata dahildir; her ek sayfa ${money(s.prices.extraPage)}${s.prices.vat}.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
-      // Sitede kalın / italik / renk verilmiş mektup: uygulamada metin değişirse bu biçim kalkar (sunucu kuralı).
-      if (widget.letter?.contentFormatted != null) ...[
-        const SizedBox(height: 8),
-        Text(
-          _content.text == widget.letter!.content
-              ? 'Bu mektupta sitede yapılmış biçimlendirme (kalın, italik, renk) var. Metni değiştirirseniz biçimlendirme kaldırılır.'
-              : 'Metni değiştirdiğiniz için sitede yapılan biçimlendirme (kalın, italik, renk) kaydedince kaldırılacak.',
-          style: TextStyle(color: Brand.muted, fontSize: 12, fontStyle: FontStyle.italic),
-        ),
-      ],
     ]);
+  }
+
+  /// Biçim butonu (B / I / U); [attr] null ise "biçimi temizle". Basılıysa hafif bordo zeminli.
+  Widget _formatButton(IconData icon, String tooltip, RichAttr? attr) {
+    final active = attr != null && _content.isActive(attr);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => attr == null ? _content.clearFormatting() : _content.toggle(attr),
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? Brand.burgundyBase.withValues(alpha: 0.14) : null,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Icon(icon, size: 21, color: active ? Brand.burgundyBase : _paperInk),
+        ),
+      ),
+    );
   }
 
   /// Editör araç çubuğundaki açılır seçim (seçili değerin adı + simge; dokununca liste açılır).
@@ -1014,16 +1059,34 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     ]);
   }
 
-  Widget _chips(List<Option> options, String selected, void Function(String) onSelect, {Widget Function(String)? avatar}) {
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final o in options)
-        ChoiceChip(
-          avatar: avatar?.call(o.value),
-          label: Text(o.label),
-          selected: selected == o.value,
-          showCheckmark: avatar == null,
-          onSelected: (_) => _change(() => onSelect(o.value)),
-        ),
+  /// Üstte etiket, altında renk örnekli açılır liste.
+  Widget _colorSelect(
+      String label, List<Option> options, String selected, void Function(String) onSelect, Color Function(String) color) {
+    final known = options.any((o) => o.value == selected);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FieldLabel(label),
+      DropdownButtonFormField<String>(
+        key: ValueKey('$label-$selected'),
+        initialValue: known ? selected : null,
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(6),
+        dropdownColor: Brand.card,
+        decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
+        items: [
+          for (final o in options)
+            DropdownMenuItem(
+              value: o.value,
+              child: Row(children: [
+                Swatch(color(o.value)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ]),
+            ),
+        ],
+        onChanged: (v) {
+          if (v != null) _change(() => onSelect(v));
+        },
+      ),
     ]);
   }
 
@@ -1107,7 +1170,10 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
           boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(d.content.isEmpty ? 'Mektup metni yazılmadı.' : d.content, style: style),
+          if (d.content.isNotEmpty && _content.hasFormatting)
+            RichLetterText(html: _content.toHtml(), style: style)
+          else
+            Text(d.content.isEmpty ? 'Mektup metni yazılmadı.' : d.content, style: style),
         ]),
       ),
       const SizedBox(height: 12),
@@ -1175,75 +1241,84 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
   }
 }
 
-class _StepBar extends StatefulWidget {
+/// Adım çubuğu: tüm adımlar ekrana eşit bölünür (kaydırma yok). Üstte numaralı daire ve aralarında ilerleme çizgisi,
+/// altında adın kendisi; dar ekranda / büyük yazıda ad küçülerek sığar.
+class _StepBar extends StatelessWidget {
   const _StepBar({required this.steps, required this.current, required this.onTap});
   final List<String> steps;
   final int current;
   final void Function(int) onTap;
 
-  @override
-  State<_StepBar> createState() => _StepBarState();
-}
-
-class _StepBarState extends State<_StepBar> {
-  late final _keys = List.generate(widget.steps.length, (_) => GlobalKey());
-
-  @override
-  void didUpdateWidget(_StepBar old) {
-    super.didUpdateWidget(old);
-    // Dar ekranlarda aktif adım görünür kalsın.
-    if (old.current != widget.current) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _keys[widget.current].currentContext;
-        if (ctx != null) {
-          Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 250));
-        }
-      });
-    }
-  }
+  static const height = 64.0;
 
   @override
   Widget build(BuildContext context) {
-    final steps = widget.steps;
-    final current = widget.current;
     return SizedBox(
-      height: 56,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
         child: Row(children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            _item(i, steps, current),
-          ],
+          for (var i = 0; i < steps.length; i++) Expanded(child: _item(context, i)),
         ]),
       ),
     );
   }
 
-  Widget _item(int i, List<String> steps, int current) {
+  Widget _item(BuildContext context, int i) {
     final done = i < current;
     final active = i == current;
-    return InkWell(
-      key: _keys[i],
-      borderRadius: BorderRadius.circular(20),
-      onTap: () => widget.onTap(i),
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? Theme.of(context).colorScheme.primary : (done ? Brand.burgundy.withValues(alpha: 0.12) : Brand.card),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: active ? Brand.burgundy : Brand.line),
-        ),
-        child: Text(
-          '${i + 1}. ${steps[i]}',
-          style: TextStyle(
-            color: active ? Colors.white : (done ? Brand.burgundy : Brand.muted),
-            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+    final primary = Theme.of(context).colorScheme.primary;
+    // Çizgi, tamamlanan adımlara kadar bordo.
+    Widget line(bool reached) => Expanded(child: Container(height: 2, color: reached ? Brand.burgundy : Brand.line));
+
+    return Semantics(
+      button: true,
+      selected: active,
+      label: '${i + 1}. adım: ${steps[i]}${done ? ', tamamlandı' : ''}',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => onTap(i),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Row(children: [
+            i == 0 ? const Spacer() : line(i <= current),
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? primary : (done ? Brand.burgundy.withValues(alpha: Brand.dark ? 0.25 : 0.12) : Brand.card),
+                border: Border.all(color: active || done ? Brand.burgundy : Brand.line, width: 1.5),
+              ),
+              child: done
+                  ? Icon(Icons.check, size: 15, color: Brand.burgundy)
+                  : Text('${i + 1}',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w700, color: active ? Colors.white : Brand.muted)),
+            ),
+            i == steps.length - 1 ? const Spacer() : line(i < current),
+          ]),
+          const SizedBox(height: 4),
+          // Sabit yükseklik: telefonda büyük yazı seçiliyse ad taşmaz, sığacak kadar küçülür.
+          Container(
+            height: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                steps[i],
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: active ? Brand.burgundy : (done ? Brand.ink : Brand.muted),
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
           ),
-        ),
+        ]),
       ),
     );
   }

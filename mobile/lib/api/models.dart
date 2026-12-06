@@ -549,6 +549,9 @@ class LetterDraft {
 
   String senderName, recipientName, recipientType, content, paper, envelope, font, ink, textSize;
 
+  /// Biçimli metin (kalın / italik / altı çizili; web editörüyle aynı dar HTML). Gönderilirse sunucu metni bundan alır.
+  String? contentFormatted;
+
   /// Seçilen koku (null: kokusuz).
   String? scentId;
   Address senderAddress, recipientAddress;
@@ -565,6 +568,7 @@ class LetterDraft {
         'recipientDetail': recipientType == 'Standard' ? null : recipientDetail,
         'recipientAddress': recipientAddress.toJson(),
         'content': content,
+        'contentFormatted': ?contentFormatted,
         'paper': paper,
         'envelope': envelope,
         'font': font,
