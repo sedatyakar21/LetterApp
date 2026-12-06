@@ -984,17 +984,30 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     ];
   }
 
-  /// Dokununca seçilir / seçim kalkar; sınıra ulaşınca yeni seçim yapılamaz.
-  void _togglePostcard(AppSettings s, String id) {
+  /// Sitedeki gibi: seçili olmayana dokununca büyük önizleme açılır, "Ekle ＋" ile seçilir.
+  /// Seçili olana dokunmak doğrudan seçimi kaldırır; sınıra ulaşınca yeni seçim yapılamaz.
+  Future<void> _togglePostcard(AppSettings s, PostcardInfo p) async {
     final ids = _draft.postcardIds;
+    final id = p.id!;
     if (ids.contains(id)) {
       _change(() => ids.remove(id));
-    } else if (ids.length >= s.maxPostcards) {
+      return;
+    }
+    if (ids.length >= s.maxPostcards) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('En fazla ${s.maxPostcards} kartpostal seçebilirsiniz.')));
-    } else {
-      _change(() => ids.add(id));
+      return;
     }
+    final client = AppScope.read(context).api.client;
+    final add = await showDialog<bool>(
+      context: context,
+      builder: (c) => _PostcardPreviewDialog(
+        title: p.title,
+        imageUrl: p.imageUrl == null ? null : client.absolute(p.imageUrl!),
+        price: '+${money(s.prices.postcard)}${s.prices.vat}',
+      ),
+    );
+    if (add == true && mounted && !ids.contains(id) && ids.length < s.maxPostcards) _change(() => ids.add(id));
   }
 
   Widget _postcardPicker(AppSettings s) {
@@ -1031,7 +1044,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
               selected: _draft.postcardIds.contains(p.id),
               label: '${p.title} kartpostalı',
               child: GestureDetector(
-                onTap: () => _togglePostcard(s, p.id!),
+                onTap: () => _togglePostcard(s, p),
                 child: SizedBox(
                   width: 104,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1238,6 +1251,80 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         ]),
       ),
     ]);
+  }
+}
+
+/// Kartpostal önizlemesi (sitedeki pencere gibi): büyük görsel, adı ve ücreti; "Ekle ＋" true döner.
+/// Görsel iki parmakla yakınlaştırılabilir.
+class _PostcardPreviewDialog extends StatelessWidget {
+  const _PostcardPreviewDialog({required this.title, required this.imageUrl, required this.price});
+  final String title;
+  final String? imageUrl;
+  final String price;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = Container(
+      height: 200,
+      color: const Color(0xFFF3F1EA),
+      alignment: Alignment.center,
+      child: Icon(Icons.image_outlined, size: 48, color: Colors.black.withValues(alpha: 0.3)),
+    );
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+      clipBehavior: Clip.antiAlias,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 4, 0),
+          child: Row(children: [
+            Expanded(
+              child: Text('Kartpostal', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            ),
+            IconButton(
+                onPressed: () => Navigator.pop(context, false), icon: const Icon(Icons.close), tooltip: 'Kapat'),
+          ]),
+        ),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: imageUrl == null
+                  ? placeholder
+                  : InteractiveViewer(
+                      maxScale: 4,
+                      child: Image.network(imageUrl!,
+                          fit: BoxFit.contain,
+                          semanticLabel: title,
+                          loadingBuilder: (_, child, progress) => progress == null
+                              ? child
+                              : const SizedBox(height: 200, child: Center(child: CircularProgressIndicator())),
+                          errorBuilder: (_, _, _) => placeholder),
+                    ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
+            Text(price, style: TextStyle(color: Brand.muted, fontSize: 13)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+            const SizedBox(width: 10),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Brand.success),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Ekle ＋'),
+            ),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 
