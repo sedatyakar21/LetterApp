@@ -101,6 +101,15 @@
                         }
                     </div>
                 </div>
+                <div class="form-check form-switch mt-2" data-app-only-box>
+                    <input asp-for="MobileAppOnly" class="form-check-input" role="switch" />
+                    <label asp-for="MobileAppOnly" class="form-check-label">📱 Yalnızca mobil uygulamada geçerli</label>
+                    <div class="form-text mt-0">
+                        İndirim yalnızca BiMektubum mobil uygulamasından yapılan ödemelerde uygulanır; web sitesinden ödemede uygulanmaz.
+                        Sitede telefondan girenlere açılan "uygulamayı indir" penceresinde (Android ve iPhone), ana sayfadaki uygulama bölümünde ve web ödeme ekranında
+                        "Uygulamadan mektup yaz, <em>indirim</em> kazan" olarak duyurulur (yayında ve herkese açıksa).
+                    </div>
+                </div>
                 <div class="form-text">
                     Siparişe tek kampanya uygulanır: koşulları sağlayanlar arasından müşteriye en çok indirim sağlayan.
                     İndirim, MektupPuan kullanımından önce düşülür; kazanılacak puan indirimli tutardan hesaplanır.
@@ -221,6 +230,7 @@
             const syncAudience = () => {
                 const a = audience.value;
                 audienceBox.hidden = type.value === "0";
+                document.querySelector("[data-app-only-box]").hidden = type.value === "0";
                 daysBox.hidden = a === "0" || a === "3";
                 targetBox.hidden = a !== "3";
                 if (a === "1") {

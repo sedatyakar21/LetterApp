@@ -873,7 +873,7 @@ a.app-badge:hover, a.app-badge:focus-visible { color: #fff; transform: translate
 .payment-logos-footer .payment-logos { background: #fff; padding: .5rem .8rem; border-radius: .6rem; justify-content: flex-start; }
 .payment-logos-footer .payment-logos img { height: 24px; width: auto; }
 .payment-logos-footer .payment-logo-paytr { height: 18px; }
-/* Android tarayıcıda "uygulamayı indir / web'den devam et" penceresi (app-prompt.js) */
+/* Telefon tarayıcısında (Android; iOS'ta uygulamaya özel indirim varken) "uygulamayı indir / web'den devam et" penceresi (app-prompt.js) */
 .app-prompt { position: fixed; inset: 0; z-index: 1080; display: flex; align-items: flex-end; justify-content: center;
     background: rgba(20, 24, 36, 0); transition: background .25s ease; }
 .app-prompt.is-open { background: rgba(20, 24, 36, .55); }
@@ -887,6 +887,18 @@ body.app-prompt-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .app-prompt, .app-prompt-sheet { transition: none; } }
 .app-badge.is-soon .app-badge-name { font-size: .95rem; }
 .app-promo { background: var(--surface-2); border: 1px solid var(--line); border-radius: 1rem; }
+
+/* Uygulamaya özel indirim duyurusu: Android penceresi, ana sayfa uygulama bölümü, web ödeme ekranı. */
+.app-prompt-offer, .app-offer-tag, .app-offer-note {
+    border-radius: .5rem; background: rgba(139, 30, 52, .08); color: #8b1e34; border: 1px dashed rgba(139, 30, 52, .35);
+}
+.app-prompt-offer { padding: .5rem .75rem; font-weight: 600; }
+.app-offer-tag { display: inline-block; padding: .35rem .75rem; text-decoration: none; font-weight: 600; }
+.app-offer-tag:hover { background: rgba(139, 30, 52, .14); color: #8b1e34; }
+.app-offer-note { padding: .6rem .85rem; font-size: .9rem; }
+[data-bs-theme=dark] .app-prompt-offer, [data-bs-theme=dark] .app-offer-tag, [data-bs-theme=dark] .app-offer-note {
+    background: rgba(244, 143, 177, .12); color: #f8bbd0; border-color: rgba(244, 143, 177, .35);
+}
 
 /* Aynı gün postaya teslim bilgisi (ana sayfa ve mektup yazma ekranındaki tutar kartı). */
 .same-day-note { display: inline-block; padding: .35rem .75rem; border-radius: .5rem; background: rgba(46, 125, 50, .1); color: #1e5e24; font-weight: 600; }

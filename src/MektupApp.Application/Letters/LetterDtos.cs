@@ -173,6 +173,14 @@ public sealed record QuoteDto(
     public bool CouponRecognized { get; init; }
     /// <summary>Kod geçerli ama müşteri bu kampanyanın hedef kitlesinde değil ya da kullanım hakkı doldu.</summary>
     public bool CouponNotEligible { get; init; }
+    /// <summary>Kod geçerli ama yalnızca mobil uygulamadan yapılan ödemelerde kullanılabiliyor.</summary>
+    public bool CouponMobileAppOnly { get; init; }
+    /// <summary>
+    /// Web'deki ödemede: aynı sipariş mobil uygulamadan ödenseydi uygulanacak, uygulamaya özel kampanya (yoksa null).
+    /// Yalnızca uygulanan indirimden fazlaysa müşteriye gösterilir (bkz. <see cref="ShowMobileAppOffer"/>).
+    /// </summary>
+    public MektupApp.Domain.Campaigns.AppliedCampaign? MobileAppOffer { get; init; }
+    public bool ShowMobileAppOffer => MobileAppOffer is { } o && o.Discount > CampaignDiscount;
     public decimal CampaignDiscount => Campaign?.Discount ?? 0;
     /// <summary>Havale / EFT müşteriye sunuluyor mu (yönetim panelinde açık ve hesap bilgileri tam).</summary>
     public bool BankTransferAvailable { get; init; }

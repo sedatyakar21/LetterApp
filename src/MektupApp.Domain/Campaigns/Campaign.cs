@@ -32,6 +32,13 @@ public enum CampaignAudience
     [Display(Name = "Belirli bir üye")] SpecificCustomer = 3
 }
 
+/// <summary>Ödemenin başlatıldığı yer: web sitesi veya mobil uygulama (uygulamaya özel kampanyalar için).</summary>
+public enum CheckoutChannel
+{
+    [Display(Name = "Web sitesi")] Web = 0,
+    [Display(Name = "Mobil uygulama")] MobileApp = 1
+}
+
 /// <summary>Müşterinin bir kampanyayı kullandığı gün (ödenmiş veya ödemesi süren sipariş).</summary>
 public sealed record CampaignUse(Guid CampaignId, DateOnly UsedOn);
 
@@ -80,6 +87,11 @@ public sealed class Campaign : AggregateRoot
     public int? UsageLimitPerCustomer { get; private set; }
     /// <summary>"Belirli bir üye" kampanyasında indirimin tanımlandığı üye; diğer kitlelerde null.</summary>
     public Guid? TargetCustomerId { get; private set; }
+    /// <summary>
+    /// İndirim yalnızca mobil uygulamadan başlatılan ödemelerde uygulanır (web sitesinde uygulanmaz; sitede
+    /// "uygulamayı indir" penceresinde duyurulur). Kampanya sayfaları yine her yerde görünür.
+    /// </summary>
+    public bool MobileAppOnly { get; private set; }
     /// <summary>Tek üyeye özel kampanya: herkese açık listelerde, sitemap'te ve kampanya sayfasında gösterilmez.</summary>
     public bool IsPrivate => Audience == CampaignAudience.SpecificCustomer;
     public DateOnly StartDate { get; private set; }
@@ -173,6 +185,15 @@ public sealed class Campaign : AggregateRoot
         TargetCustomerId = audience == CampaignAudience.SpecificCustomer ? targetCustomerId : null;
         Touch();
     }
+
+    public void SetMobileAppOnly(bool mobileAppOnly)
+    {
+        MobileAppOnly = mobileAppOnly;
+        Touch();
+    }
+
+    /// <summary>Ödeme bu kanaldan başlatıldığında kampanya uygulanabilir mi.</summary>
+    public bool AppliesOn(CheckoutChannel channel) => !MobileAppOnly || channel == CheckoutChannel.MobileApp;
 
     /// <summary>Bu müşteri bugün kampanyadan yararlanabilir mi (hedef kitle ve kullanım sınırı). Tarih / indirim kontrolü ayrıdır.</summary>
     public bool IsEligible(CampaignCustomer? customer, DateOnly today)
@@ -275,9 +296,10 @@ public sealed record AppliedCampaign(Guid CampaignId, string Title, decimal Disc
 public static class CampaignDiscountPolicy
 {
     public static AppliedCampaign? Best(IEnumerable<Campaign> campaigns, CampaignCart cart, string? couponCode, DateOnly today,
-        CampaignCustomer? customer = null) =>
+        CampaignCustomer? customer = null, CheckoutChannel channel = CheckoutChannel.Web) =>
         campaigns
-            .Where(c => c.HasDiscount && (!c.RequiresCoupon || c.MatchesCoupon(couponCode)) && c.IsEligible(customer, today))
+            .Where(c => c.HasDiscount && c.AppliesOn(channel) && (!c.RequiresCoupon || c.MatchesCoupon(couponCode))
+                        && c.IsEligible(customer, today))
             .Select(c => (Campaign: c, Discount: c.DiscountFor(cart, today)))
             .Where(x => x.Discount > 0)
             .OrderByDescending(x => x.Discount)

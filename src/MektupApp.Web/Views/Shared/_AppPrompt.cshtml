@@ -1,0 +1,47 @@
+@model MektupApp.Application.Seo.SeoSnapshot
+@inject MektupApp.Application.Campaigns.CampaignService Campaigns
+@*
+    Telefon tarayıcısından girenlere "uygulamayı indir / web'den devam et" penceresi. Mağaza adresleri Yönetim → SEO'dan gelir.
+      - Android: Google Play adresi girilmişse her zaman önerilir (uygulama yüklüyse Chrome'da gizlenir).
+      - iPhone / iPad: App Store adresi girilmişse ve yayında, uygulamaya özel bir indirim kampanyası varsa önerilir.
+        (Uygulamanın kendisi Safari'nin "apple-itunes-app" banner'ıyla zaten tanıtılır; iOS'ta uygulamanın yüklü olup
+        olmadığı web'den anlaşılamadığı için pencere yalnızca indirim duyurusu için açılır.)
+    Gösterip göstermemeye app-prompt.js karar verir (platform, uygulamanın kendi web görünümü mü, yakın zamanda kapatıldı mı).
+*@
+@{
+    var offer = Model.HasApps ? await Campaigns.GetMobileAppOfferAsync() : null;
+    var android = Model.PlayStoreUrl;
+    var ios = offer is not null ? Model.AppStoreUrl : null;
+}
+@if (android is not null || ios is not null)
+{
+    <div class="app-prompt" id="appPrompt" hidden data-android-url="@android" data-ios-url="@ios" data-offer="@offer?.Slug"
+         role="dialog" aria-modal="true" aria-labelledby="appPromptTitle" aria-describedby="appPromptText">
+        <div class="app-prompt-sheet">
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <img src="~/img/bimektubum-mark.png" alt="@Model.SiteName logosu" class="app-prompt-icon" width="52" height="52" />
+                <div>
+                    <div class="app-prompt-title" id="appPromptTitle">@Model.SiteName uygulaması</div>
+                    <div class="small text-muted" data-app-prompt-store>Android için Google Play'de</div>
+                </div>
+            </div>
+            @if (offer is not null)
+            {
+                <div class="app-prompt-offer mb-2">🎁 Uygulamadan mektup yaz, <strong>@offer.Headline</strong> kazan!</div>
+                <p class="small mb-3" id="appPromptText">
+                    @(offer.Audience == MektupApp.Domain.Campaigns.CampaignAudience.NewMembers ? "Yeni üyelere özel indirim," : "İndirim")
+                    yalnızca uygulamadan verilen siparişlerde ödeme ekranında @(offer.CouponCode is { } code ? $"\"{code}\" koduyla" : "otomatik") uygulanır.
+                    <a href="@Url.Action("Detail", "Campaigns", new { area = "", slug = offer.Slug })">Koşullar</a>
+                </p>
+            }
+            else
+            {
+                <p class="small mb-3" id="appPromptText">
+                    Mektuplarınızı yazmak, ödemek ve gönderinizi takip etmek uygulamada daha hızlı ve kolay.
+                </p>
+            }
+            <a class="btn btn-primary w-100 mb-2" href="@(android ?? ios)" rel="noopener" data-app-prompt="store">Uygulamayı İndir</a>
+            <button type="button" class="btn btn-link w-100 text-decoration-none" data-app-prompt="web">Web'den Devam Et</button>
+        </div>
+    </div>
+}

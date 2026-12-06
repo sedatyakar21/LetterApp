@@ -50,6 +50,7 @@
                             {
                                 <div><span class="badge badge-soft-navy">@CampaignText.Audience(c.Audience, c.AudienceDays, c.UsageLimitPerCustomer)</span></div>
                             }
+                            @if (c.MobileAppOnly && c.DiscountType != CampaignDiscountType.None) { <div><span class="badge badge-soft-navy">📱 Yalnızca uygulamada</span></div> }
                             @if (c.CouponCode is not null) { <div class="font-monospace text-muted">@c.CouponCode</div> }
                         </td>
                         <td class="text-end">

@@ -24,6 +24,7 @@
         </div>
         <div class="campaign-card-body">
             @if (personal) { <div class="campaign-personal-tag">🎁 Size özel indirim</div> }
+            @if (Model.MobileAppOnly && Model.DiscountType != CampaignDiscountType.None) { <div class="campaign-personal-tag">📱 Mobil uygulamaya özel</div> }
             <div class="blog-meta">@CampaignText.DateRange(Model.StartDate, Model.EndDate)</div>
             <h3 class="h5 campaign-card-title">@Model.Title</h3>
             <p class="text-muted small mb-0">@Model.Summary</p>

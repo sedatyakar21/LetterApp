@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Web sitesiyle ilişki: sitedeki "uygulamayı indir" penceresi, Android Chrome'da
+        navigator.getInstalledRelatedApps() ile uygulamanın yüklü olduğunu anlayıp kendini gizler.
+    -->
+    <string name="asset_statements" translatable="false">
+    [{
+        \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+        \"target\": {\"namespace\": \"web\", \"site\": \"https://bimektubum.com\"}
+    },
+    {
+        \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+        \"target\": {\"namespace\": \"web\", \"site\": \"https://www.bimektubum.com\"}
+    }]
+    </string>
+</resources>

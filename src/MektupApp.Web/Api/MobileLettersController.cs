@@ -2,6 +2,7 @@
 using MektupApp.Application.Letters;
 using MektupApp.Application.Payments;
 using MektupApp.Application.Reviews;
+using MektupApp.Domain.Campaigns;
 using MektupApp.Domain.Letters;
 using MektupApp.Domain.Payments;
 using MektupApp.Web.Infrastructure;
@@ -280,9 +281,10 @@ public sealed class MobileLettersController(
     public async Task<QuoteApiDto> Quote(Guid id, PaymentMethod method = PaymentMethod.Card, bool usePoints = false,
         string? coupon = null, CancellationToken ct = default)
     {
-        var q = await letters.GetQuoteAsync(id, CustomerId, method, usePoints, ct, coupon);
+        // Uygulamadan yapılan ödeme: uygulamaya özel kampanyalar da uygulanır.
+        var q = await letters.GetQuoteAsync(id, CustomerId, method, usePoints, ct, coupon, CheckoutChannel.MobileApp);
         if (q.Method == PaymentMethod.BankTransfer && !q.BankTransferAvailable)
-            q = await letters.GetQuoteAsync(id, CustomerId, PaymentMethod.Card, usePoints, ct, coupon);
+            q = await letters.GetQuoteAsync(id, CustomerId, PaymentMethod.Card, usePoints, ct, coupon, CheckoutChannel.MobileApp);
         var bank = q.BankTransferAvailable ? await bankTransfers.GetAsync(ct) : null;
         string? couponMessage = q.CouponCode switch
         {
@@ -319,7 +321,7 @@ public sealed class MobileLettersController(
             id, CustomerId, req.Method, req.UsePoints,
             HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1",
             oid => $"{returnUrl}?oid={Uri.EscapeDataString(oid)}",
-            string.IsNullOrWhiteSpace(req.Coupon) ? null : req.Coupon), ct);
+            string.IsNullOrWhiteSpace(req.Coupon) ? null : req.Coupon, CheckoutChannel.MobileApp), ct);
         return new PayResponse(result.Completed, result.MerchantOid, ExternalFormUrl(result.FormUrl),
             !result.Completed && result.FormUrl is not null && provider.IsSimulation, returnUrl);
     }

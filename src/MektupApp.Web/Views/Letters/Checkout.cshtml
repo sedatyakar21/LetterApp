@@ -66,6 +66,14 @@
         </tfoot>
     </table>
 
+    @if (q.ShowMobileAppOffer)
+    {
+        <div class="app-offer-note mb-3">
+            📱 Bu mektubu <strong>BiMektubum mobil uygulamasından</strong> öderseniz
+            <strong>@(new Money(q.MobileAppOffer!.Discount)) indirim</strong> kazanırsınız (@q.MobileAppOffer.Title).
+        </div>
+    }
+
     <form method="get" asp-action="Checkout" asp-route-id="@l.Id" class="card mb-3">
         <div class="card-body">
             <label for="kupon" class="form-label fw-semibold mb-1">Kupon kodu</label>
@@ -87,6 +95,10 @@
                     @if (!q.CouponRecognized)
                     {
                         @:Kod geçerli değil ya da süresi dolmuş.
+                    }
+                    else if (q.CouponMobileAppOnly)
+                    {
+                        @:Bu kod yalnızca BiMektubum mobil uygulamasından verilen siparişlerde geçerlidir.
                     }
                     else if (q.CouponNotEligible)
                     {

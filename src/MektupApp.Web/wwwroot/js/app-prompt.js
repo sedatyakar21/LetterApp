@@ -1,7 +1,12 @@
-// Android tarayıcıdan girenlere mobil uygulamayı önerir ("Uygulamayı İndir" / "Web'den Devam Et").
+// Telefon tarayıcısından girenlere mobil uygulamayı önerir ("Uygulamayı İndir" / "Web'den Devam Et").
+//  - Android: Google Play adresi varsa. Uygulama yüklüyse (Chrome: navigator.getInstalledRelatedApps,
+//    site.webmanifest → related_applications) gösterilmez.
+//  - iPhone / iPad: App Store adresi ve uygulamaya özel indirim kampanyası varsa (sunucu data-ios-url'i yalnızca o
+//    durumda doldurur). iOS'ta uygulamanın yüklü olup olmadığı web'den anlaşılamaz.
+// Uygulamanın kendi içindeki web görünümünde (Android WebView "; wv)", iOS WKWebView: UA'da "Safari/" yok) gösterilmez.
 // Seçim bu cihazda hatırlanır: "web" seçilirse 7 gün, mağazaya gidilirse 30 gün tekrar sorulmaz.
-// Uygulamanın kendi içindeki web görünümünde (Android WebView, UA'da "; wv)") hiç gösterilmez.
-(function () {
+// Yeni bir "uygulamaya özel indirim" kampanyası başladıysa daha önce kapatılmış olsa da bir kez daha gösterilir.
+(async function () {
     "use strict";
 
     const el = document.getElementById("appPrompt");
@@ -9,18 +14,34 @@
 
     const ua = navigator.userAgent || "";
     const isAndroid = /Android/i.test(ua);
-    const inWebView = /; wv\)/.test(ua);
-    if (!isAndroid || inWebView) return;
+    // iPadOS 13+ masaüstü Safari gibi görünür ("Macintosh"); dokunmatik ekrandan ayırt edilir.
+    const isIos = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    const inWebView = isAndroid ? /; wv\)/.test(ua) : isIos && !/Safari\//.test(ua);
+    const storeUrl = isAndroid ? el.dataset.androidUrl : isIos ? el.dataset.iosUrl : null;
+    if (!storeUrl || inWebView) return;
+
+    el.querySelector("[data-app-prompt='store']").href = storeUrl;
+    if (isIos) el.querySelector("[data-app-prompt-store]").textContent = "iPhone için App Store'da";
 
     const key = "bm-app-prompt";
     const day = 24 * 60 * 60 * 1000;
     const read = () => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } };
+    const offer = el.dataset.offer || null; // uygulamaya özel kampanyanın adresi (yoksa boş)
     const remember = (choice, days) => {
-        try { localStorage.setItem(key, JSON.stringify({ choice, until: Date.now() + days * day })); } catch { /* gizli sekme */ }
+        try { localStorage.setItem(key, JSON.stringify({ choice, offer, until: Date.now() + days * day })); } catch { /* gizli sekme */ }
     };
 
     const saved = read();
-    if (saved && saved.until > Date.now()) return;
+    const newOffer = offer && (!saved || saved.offer !== offer);
+    if (saved && saved.until > Date.now() && !newOffer) return;
+
+    // Uygulama yüklüyse indirme önerilmez (destekleyen tarayıcılarda; desteklemeyende pencere her zamanki gibi açılır).
+    if (typeof navigator.getInstalledRelatedApps === "function") {
+        try {
+            const apps = await navigator.getInstalledRelatedApps();
+            if (apps && apps.length > 0) return;
+        } catch { /* izin verilmedi / desteklenmiyor */ }
+    }
 
     let lastFocus = null;
     function show() {

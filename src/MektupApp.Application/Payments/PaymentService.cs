@@ -17,7 +17,8 @@ public sealed record StartPaymentCommand(
     bool UsePoints,
     string CustomerIp,
     Func<string, string> ResultUrlFor,
-    string? CouponCode = null);
+    string? CouponCode = null,
+    CheckoutChannel Channel = CheckoutChannel.Web);
 
 /// <param name="Completed">true: ödeme tamamlandı (tamamı puanla ödendi), forma yönlendirme yok.</param>
 public sealed record StartPaymentResult(bool Completed, string MerchantOid, string? FormUrl);
@@ -96,7 +97,7 @@ public sealed class PaymentService(
             throw new AppException("Havale / EFT ile ödeme şu an kullanılamıyor. Lütfen kart ile ödeyin.");
 
         var customer = await customers.GetAsync(cmd.CustomerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
-        var (quote, account) = await checkout.CalculateAsync(letter, cmd.Method, cmd.UsePoints, ct, cmd.CouponCode);
+        var (quote, account) = await checkout.CalculateAsync(letter, cmd.Method, cmd.UsePoints, ct, cmd.CouponCode, cmd.Channel);
         // Operatör farkı yönetimde 0 yapıldıysa mobil ödeme kapalıdır.
         if (cmd.Method == PaymentMethod.Mobile && !quote.MobilePaymentAvailable)
             throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen kart ile ödeyin.");

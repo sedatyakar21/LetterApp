@@ -25,7 +25,8 @@ public sealed class CheckoutCalculator(
     IBankTransferSettingsRepository bankTransfers)
 {
     public async Task<(QuoteDto Quote, LoyaltyAccount? Account)> CalculateAsync(
-        Letter letter, PaymentMethod method, bool usePoints, CancellationToken ct, string? couponCode = null)
+        Letter letter, PaymentMethod method, bool usePoints, CancellationToken ct, string? couponCode = null,
+        CheckoutChannel channel = CheckoutChannel.Web)
     {
         var prices = await priceLists.GetCurrentAsync(ct);
         var price = pricing.Calculate(letter, method, prices);
@@ -48,7 +49,7 @@ public sealed class CheckoutCalculator(
         if (current.Any(c => c.HasDiscount && (c.Audience != CampaignAudience.Everyone || c.UsageLimitPerCustomer is not null))
             && await customers.GetAsync(letter.CustomerId, ct) is { } customer)
             who = new CampaignCustomer(customer.Id, customer.MemberSince, customer.BirthDate, await campaigns.ListUsesAsync(customer.Id, ct));
-        var applied = CampaignDiscountPolicy.Best(current, cart, couponCode, today, who);
+        var applied = CampaignDiscountPolicy.Best(current, cart, couponCode, today, who, channel);
         var campaignDiscount = applied?.Discount ?? 0;
         var afterCampaign = price.Total.Amount - campaignDiscount;
 
@@ -90,7 +91,13 @@ public sealed class CheckoutCalculator(
             CouponApplied = applied is not null && current.Any(c => c.Id == applied.CampaignId && c.MatchesCoupon(couponCode)),
             CouponRecognized = current.Any(c => c.HasDiscount && c.PhaseOn(today) == CampaignPhase.Active && c.MatchesCoupon(couponCode)),
             CouponNotEligible = current.Any(c => c.HasDiscount && c.PhaseOn(today) == CampaignPhase.Active && c.MatchesCoupon(couponCode)
-                                                 && !c.IsEligible(who, today)),
+                                                 && c.AppliesOn(channel) && !c.IsEligible(who, today)),
+            CouponMobileAppOnly = current.Any(c => c.HasDiscount && c.PhaseOn(today) == CampaignPhase.Active && c.MatchesCoupon(couponCode)
+                                                   && !c.AppliesOn(channel)),
+            // Web'de ödeme yapan müşteriye "uygulamadan öderseniz şu kadar indirim" bilgisi (koşulları tutan en avantajlısı).
+            MobileAppOffer = channel == CheckoutChannel.Web
+                ? CampaignDiscountPolicy.Best(current.Where(c => c.MobileAppOnly), cart, couponCode, today, who, CheckoutChannel.MobileApp)
+                : null,
             BankTransferAvailable = bank.IsAvailable,
             BankTransferRate = bank.DiscountRate,
             BankTransferDiscount = bankDiscount,

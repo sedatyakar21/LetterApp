@@ -228,11 +228,12 @@ public sealed class LetterService(
     }
 
     public async Task<QuoteDto> GetQuoteAsync(Guid letterId, Guid customerId, PaymentMethod method, bool usePoints,
-        CancellationToken ct = default, string? couponCode = null)
+        CancellationToken ct = default, string? couponCode = null,
+        MektupApp.Domain.Campaigns.CheckoutChannel channel = MektupApp.Domain.Campaigns.CheckoutChannel.Web)
     {
         var letter = await LoadOwnedAsync(letterId, customerId, ct);
         letter.EnsureReadyForCheckout();
-        return (await checkout.CalculateAsync(letter, method, usePoints, ct, couponCode)).Quote;
+        return (await checkout.CalculateAsync(letter, method, usePoints, ct, couponCode, channel)).Quote;
     }
 
     public async Task CancelAsync(Guid letterId, Guid customerId, CancellationToken ct = default)

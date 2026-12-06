@@ -64,6 +64,32 @@ public class CampaignServiceTests
         Assert.Null(await Service().GetBySlugAsync(c.Slug, includeDrafts: false));
     }
 
+    [Fact]
+    public async Task Mobile_app_offer_is_the_first_public_active_app_only_campaign()
+    {
+        Assert.Null(await Service().GetMobileAppOfferAsync());
+
+        Add("Herkese");                                                     // uygulamaya özel değil
+        Add("Ali'ye özel", CampaignAudience.SpecificCustomer, _ali).SetMobileAppOnly(true); // gizli
+        Add("Taslak", publish: false).SetMobileAppOnly(true);
+        var app = Add("Uygulamadan yaz", sortOrder: 2);
+        app.SetMobileAppOnly(true);
+        app.SetDiscount(CampaignDiscountType.Percentage, 20, null);
+        Add("Sonraki", sortOrder: 5).SetMobileAppOnly(true);
+
+        var offer = await Service().GetMobileAppOfferAsync();
+        Assert.NotNull(offer);
+        Assert.Equal("Uygulamadan yaz", offer.Title);
+        Assert.Equal("%20 indirim", offer.Headline);
+    }
+
+    [Theory]
+    [InlineData(CampaignDiscountType.Percentage, 12.5, "%12,5 indirim")]
+    [InlineData(CampaignDiscountType.FixedAmount, 50, "50 ₺ indirim")]
+    [InlineData(CampaignDiscountType.FreeScent, 0, "ücretsiz koku")]
+    public void Offer_headline_reads_naturally(CampaignDiscountType type, decimal value, string expected) =>
+        Assert.Equal(expected, CampaignService.OfferHeadline(type, value));
+
     private sealed class Repo : ICampaignRepository
     {
         public readonly List<Campaign> Items = [];

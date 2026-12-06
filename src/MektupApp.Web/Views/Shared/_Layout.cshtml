@@ -72,6 +72,8 @@
     <partial name="_ThemeInit" />
     <link rel="icon" href="~/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="~/apple-touch-icon.png" />
+    @* related_applications: Android Chrome'da uygulama yüklüyse "uygulamayı indir" penceresi gösterilmez (app-prompt.js, _AppPrompt). *@
+    <link rel="manifest" href="~/site.webmanifest" />
     <link rel="alternate icon" href="~/favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -188,7 +190,7 @@
     </footer>
 
     <partial name="_CookieConsent" />
-    <partial name="_AndroidAppPrompt" model="footerSeo" />
+    <partial name="_AppPrompt" model="footerSeo" />
 
     <partial name="_WhatsAppHelp" />
     <button type="button" id="toTop" class="to-top" aria-label="Sayfanın başına dön" title="Başa dön">↑</button>
@@ -197,7 +199,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/cookie-consent.js" asp-append-version="true"></script>
-    @if (footerSeo.PlayStoreUrl is not null) { <script src="~/js/app-prompt.js" asp-append-version="true"></script> }
+    @if (footerSeo.HasApps) { <script src="~/js/app-prompt.js" asp-append-version="true"></script> }
     <script src="~/js/address-picker.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

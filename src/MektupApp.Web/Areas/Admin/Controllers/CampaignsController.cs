@@ -62,6 +62,9 @@ public sealed class CampaignForm
     /// <summary>"Belirli bir üye" kitlesinde indirimin tanımlandığı üye (üye sayfasındaki "Özel indirim tanımla" ile gelir).</summary>
     public Guid? TargetCustomerId { get; set; }
 
+    [Display(Name = "Yalnızca mobil uygulamada geçerli")]
+    public bool MobileAppOnly { get; set; }
+
     public bool IsPublished { get; set; }
     public bool HasCover { get; set; }
     public CampaignPhase Phase { get; set; }
@@ -71,7 +74,7 @@ public sealed class CampaignForm
     public SaveCampaignCommand ToCommand() =>
         new(Title, Slug, Summary, DescriptionMarkdown, BadgeText, CouponCode, StartDate, EndDate,
             DiscountType, DiscountValue, MinOrderAmount, Audience, AudienceDays, UsageLimitPerCustomer, SortOrder,
-            Audience == CampaignAudience.SpecificCustomer ? TargetCustomerId : null);
+            Audience == CampaignAudience.SpecificCustomer ? TargetCustomerId : null, MobileAppOnly);
 }
 
 /// <summary>Kampanya yönetimi: duyuru ve ödeme ekranında uygulanan indirim kuralı.</summary>
@@ -126,7 +129,7 @@ public class CampaignsController(CampaignService campaigns) : AdminControllerBas
             IsPublished = c.IsPublished, HasCover = c.HasCover, Phase = c.Phase,
             DiscountType = c.DiscountType, DiscountValue = c.DiscountValue, MinOrderAmount = c.MinOrderAmount,
             Audience = c.Audience, AudienceDays = c.AudienceDays, UsageLimitPerCustomer = c.UsageLimitPerCustomer,
-            SortOrder = c.SortOrder, TargetCustomerId = c.TargetCustomerId
+            SortOrder = c.SortOrder, TargetCustomerId = c.TargetCustomerId, MobileAppOnly = c.MobileAppOnly
         }, ct));
     }
 

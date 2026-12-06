@@ -104,6 +104,24 @@ public class CampaignTests
         Assert.Null(CampaignDiscountPolicy.Best(all, Cart, null, Nov10.AddDays(20)));
     }
 
+    [Fact]
+    public void Mobile_app_only_campaign_applies_only_to_app_checkouts()
+    {
+        var web = Discounted(CampaignDiscountType.FixedAmount, 30, title: "Herkese");
+        var app = Discounted(CampaignDiscountType.Percentage, 20, title: "Uygulamaya özel");
+        app.SetMobileAppOnly(true);
+        var all = new[] { web, app };
+
+        Assert.True(web.AppliesOn(CheckoutChannel.Web));
+        Assert.False(app.AppliesOn(CheckoutChannel.Web));
+        Assert.True(app.AppliesOn(CheckoutChannel.MobileApp));
+
+        Assert.Equal("Herkese", CampaignDiscountPolicy.Best(all, Cart, null, Nov10)!.Title);   // varsayılan kanal: web
+        var inApp = CampaignDiscountPolicy.Best(all, Cart, null, Nov10, channel: CheckoutChannel.MobileApp)!;
+        Assert.Equal("Uygulamaya özel", inApp.Title);
+        Assert.Equal(80m, inApp.Discount);
+    }
+
     private static CampaignCustomer Member(DateOnly since, DateOnly? birth = null, params CampaignUse[] uses) =>
         new(Guid.NewGuid(), since, birth, uses);
 

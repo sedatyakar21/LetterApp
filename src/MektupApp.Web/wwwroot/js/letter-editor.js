@@ -762,6 +762,17 @@
         $("paySubtotal").textContent = money(q.grossTotal ?? q.total);
         $("payTotal").textContent = money(q.amountToPay);
 
+        // Uygulamaya özel kampanya bu siparişte daha fazla indirim sağlıyorsa: "uygulamadan öde, X ₺ kazan".
+        const appOffer = $("payAppOffer");
+        if (appOffer) {
+            appOffer.classList.toggle("d-none", !q.mobileAppOffer);
+            if (q.mobileAppOffer) {
+                const strong = (t) => { const s = document.createElement("strong"); s.textContent = t; return s; };
+                appOffer.replaceChildren("📱 Bu mektubu ", strong("BiMektubum mobil uygulamasından"), " öderseniz ",
+                    strong(`${money(q.mobileAppOffer.discount)} indirim`), ` kazanırsınız (${q.mobileAppOffer.title}).`);
+            }
+        }
+
         const message = $("payCouponMessage");
         $("payCoupon").classList.toggle("is-valid", q.couponApplied);
         $("payCoupon").classList.toggle("is-invalid", !!q.couponMessage);

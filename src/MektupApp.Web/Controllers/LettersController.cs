@@ -266,6 +266,8 @@ public class LettersController(LetterService letters, AccountService accounts, P
                 },
                 lines = q.Lines.Select(l => new { description = l.Description, amount = l.Amount }),
                 campaign = q.Campaign is null ? null : new { title = q.Campaign.Title, discount = q.CampaignDiscount },
+                // Uygulamadan ödenirse daha fazla indirim: ödeme sekmesinde "uygulamadan öde, X ₺ kazan" notu.
+                mobileAppOffer = q.ShowMobileAppOffer ? new { title = q.MobileAppOffer!.Title, discount = q.MobileAppOffer.Discount } : null,
                 q.CouponCode, q.CouponApplied,
                 couponMessage = CouponMessage(q),
                 q.UsePoints, q.PointsBalance, q.BalanceValue, q.PointValue, q.PointsUsed, q.PointsDiscount,
@@ -287,6 +289,7 @@ public class LettersController(LetterService letters, AccountService accounts, P
     {
         if (q.CouponCode is null || q.CouponApplied) return null;
         if (!q.CouponRecognized) return "Kod geçerli değil ya da süresi dolmuş.";
+        if (q.CouponMobileAppOnly) return "Bu kod yalnızca BiMektubum mobil uygulamasından verilen siparişlerde geçerlidir.";
         if (q.CouponNotEligible) return "Bu kod size özel koşullara bağlı (yeni üye / doğum günü) ya da kullanım hakkınız doldu.";
         if (q.Campaign is not null) return $"Bu kod siparişinize daha az indirim sağlıyor; daha avantajlı olan \"{q.Campaign.Title}\" kampanyası uygulandı.";
         return "Kod geçerli ancak siparişiniz kampanya koşullarını sağlamıyor (ör. en düşük sepet tutarı).";

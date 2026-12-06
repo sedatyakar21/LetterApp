@@ -1,5 +1,6 @@
 ﻿@model PriceList
 @inject MektupApp.Application.Seo.SeoService SeoSettingsForApps
+@inject MektupApp.Application.Campaigns.CampaignService CampaignsForApps
 @{
     ViewData["Title"] = "Online Mektup Gönder";
     var features = new (string Icon, string Title, string Text)[]
@@ -138,12 +139,20 @@ Seni çok özledim, mektubunu dört gözle bekliyorum. 💌</div>
 
 @{
     var seoForApps = await SeoSettingsForApps.GetAsync();
+    // Uygulamaya özel indirim varsa (ve uygulama mağazada ise) bölümde duyurulur.
+    var appOffer = seoForApps.HasApps ? await CampaignsForApps.GetMobileAppOfferAsync() : null;
 }
 <section class="container py-4">
     <div class="app-promo d-flex flex-column flex-md-row align-items-center justify-content-between gap-3 p-4" data-reveal>
         <div class="text-center text-md-start">
             <h2 class="h4 section-title mb-1">📱 BiMektubum cebinizde@(seoForApps.HasApps ? "" : " — çok yakında")</h2>
             <p class="text-muted mb-0">Mektubunuzu telefondan yazın, fotoğraf ekleyin, gönderinizi anlık takip edin.</p>
+            @if (appOffer is not null)
+            {
+                <a class="app-offer-tag mt-2" asp-controller="Campaigns" asp-action="Detail" asp-route-slug="@appOffer.Slug">
+                    🎁 Uygulamadan mektup yaz, <strong>@appOffer.Headline</strong> kazan!
+                </a>
+            }
         </div>
         <partial name="_AppBadges" model="seoForApps" />
     </div>

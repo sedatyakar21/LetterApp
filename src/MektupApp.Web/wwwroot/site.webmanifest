@@ -1,0 +1,16 @@
+{
+  "name": "BiMektubum",
+  "short_name": "BiMektubum",
+  "lang": "tr",
+  "start_url": "/",
+  "display": "browser",
+  "theme_color": "#1f2a52",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon-32.png", "sizes": "32x32", "type": "image/png" }
+  ],
+  "related_applications": [
+    { "platform": "play", "id": "com.bimektubum.bimektubum", "url": "https://play.google.com/store/apps/details?id=com.bimektubum.bimektubum" }
+  ]
+}

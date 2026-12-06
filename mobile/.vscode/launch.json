@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Yerel sunucu", "request": "launch", "type": "dart", "program": "lib/main.dart" },
+    { "name": "Canlı (bimektubum.com)", "request": "launch", "type": "dart", "program": "lib/main.dart",
+      "args": ["--dart-define=API_BASE_URL=https://bimektubum.com"] }
+  ]
+}

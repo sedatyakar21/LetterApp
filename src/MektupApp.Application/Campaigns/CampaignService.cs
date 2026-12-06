@@ -21,7 +21,8 @@ public sealed record CampaignCardDto(
     int? AudienceDays = null,
     int? UsageLimitPerCustomer = null,
     int SortOrder = 0,
-    Guid? TargetCustomerId = null);
+    Guid? TargetCustomerId = null,
+    bool MobileAppOnly = false);
 
 public sealed record CampaignDto(
     Guid Id,
@@ -45,7 +46,8 @@ public sealed record CampaignDto(
     int? AudienceDays,
     int? UsageLimitPerCustomer,
     int SortOrder = 0,
-    Guid? TargetCustomerId = null);
+    Guid? TargetCustomerId = null,
+    bool MobileAppOnly = false);
 
 public sealed record SaveCampaignCommand(
     string Title,
@@ -63,7 +65,12 @@ public sealed record SaveCampaignCommand(
     int? AudienceDays = null,
     int? UsageLimitPerCustomer = null,
     int SortOrder = 0,
-    Guid? TargetCustomerId = null);
+    Guid? TargetCustomerId = null,
+    bool MobileAppOnly = false);
+
+/// <summary>Uygulamaya özel indirimin sitedeki duyurusu: "Uygulamadan mektup yaz, %20 indirim kazan".</summary>
+/// <param name="Headline">İndirim metni (ör. "%20 indirim", "50 ₺ indirim", "ücretsiz koku").</param>
+public sealed record MobileAppOfferDto(string Title, string Slug, string Headline, string? CouponCode, CampaignAudience Audience);
 
 /// <summary>Üyeye özel indirimin tanımlandığı üye (yönetim formunda gösterilir).</summary>
 public sealed record CampaignTargetDto(Guid Id, string FullName, string Email);
@@ -135,6 +142,34 @@ public sealed class CampaignService(
     private static bool IsVisibleTo(Campaign c, Guid? viewerId) =>
         c.IsPublished && (!c.IsPrivate || (viewerId is { } id && c.TargetCustomerId == id));
 
+    /// <summary>
+    /// Sitede (Android "uygulamayı indir" penceresi, ana sayfadaki uygulama bölümü, ödeme ekranı) duyurulacak, devam eden
+    /// ve herkese açık uygulamaya özel indirim. Birden fazlaysa sıra no'su küçük olan, eşitse bitişi yakın olan. Yoksa null.
+    /// </summary>
+    public async Task<MobileAppOfferDto?> GetMobileAppOfferAsync(CancellationToken ct = default)
+    {
+        var today = TurkeyCalendar.Today;
+        var c = (await campaigns.ListCurrentAsync(today, ct))
+            .Where(c => c.MobileAppOnly && c.HasDiscount && !c.IsPrivate && c.PhaseOn(today) == CampaignPhase.Active)
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.EndDate ?? DateOnly.MaxValue)
+            .FirstOrDefault();
+        return c is null ? null : new MobileAppOfferDto(c.Title, c.Slug, OfferHeadline(c.DiscountType, c.DiscountValue), c.CouponCode, c.Audience);
+    }
+
+    /// <summary>"%20 indirim", "50 ₺ indirim", "ücretsiz koku", "ücretsiz kartpostal".</summary>
+    public static string OfferHeadline(CampaignDiscountType type, decimal value)
+    {
+        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        return type switch
+        {
+            CampaignDiscountType.Percentage => $"%{value.ToString("0.##", tr)} indirim",
+            CampaignDiscountType.FixedAmount => $"{value.ToString("0.##", tr)} ₺ indirim",
+            CampaignDiscountType.FreeScent => "ücretsiz koku",
+            CampaignDiscountType.FreePostcard => "ücretsiz kartpostal",
+            _ => "indirim"
+        };
+    }
+
     public async Task<IReadOnlyList<CampaignCardDto>> ListEndedAsync(int maxCount, CancellationToken ct = default)
     {
         var today = TurkeyCalendar.Today;
@@ -182,6 +217,7 @@ public sealed class CampaignService(
             cmd.BadgeText, cmd.CouponCode, cmd.Slug);
         c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
         await SetAudienceAsync(c, cmd, ct);
+        c.SetMobileAppOnly(cmd.MobileAppOnly);
         c.SetSortOrder(cmd.SortOrder);
         await EnsureUniqueSlugAsync(c, ct);
         if (publish) c.Publish();
@@ -196,6 +232,7 @@ public sealed class CampaignService(
         c.Edit(cmd.Title, cmd.Summary, cmd.DescriptionMarkdown ?? string.Empty, cmd.StartDate, cmd.EndDate, cmd.BadgeText, cmd.CouponCode);
         c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
         await SetAudienceAsync(c, cmd, ct);
+        c.SetMobileAppOnly(cmd.MobileAppOnly);
         c.SetSortOrder(cmd.SortOrder);
         if (!string.IsNullOrWhiteSpace(cmd.Slug) && Slug.From(cmd.Slug) != c.Slug)
         {
@@ -281,11 +318,11 @@ public sealed class CampaignService(
     private static CampaignCardDto ToCard(Campaign c, DateOnly today) =>
         new(c.Id, c.Title, c.Slug, c.Summary, c.BadgeText, c.CouponCode, c.StartDate, c.EndDate,
             c.CoverImageKey is not null, c.PhaseOn(today), c.DaysLeftOn(today), c.DiscountType,
-            c.Audience, c.AudienceDays, c.UsageLimitPerCustomer, c.SortOrder, c.TargetCustomerId);
+            c.Audience, c.AudienceDays, c.UsageLimitPerCustomer, c.SortOrder, c.TargetCustomerId, c.MobileAppOnly);
 
     private static CampaignDto ToDto(Campaign c, DateOnly today) =>
         new(c.Id, c.Title, c.Slug, c.Summary, c.DescriptionMarkdown, c.BadgeText, c.CouponCode, c.StartDate, c.EndDate,
             c.CoverImageKey is not null, c.IsPublished, c.PhaseOn(today), c.DaysLeftOn(today), c.UpdatedAt,
             c.DiscountType, c.DiscountValue, c.MinOrderAmount, c.Audience, c.AudienceDays, c.UsageLimitPerCustomer,
-            c.SortOrder, c.TargetCustomerId);
+            c.SortOrder, c.TargetCustomerId, c.MobileAppOnly);
 }
