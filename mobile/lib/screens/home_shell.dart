@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'account/account_screen.dart';
 import 'campaigns/campaigns_screen.dart';
+import 'home_screen.dart';
 import 'letters/letters_screen.dart';
 import 'site_menu.dart';
 import 'tracking_screen.dart';
@@ -16,7 +17,8 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   final _letters = GlobalKey<LettersScreenState>();
-  ShellPage _page = ShellPage.letters;
+  // Giriş sonrası web sitesindeki gibi ana sayfa açılır.
+  ShellPage _page = ShellPage.home;
 
   void _select(ShellPage page) => setState(() => _page = page);
 
@@ -31,13 +33,14 @@ class _HomeShellState extends State<HomeShell> {
       page: _page,
       select: _select,
       writeLetter: _writeLetter,
-      // Mektuplarım dışındaki bir sayfadayken geri tuşu önce Mektuplarım'a döner (web'de ana sayfa gibi).
+      // Ana sayfa dışındaki bir sayfadayken geri tuşu önce ana sayfaya döner.
       child: PopScope(
-        canPop: _page == ShellPage.letters,
+        canPop: _page == ShellPage.home,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _select(ShellPage.letters);
+          if (!didPop) _select(ShellPage.home);
         },
         child: IndexedStack(index: _page.index, children: [
+          const HomeScreen(),
           LettersScreen(key: _letters),
           const CampaignsScreen(),
           const TrackingScreen(),

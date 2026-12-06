@@ -11,7 +11,7 @@ import 'counter/counter_screen.dart';
 import 'tracking_screen.dart';
 
 /// Ana ekrandaki sayfalar (HomeShell).
-enum ShellPage { letters, campaigns, tracking, account }
+enum ShellPage { home, letters, campaigns, tracking, account }
 
 /// Menünün ana ekrandaki sayfayı değiştirebilmesi için. Giriş ekranında yoktur.
 class ShellScope extends InheritedWidget {
@@ -88,6 +88,7 @@ class SiteMenuButton extends StatelessWidget {
 
     final signedIn = shell != null && me != null;
     return [
+      if (signedIn) _MenuEntry('Ana Sayfa', page(ShellPage.home), selected: shell.page == ShellPage.home),
       if (signedIn) _MenuEntry('Mektup Yaz', _MenuAction((_) async => shell.writeLetter())),
       if (signedIn) _MenuEntry('Kampanyalar', page(ShellPage.campaigns), selected: shell.page == ShellPage.campaigns),
       _MenuEntry('Gönderi Takibi',

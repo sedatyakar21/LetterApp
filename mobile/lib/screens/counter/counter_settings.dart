@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:path_provider/path_provider.dart';
 
 import '../../api/api_client.dart';
@@ -136,6 +137,9 @@ class CounterStore {
   static const _key = 'counter';
   static const _api = '/api/mobile/counter';
 
+  /// Sayaç kaydedilince / silinince artar; ana sayfa sayacı yeniden okur.
+  static final changes = ValueNotifier<int>(0);
+
   /// Telefondaki son kopya (internet olmadan anında gösterilir).
   Future<CounterSettings?> loadCached() async {
     final raw = await _client.readPreference(_key);
@@ -189,12 +193,14 @@ class CounterStore {
       saved = await _withImage(saved);
     }
     await _cache(saved);
+    changes.value++;
     return saved;
   }
 
   Future<void> delete() async {
     await _client.delete(_api);
     await _cache(null);
+    changes.value++;
   }
 
   /// Galeriden seçilen görseli uygulama klasörüne kopyalar; yeni dosyanın yolunu döner.
