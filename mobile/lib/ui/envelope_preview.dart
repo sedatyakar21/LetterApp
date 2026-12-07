@@ -18,7 +18,11 @@ class EnvelopePreview extends StatelessWidget {
     this.recipientNote,
     this.recipientDetail,
     this.weightGrams,
+    this.dateText,
   });
+
+  /// "Zarfa tarih eklensin" seçiliyse gönderen kutusunun altına basılan yazılış tarihi (ör. 07/12/2026).
+  final String? dateText;
 
   /// Zarf rengi kodu (Yönetim → Renkler; ör. White, Kraft).
   final String envelope;
@@ -70,10 +74,17 @@ class EnvelopePreview extends StatelessWidget {
               left: 10 * mm,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: c.maxWidth * .45),
-                child: box(caption: 'GÖNDEREN', color: _navy, lines: [
-                  line(senderName.isEmpty ? 'Gönderen adı' : senderName, weight: FontWeight.w600, maxLines: 1),
-                  if (senderLine.isNotEmpty) line(senderLine),
-                  if (senderPlace.isNotEmpty) line(senderPlace, maxLines: 1),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  box(caption: 'GÖNDEREN', color: _navy, lines: [
+                    line(senderName.isEmpty ? 'Gönderen adı' : senderName, weight: FontWeight.w600, maxLines: 1),
+                    if (senderLine.isNotEmpty) line(senderLine),
+                    if (senderPlace.isNotEmpty) line(senderPlace, maxLines: 1),
+                  ]),
+                  if ((dateText ?? '').isNotEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(top: 1.5 * mm, left: 1 * mm),
+                      child: Text(dateText!, style: t(scale: 1, weight: FontWeight.w600)),
+                    ),
                 ]),
               ),
             ),

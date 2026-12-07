@@ -458,7 +458,15 @@ class Letter {
         recipientFatherName = j['recipientFatherName'] as String?,
         recipientWard = j['recipientWard'] as String?,
         recipientNote = j['recipientNote'] as String?,
-        documents = j['documents'] == null ? const [] : _list(j['documents'], LetterDocument.fromJson);
+        documents = j['documents'] == null ? const [] : _list(j['documents'], LetterDocument.fromJson),
+        dateOnEnvelope = j['dateOnEnvelope'] as bool? ?? false,
+        writtenOn = DateTime.tryParse(j['writtenOn'] as String? ?? '');
+
+  /// Zarfta gönderen kutusunun altına yazılış tarihi basılsın mı.
+  final bool dateOnEnvelope;
+
+  /// Zarfa basılan yazılış tarihi (mektubun oluşturulduğu gün, Türkiye saatiyle). Eski sunucuda null.
+  final DateTime? writtenOn;
 
   /// Basılıp zarfa konan belgeler.
   final List<LetterDocument> documents;
@@ -514,6 +522,7 @@ class LetterDraft {
     List<String>? postcardIds,
     this.recipientFatherName,
     this.recipientWard,
+    this.dateOnEnvelope = true, // yeni mektupta sitedeki gibi açık gelir
   }) : postcardIds = postcardIds ?? [];
 
   /// Aynı türdeki son mektubun alıcı ve gönderen bilgileri (/api/mobile/letters/prefill).
@@ -545,7 +554,11 @@ class LetterDraft {
         postcardIds: [for (final p in l.postcards) if (p.id != null) p.id!],
         recipientFatherName: l.recipientFatherName,
         recipientWard: l.recipientWard,
+        dateOnEnvelope: l.dateOnEnvelope,
       );
+
+  /// Zarfa yazılış tarihi basılsın mı.
+  bool dateOnEnvelope;
 
   String senderName, recipientName, recipientType, content, paper, envelope, font, ink, textSize;
 
@@ -578,6 +591,7 @@ class LetterDraft {
         'postcardIds': postcardIds,
         'recipientFatherName': recipientType == 'Inmate' ? recipientFatherName : null,
         'recipientWard': recipientType == 'Inmate' ? recipientWard : null,
+        'dateOnEnvelope': dateOnEnvelope,
       };
 }
 

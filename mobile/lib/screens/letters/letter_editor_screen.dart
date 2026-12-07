@@ -9,6 +9,7 @@ import '../../ui/common.dart';
 import '../../ui/envelope_preview.dart';
 import '../../ui/letter_style.dart';
 import '../../ui/photo_viewer.dart';
+import '../../ui/posting_schedule.dart';
 import '../../ui/rich_text_controller.dart';
 import '../../ui/theme.dart';
 import 'payment_step.dart';
@@ -57,6 +58,8 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
   // Önceki mektuptan doldurma: alıcı adı hâlâ otomatik gelen adsa tür değişince yeniden doldurulur.
   String? _autoName;
   int _addressVersion = 0; // adres alanları dışarıdan değişince yeniden kurulsun
+  /// Zarfa basılan yazılış tarihi: kayıtlı mektupta oluşturulduğu gün, yeni mektupta bugün (Türkiye saatiyle).
+  late final DateTime _writtenOn = widget.letter?.writtenOn ?? PostingSchedule.today();
 
   @override
   void initState() {
@@ -723,6 +726,30 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         ]),
       ),
       const SizedBox(height: 12),
+      // Zarfa tarih: seçilirse zarfta gönderen kutusunun altına mektubun yazılış tarihi basılır (sitedeki gibi).
+      SectionCard(
+        title: 'Zarfa tarih',
+        trailing: Text('Yazılış: ${PostingSchedule.envelopeText(_writtenOn)}',
+            style: TextStyle(color: Brand.muted, fontSize: 12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ChoiceChip(
+              avatar: const Text('📅'),
+              label: const Text('Zarfa tarih eklensin'),
+              selected: _draft.dateOnEnvelope,
+              onSelected: (_) => _change(() => _draft.dateOnEnvelope = true),
+            ),
+            ChoiceChip(
+              label: const Text('Eklenmesin'),
+              selected: !_draft.dateOnEnvelope,
+              onSelected: (_) => _change(() => _draft.dateOnEnvelope = false),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Text('Zarfın üzerinde yazdığınız tarih gözükecektir.', style: TextStyle(color: Brand.muted, fontSize: 13)),
+        ]),
+      ),
+      const SizedBox(height: 12),
       if (_postcardOptions(s).isNotEmpty) ...[
         SectionCard(
           title: 'Kartpostal',
@@ -1124,6 +1151,53 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       const SizedBox(height: 10),
       Text('Alıcı cevap yazmak isterse zarfın üzerindeki gönderen adresini kullanır.',
           style: TextStyle(color: Brand.muted, fontSize: 13)),
+      const SizedBox(height: 16),
+      // Postaya verileceği en erken gün (hafta içi 16:00'a kadar ödenen aynı gün); yalnızca bilgi, seçilmez.
+      _dateBox(
+        title: 'Postaya Verileceği Tarih',
+        icon: Icons.calendar_month_outlined,
+        value: PostingSchedule.longText(PostingSchedule.earliestPostingDate()),
+        notes: [
+          Text('↑ Yukarıdaki tarih mektubunuzun yola çıkabileceği en erken tarihtir.',
+              style: TextStyle(color: Brand.muted, fontSize: 13)),
+          const SizedBox(height: 2),
+          Text('Bu tarih resmi tatile denk geliyorsa bir sonraki ilk iş gününde postaya verilecektir.',
+              style: TextStyle(color: Brand.burgundy, fontSize: 13)),
+        ],
+      ),
+    ]);
+  }
+
+  /// Salt okunur tarih kutusu (sitedeki takvim simgeli kutu gibi).
+  Widget _dateBox({required String title, String? titleSuffix, required IconData icon, required String value,
+      List<Widget> notes = const []}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text.rich(TextSpan(text: '$title :', children: [
+        if (titleSuffix != null)
+          TextSpan(text: ' $titleSuffix', style: TextStyle(color: Brand.burgundy, fontWeight: FontWeight.w600)),
+      ]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Brand.line),
+        ),
+        child: Row(children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Brand.paper2,
+              borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
+              border: Border(right: BorderSide(color: Brand.line)),
+            ),
+            child: Icon(icon, size: 22, color: Brand.navy),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+        ]),
+      ),
+      if (notes.isNotEmpty) ...[const SizedBox(height: 6), ...notes],
     ]);
   }
 
@@ -1171,6 +1245,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
           postcards: d.postcardIds.length,
           documentSheets: _documents.fold(0, (sum, x) => sum + x.pageCount),
         ),
+        dateText: d.dateOnEnvelope ? PostingSchedule.envelopeText(_writtenOn) : null,
       ),
       const SizedBox(height: 12),
       label('Mektup', 0),
@@ -1195,6 +1270,9 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         title: 'Eklenenler',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           InfoRow('Koku', _scentName(s, d.scentId)),
+          const SizedBox(height: 4),
+          InfoRow('Zarfa tarih',
+              d.dateOnEnvelope ? 'Eklensin (${PostingSchedule.envelopeText(_writtenOn)})' : 'Eklenmesin'),
           const SizedBox(height: 8),
           Text('Kartpostal', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 4),
@@ -1250,7 +1328,26 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
             ),
         ]),
       ),
+      const SizedBox(height: 16),
+      _deliveryEstimate(d),
     ]);
+  }
+
+  /// Adrese tahmini teslim: postaya verileceği günden aynı ilde 1, farklı ilde 2 iş günü sonra (sitedeki gibi).
+  Widget _deliveryEstimate(LetterDraft d) {
+    final days = PostingSchedule.deliveryDays(d.senderAddress.city, d.recipientAddress.city);
+    final date = PostingSchedule.estimatedDelivery(PostingSchedule.earliestPostingDate(), days);
+    final inDays = date.difference(PostingSchedule.today()).inDays;
+    return _dateBox(
+      title: 'Adrese Tahmini Teslim Tarihi',
+      titleSuffix: '($inDays gün sonra)',
+      icon: Icons.local_shipping_outlined,
+      value: PostingSchedule.longText(date),
+      notes: [
+        Text('Bu bölgeye ortalama teslimat süresi $days. iş gününde gerçekleşmektedir.',
+            style: TextStyle(color: Brand.muted, fontSize: 13)),
+      ],
+    );
   }
 }
 

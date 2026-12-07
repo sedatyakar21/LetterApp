@@ -36,7 +36,9 @@ public sealed record LetterSaveRequest(
     /// Biçimli metin (kalın / italik / altı çizili / mürekkep; web editörüyle aynı dar HTML). Verilirse metin bundan alınır
     /// ve sunucuda temizlenir; verilmezse (eski uygulama sürümleri) <see cref="Content"/> düz metin olarak yazılır.
     /// </summary>
-    string? ContentFormatted = null);
+    string? ContentFormatted = null,
+    /// <summary>Zarfa yazılış tarihi basılsın mı; null: değiştirme (seçeneği göndermeyen eski uygulama sürümleri).</summary>
+    bool? DateOnEnvelope = null);
 
 public sealed record LetterPrefillApiDto(
     string RecipientType, string RecipientName, string? RecipientDetail, string? RecipientFatherName, string? RecipientWard,
@@ -107,7 +109,11 @@ public sealed record LetterApiDto(
     string? RecipientNote,
     IReadOnlyList<DocumentApiDto> Documents,
     string TextSize = "Medium",
-    string? ContentFormatted = null);
+    string? ContentFormatted = null,
+    /// <summary>Zarfta gönderen kutusunun altına yazılış tarihi basılsın mı.</summary>
+    bool DateOnEnvelope = false,
+    /// <summary>Zarfa basılan yazılış tarihi (yyyy-MM-dd, Türkiye saatiyle oluşturulduğu gün).</summary>
+    string? WrittenOn = null);
 
 /// <param name="PageCount">Basılacak yaprak sayısı (PDF sayfa sayısı, görsel 1).</param>
 public sealed record DocumentApiDto(Guid Id, string FileName, bool IsPdf, string Url, int PageCount = 1);
@@ -412,7 +418,9 @@ public sealed class MobileLettersController(
             l.RecipientFatherName, l.RecipientWard, l.RecipientNote,
             l.Documents.Select(d => new DocumentApiDto(d.Id, d.OriginalFileName, d.IsPdf, $"/api/mobile/letters/{l.Id}/documents/{d.Id}", d.PageCount)).ToList(),
             l.Style.Size.ToString(),
-            l.FormattedContent is null ? null : l.ContentHtml);
+            l.FormattedContent is null ? null : l.ContentHtml,
+            l.DateOnEnvelope,
+            l.WrittenOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
     }
 
     /// <summary>Simülasyon formu sitenin kendi sayfasıdır (çerez ister); uygulama onun yerine kendi ekranını gösterir.</summary>
@@ -428,7 +436,7 @@ public sealed class MobileLettersController(
             r.RecipientName?.Trim() ?? "", r.RecipientType, string.IsNullOrWhiteSpace(r.RecipientDetail) ? null : r.RecipientDetail.Trim(),
             Clean(r.RecipientAddress, "Alıcı"), r.Content, r.Paper, r.Envelope, r.Font, r.Ink, r.ScentId,
             r.PostcardIds,
-            r.RecipientFatherName, r.RecipientWard, r.Size, r.ContentFormatted);
+            r.RecipientFatherName, r.RecipientWard, r.Size, r.ContentFormatted, r.DateOnEnvelope);
 
     /// <summary>Boş alanlar kabul edilir (taslak); posta kodu isteğe bağlı, girilirse 5 haneli.</summary>
     private static AddressDto Clean(AddressDto? a, string who)
