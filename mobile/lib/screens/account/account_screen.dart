@@ -22,6 +22,7 @@ class AccountScreen extends StatelessWidget {
   }
 
   Future<void> _setBirthDate(BuildContext context) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,

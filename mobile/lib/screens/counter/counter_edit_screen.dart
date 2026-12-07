@@ -83,6 +83,7 @@ class _CounterEditScreenState extends State<CounterEditScreen> {
   }
 
   Future<void> _pickDate() async {
+    FocusManager.instance.primaryFocus?.unfocus(); // takvim kapanınca klavye yeniden açılmasın
     final picked = await showDatePicker(
       context: context,
       initialDate: _s.date,

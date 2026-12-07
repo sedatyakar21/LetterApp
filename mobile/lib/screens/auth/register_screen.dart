@@ -88,6 +88,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
 
   Future<void> _pickBirthDate() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
@@ -152,6 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             DropdownButtonFormField<String>(
               initialValue: _channel,
               decoration: const InputDecoration(labelText: 'Bizi nereden duydunuz?'),
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(), // klavye kapanır, odak metin alanına dönmez
               items: [for (final o in settings.acquisitionChannels) DropdownMenuItem(value: o.value, child: Text(o.label))],
               onChanged: (v) => setState(() => _channel = v),
               validator: (v) => v == null ? 'Lütfen bir seçenek seçin.' : null,

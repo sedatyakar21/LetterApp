@@ -251,6 +251,8 @@ class PickerField extends FormField<String> {
                 onTap: !enabled
                     ? null
                     : () async {
+                        // Önceki metin alanının odağı kaldırılır; yoksa liste kapanınca odak (ve klavye) ona geri döner.
+                        FocusManager.instance.primaryFocus?.unfocus();
                         final picked = await showModalBottomSheet<String>(
                           context: context,
                           isScrollControlled: true,

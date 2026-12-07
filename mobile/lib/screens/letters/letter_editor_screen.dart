@@ -1112,6 +1112,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         borderRadius: BorderRadius.circular(6),
         dropdownColor: Brand.card,
         decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(), // klavye kapanır, odak metin alanına dönmez
         items: [
           for (final o in options)
             DropdownMenuItem(
