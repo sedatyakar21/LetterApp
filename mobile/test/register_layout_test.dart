@@ -50,7 +50,9 @@ void main() {
         await tester.pump();
         expect(find.text('KVKK Aydınlatma Metni'), findsOneWidget);
         expect(find.text('Gizlilik ve Çerez Politikası'), findsOneWidget);
-        expect(find.byType(CheckboxListTile), findsNWidgets(3)); // sözleşme, aydınlatma metni, gizlilik politikası
+        // Onay kutuları: üyelik sözleşmesi ve gizlilik politikası. KVKK Aydınlatma Metni kutusuz bilgi olarak gösterilir.
+        expect(find.byType(CheckboxListTile), findsNWidgets(2));
+        expect(find.textContaining('Kayıt olarak', findRichText: true), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

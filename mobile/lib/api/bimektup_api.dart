@@ -21,7 +21,6 @@ class BiMektupApi {
     String? referralCode,
     DateTime? birthDate,
     required bool acceptTerms,
-    required bool acceptPrivacyNotice,
     required bool acceptPrivacyPolicy,
   }) async =>
       PendingRegistration.fromJson(await client.post('/api/mobile/auth/register', {
@@ -33,7 +32,7 @@ class BiMektupApi {
         'referralCode': referralCode,
         'birthDate': birthDate == null ? null : _date(birthDate),
         'acceptTerms': acceptTerms,
-        'acceptPrivacyNotice': acceptPrivacyNotice,
+        // KVKK Aydınlatma Metni için onay kutusu yok (bilgilendirme metni gösterilir); sunucu bu alanı istemez.
         'acceptPrivacyPolicy': acceptPrivacyPolicy,
       }));
 

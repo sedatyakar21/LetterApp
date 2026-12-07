@@ -24,7 +24,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _channel;
   DateTime? _birthDate;
   bool _accept = false;
-  bool _privacyNotice = false;
   bool _privacyPolicy = false;
   bool _busy = false;
 
@@ -40,11 +39,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_form.currentState!.validate()) return;
     final missing = !_accept
         ? 'Üyelik sözleşmesini onaylamalısınız.'
-        : !_privacyNotice
-            ? 'KVKK Aydınlatma Metni\'ni okuduğunuzu onaylamalısınız.'
-            : !_privacyPolicy
-                ? 'Gizlilik ve Çerez Politikası\'nı okuduğunuzu onaylamalısınız.'
-                : null;
+        : !_privacyPolicy
+            ? 'Gizlilik ve Çerez Politikası\'nı okuduğunuzu onaylamalısınız.'
+            : null;
     if (missing != null) {
       showMessage(context, missing, error: true);
       return;
@@ -61,7 +58,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         referralCode: _channel == 'Friend' ? _referral.text.trim() : null,
         birthDate: _birthDate,
         acceptTerms: _accept,
-        acceptPrivacyNotice: _privacyNotice,
         acceptPrivacyPolicy: _privacyPolicy,
       );
       // Üyelik, e-postaya gelen kod girilince oluşur; geri dönülürse form dolu kalır.
@@ -80,6 +76,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         onTap: () => launchUrl(Uri.parse('${AppScope.read(context).api.client.baseUrl}/sozlesme/$slug'),
             mode: LaunchMode.externalApplication),
         child: Text(text, style: TextStyle(color: Brand.burgundy, decoration: TextDecoration.underline)),
+      );
+
+  /// Bağlantılı cümle: metin bağlantıdan sonra aynı satırda akar (Wrap'teki gibi bütünüyle alt satıra inmez).
+  Widget _sentence(String before, String linkText, String slug, String after, {TextStyle? style}) => Text.rich(
+        TextSpan(style: style, children: [
+          if (before.isNotEmpty) TextSpan(text: before),
+          WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: _link(linkText, slug)),
+          TextSpan(text: after),
+        ]),
       );
 
   Future<void> _pickBirthDate() async {
@@ -185,31 +190,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onChanged: (v) => setState(() => _accept = v ?? false),
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: Wrap(children: [
-                _link('Üyelik sözleşmesini', 'uyelik-sozlesmesi'),
-                const Text(' okudum, onaylıyorum.'),
-              ]),
-            ),
-            // KVKK aydınlatma metni ve gizlilik politikası: ayrı ayrı "okudum" onayı.
-            CheckboxListTile(
-              value: _privacyNotice,
-              onChanged: (v) => setState(() => _privacyNotice = v ?? false),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Wrap(children: [
-                _link('KVKK Aydınlatma Metni', 'kvkk-aydinlatma-metni'),
-                const Text('\'ni okudum, kişisel verilerimin bu metin kapsamında işleneceği konusunda bilgilendirildim.'),
-              ]),
+              title: _sentence('', 'Üyelik sözleşmesini', 'uyelik-sozlesmesi', ' okudum, onaylıyorum.'),
             ),
             CheckboxListTile(
               value: _privacyPolicy,
               onChanged: (v) => setState(() => _privacyPolicy = v ?? false),
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: Wrap(children: [
-                _link('Gizlilik ve Çerez Politikası', 'gizlilik-ve-cerez-politikasi'),
-                const Text('\'nı okudum.'),
-              ]),
+              title: _sentence('', 'Gizlilik ve Çerez Politikası', 'gizlilik-ve-cerez-politikasi', '\'nı okudum.'),
+            ),
+            // KVKK Aydınlatma Metni için onay kutusu yok: web'deki kayıt formundaki gibi bilgi verilir.
+            const SizedBox(height: 4),
+            DefaultTextStyle.merge(
+              style: TextStyle(color: Brand.muted, fontSize: 13),
+              child: _sentence('Kayıt olarak ', 'KVKK Aydınlatma Metni', 'kvkk-aydinlatma-metni',
+                  '\'ni okuduğumu ve onayladığımı kabul ediyorum.'),
             ),
             const SizedBox(height: 16),
             FilledButton(
