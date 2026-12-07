@@ -22,8 +22,15 @@
     el("bottom").textContent = s.bottom || "";
     el("bottomEmoji").textContent = s.bottomEmoji || "";
     if (s.image) {
-        el("bg").style.backgroundImage = `url("${s.image}")`;
+        // Fotoğraf kırpılmadan gösterilir (site.css .counter-bg); kart yüksekliği fotoğrafın oranına göre ayarlanır
+        // (en fazla genişliğin 1,25 katı, en az CSS'teki min-height). Mobil uygulamadaki kartla aynı kural.
+        el("bg").style.setProperty("--counter-img", `url("${s.image}")`);
         box.classList.add("has-image");
+        const img = new Image();
+        img.onload = () => {
+            if (img.naturalWidth > 0) box.style.aspectRatio = String(Math.max(img.naturalWidth / img.naturalHeight, 1 / 1.25));
+        };
+        img.src = s.image;
     }
 
     function tick() {

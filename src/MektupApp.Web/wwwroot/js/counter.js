@@ -91,7 +91,9 @@
         $("cTopText").textContent = s.top || "";
         $("cBottomText").textContent = s.bottom || "";
         $("cBottomEmoji").textContent = s.bottomEmoji || "";
-        $("counterBg").style.backgroundImage = s.image ? `url("${s.image}")` : "";
+        // Fotoğraf kırpılmadan gösterilir (site.css .counter-bg).
+        if (s.image) $("counterBg").style.setProperty("--counter-img", `url("${s.image}")`);
+        else $("counterBg").style.removeProperty("--counter-img");
         stage.classList.toggle("has-image", !!s.image);
         $("cSince").textContent = `${fmt.format(new Date(s.date))} ${s.mode === "until" ? "tarihine kadar" : "tarihinden beri"}`;
         $("counterDemoNote").classList.toggle("d-none", !!(saved || localOnly));

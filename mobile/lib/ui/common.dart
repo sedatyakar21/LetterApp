@@ -170,9 +170,10 @@ class BrandWordmark extends StatelessWidget {
         mark,
         SizedBox(width: size * 0.4),
         Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          // Noktasız ı'nın üstüne kalp (site.css .heart-i).
-          CustomPaint(foregroundPainter: _HeartDot(bi), child: Text('Bı', style: bi)),
-          Text('Mektubum', style: style),
+          // Noktasız ı'nın üstüne kalp (site.css .heart-i). Logo telefonun yazı boyutu ayarıyla büyümez: hem işaretle
+          // orantılı kalır hem de kalbin konumu (ölçülen yazıyla) tutarlı olur.
+          CustomPaint(foregroundPainter: _HeartDot(bi), child: Text('Bı', style: bi, textScaler: TextScaler.noScaling)),
+          Text('Mektubum', style: style, textScaler: TextScaler.noScaling),
         ]),
       ]),
     );

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -228,6 +229,82 @@ class CounterFace extends StatelessWidget {
   static String _two(int v) => v.toString().padLeft(2, '0');
 }
 
+/// Sayaç görseli: resmin tamamı görünür (kırpılmaz); alanın kalan kısmını aynı resmin bulanık hali doldurur.
+class CounterPhoto extends StatelessWidget {
+  const CounterPhoto({super.key, required this.path});
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = FileImage(File(path));
+    Widget fallback(BuildContext _, Object _, StackTrace? _) => const ColoredBox(color: Brand.navyBase);
+    return Stack(fit: StackFit.expand, children: [
+      ClipRect(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.mirror),
+          child: Image(image: image, fit: BoxFit.cover, errorBuilder: fallback),
+        ),
+      ),
+      Image(image: image, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()),
+    ]);
+  }
+
+  static final _sizes = <String, Future<Size?>>{};
+  static final _known = <String, Size>{};
+
+  /// Daha önce okunmuş boyut (kart ilk karede doğru yükseklikte çizilsin, sonradan uzayıp kaymasın).
+  static Size? knownSize(String path) => _known[path];
+
+  /// Resmin piksel boyutu (kart yüksekliğini resmin oranına göre ayarlamak için); okunamazsa null.
+  static Future<Size?> sizeOf(String path) => _sizes.putIfAbsent(path, () {
+        final done = Completer<Size?>();
+        final stream = FileImage(File(path)).resolve(ImageConfiguration.empty);
+        late final ImageStreamListener listener;
+        listener = ImageStreamListener((info, _) {
+          final size = Size(info.image.width.toDouble(), info.image.height.toDouble());
+          _known[path] = size;
+          if (!done.isCompleted) done.complete(size);
+          stream.removeListener(listener);
+        }, onError: (_, _) {
+          if (!done.isCompleted) done.complete(null);
+          stream.removeListener(listener);
+        });
+        stream.addListener(listener);
+        return done.future;
+      });
+}
+
+/// Sayaç kartının yüksekliği: resim varsa resmin oranına göre (en az [minHeight], en fazla genişliğin 1,25 katı),
+/// böylece resim kırpılmadan kartı doldurur. Yazılar daha fazla yer isterse kart uzar.
+class CounterCardBox extends StatelessWidget {
+  const CounterCardBox({super.key, required this.imagePath, required this.minHeight, required this.child});
+  final String? imagePath;
+  final double minHeight;
+  final Widget child;
+
+  static const maxAspect = 1.25;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = imagePath;
+    if (path == null) return ConstrainedBox(constraints: BoxConstraints(minHeight: minHeight), child: child);
+    return LayoutBuilder(
+      builder: (context, box) => FutureBuilder<Size?>(
+        future: CounterPhoto.sizeOf(path),
+        initialData: CounterPhoto.knownSize(path),
+        builder: (context, snap) {
+          var height = minHeight;
+          final size = snap.data;
+          if (size != null && size.width > 0 && box.maxWidth.isFinite) {
+            height = (box.maxWidth * size.height / size.width).clamp(minHeight, box.maxWidth * maxAspect);
+          }
+          return ConstrainedBox(constraints: BoxConstraints(minHeight: height), child: child);
+        },
+      ),
+    );
+  }
+}
+
 /// Arka plan: seçilen görsel (yazılar okunsun diye hafif karartılır) veya marka renkleri.
 class _Background extends StatelessWidget {
   const _Background({required this.imagePath});
@@ -248,7 +325,7 @@ class _Background extends StatelessWidget {
       );
     }
     return Stack(fit: StackFit.expand, children: [
-      Image.file(File(path), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Brand.navyBase)),
+      CounterPhoto(path: path),
       const DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(

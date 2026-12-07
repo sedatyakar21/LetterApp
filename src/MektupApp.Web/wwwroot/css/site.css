@@ -895,10 +895,17 @@ body.app-prompt-open { overflow: hidden; }
     background: linear-gradient(135deg, #26304e, #8e2235); color: #fff;
 }
 .counter-stage:fullscreen { border-radius: 0; }
-.counter-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+/* Fotoğraf kırpılmaz: tamamı görünür (contain); kalan alanı aynı fotoğrafın bulanık hali doldurur.
+   JS fotoğrafı --counter-img değişkenine yazar. */
+.counter-bg { position: absolute; inset: 0; overflow: hidden; }
+.counter-stage.has-image .counter-bg::before {
+    content: ""; position: absolute; inset: -24px;
+    background: var(--counter-img, none) center / cover no-repeat; filter: blur(18px);
+}
 .counter-stage.has-image .counter-bg::after {
     content: ""; position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(0,0,0,.40), rgba(0,0,0,.35) 50%, rgba(0,0,0,.50));
+    background: linear-gradient(180deg, rgba(0,0,0,.40), rgba(0,0,0,.35) 50%, rgba(0,0,0,.50)),
+                var(--counter-img, none) center / contain no-repeat;
 }
 .counter-face {
     position: relative; text-align: center; padding: 2.5rem 1rem 3rem; font-family: "Caveat", "Segoe Script", cursive;

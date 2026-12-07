@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -182,15 +181,20 @@ class _CounterEditScreenState extends State<CounterEditScreen> {
         // Canlı önizleme
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            height: 240,
-            child: Stack(fit: StackFit.expand, children: [
+          // Ana sayfadaki kartla aynı yükseklik kuralı: resim kırpılmadan görünür.
+          child: CounterCardBox(
+            imagePath: s.imagePath,
+            minHeight: 240,
+            child: Stack(alignment: Alignment.center, children: [
               if (s.imagePath case final path?)
-                Image.file(File(path), fit: BoxFit.cover)
+                Positioned.fill(child: CounterPhoto(path: path))
               else
-                const DecoratedBox(decoration: BoxDecoration(gradient: Brand.gradient)),
-              if (s.imagePath != null) const ColoredBox(color: Color(0x66000000)),
-              Center(child: FittedBox(fit: BoxFit.scaleDown, child: CounterFace(settings: s, now: now, scale: 0.6))),
+                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: Brand.gradient))),
+              if (s.imagePath != null) const Positioned.fill(child: ColoredBox(color: Color(0x66000000))),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: FittedBox(fit: BoxFit.scaleDown, child: CounterFace(settings: s, now: now, scale: 0.6)),
+              ),
             ]),
           ),
         ),

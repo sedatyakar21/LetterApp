@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -204,8 +203,10 @@ class _HomeScreenState extends State<HomeScreen> {
       label: 'Özlem sayacım',
       child: GestureDetector(
         onTap: _openCounter,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 230),
+        child: CounterCardBox(
+          imagePath: image,
+          minHeight: 230,
+          child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
@@ -215,9 +216,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: Stack(alignment: Alignment.center, children: [
             if (image != null) ...[
-              Positioned.fill(
-                child: Image.file(File(image), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
-              ),
+              // Resmin tamamı görünür (kırpılmaz); kart yüksekliği resmin oranına göre ayarlanır.
+              Positioned.fill(child: CounterPhoto(path: image)),
               const Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -235,6 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: CounterFace(settings: s, now: DateTime.now(), scale: 0.72),
             ),
           ]),
+          ),
         ),
       ),
     );
