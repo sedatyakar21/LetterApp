@@ -1,0 +1,294 @@
+using System.Text.Json;
+using MektupApp.Application.Abstractions;
+using MektupApp.Application.Notifications;
+using MektupApp.Domain.Common;
+using MektupApp.Domain.Customers;
+using MektupApp.Domain.Notifications;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MektupApp.Web.Tests;
+
+/// <summary>Bellek içi cihaz deposu (anlık bildirim testleri ve NotificationService kuran diğer testler için).</summary>
+internal sealed class FakePushDevices : IPushDeviceRepository
+{
+    public List<PushDevice> Items { get; } = [];
+    public Task<PushDevice?> GetByTokenAsync(string token, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(d => d.Token == token));
+    public Task<IReadOnlyList<PushDevice>> ListByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PushDevice>>(Items.Where(d => d.CustomerId == customerId).ToList());
+    public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(Items.Count);
+    public void Add(PushDevice device) => Items.Add(device);
+    public void Remove(PushDevice device) => Items.Remove(device);
+}
+
+public class PushNotificationTests
+{
+    private static readonly NotificationTemplates Templates = new(new NotificationOptions { SiteUrl = "https://bimektubum.com" });
+
+    // ---------------- alan modeli ----------------
+
+    [Fact]
+    public void Default_settings_enable_push_for_member_events_but_not_welcome()
+    {
+        var s = NotificationSettings.CreateDefault();
+        Assert.Equal(NotificationSettings.DefaultPush, s.PushTypes);
+        Assert.True(s.IsEnabled(NotificationChannel.Push, NotificationType.OrderPaid));
+        Assert.True(s.IsEnabled(NotificationChannel.Push, NotificationType.LetterShipped));
+        Assert.False(s.IsEnabled(NotificationChannel.Push, NotificationType.Welcome));
+        Assert.False(s.IsEnabled(NotificationChannel.Push, NotificationType.None));
+    }
+
+    [Fact]
+    public void Updating_sms_and_email_keeps_push_unless_given()
+    {
+        var s = NotificationSettings.CreateDefault();
+        s.Update(NotificationType.OrderPaid, NotificationType.OrderPaid);
+        Assert.Equal(NotificationSettings.DefaultPush, s.PushTypes);
+
+        s.Update(NotificationType.OrderPaid, NotificationType.OrderPaid, NotificationType.LetterDelivered);
+        Assert.Equal(NotificationType.LetterDelivered, s.PushTypes);
+        Assert.False(s.IsEnabled(NotificationChannel.Push, NotificationType.OrderPaid));
+    }
+
+    [Fact]
+    public void Push_notification_carries_device_token_title_and_data()
+    {
+        var token = new string('x', PushDevice.TokenMax);
+        var n = Notification.Push(Guid.NewGuid(), NotificationType.OrderPaid, token, "Başlık", "Metin", "{\"screen\":\"letter\"}");
+        Assert.Equal(NotificationChannel.Push, n.Channel);
+        Assert.Equal(token, n.Recipient);
+        Assert.Equal("Başlık", n.Subject);
+        Assert.Equal("Metin", n.Body);
+        Assert.Equal("{\"screen\":\"letter\"}", n.PushData);
+    }
+
+    // ---------------- cihaz kaydı ----------------
+
+    [Fact]
+    public async Task Register_adds_then_refreshes_and_moves_token_to_the_new_member()
+    {
+        var (service, devices, uow) = DeviceService();
+        var ayse = Guid.NewGuid();
+        var mehmet = Guid.NewGuid();
+
+        await service.RegisterAsync(ayse, "  tok-1  ", PushPlatform.Android, "1.0.0+1");
+        var device = Assert.Single(devices.Items);
+        Assert.Equal("tok-1", device.Token);
+        Assert.Equal(ayse, device.CustomerId);
+
+        // Aynı telefonda başka üye giriş yaptı: kayıt ona geçer, ikinci kayıt oluşmaz.
+        await service.RegisterAsync(mehmet, "tok-1", PushPlatform.Ios, "1.1.0+2");
+        device = Assert.Single(devices.Items);
+        Assert.Equal(mehmet, device.CustomerId);
+        Assert.Equal(PushPlatform.Ios, device.Platform);
+        Assert.Equal("1.1.0+2", device.AppVersion);
+        Assert.Equal(2, uow.Saves);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task Register_rejects_empty_token(string? token)
+    {
+        var (service, devices, _) = DeviceService();
+        await Assert.ThrowsAsync<AppException>(() => service.RegisterAsync(Guid.NewGuid(), token, PushPlatform.Android, null));
+        await Assert.ThrowsAsync<AppException>(() =>
+            service.RegisterAsync(Guid.NewGuid(), new string('x', PushDevice.TokenMax + 1), PushPlatform.Android, null));
+        Assert.Empty(devices.Items);
+    }
+
+    [Fact]
+    public async Task Unregister_removes_only_the_owners_token()
+    {
+        var (service, devices, _) = DeviceService();
+        var owner = Guid.NewGuid();
+        await service.RegisterAsync(owner, "tok-1", PushPlatform.Android, null);
+
+        await service.UnregisterAsync(Guid.NewGuid(), "tok-1");   // başkası: dokunulmaz
+        await service.UnregisterAsync(owner, "olmayan");           // kayıt yok: sessizce geçer
+        await service.UnregisterAsync(owner, null);
+        Assert.Single(devices.Items);
+
+        await service.UnregisterAsync(owner, "tok-1");
+        Assert.Empty(devices.Items);
+    }
+
+    // ---------------- kuyruk ----------------
+
+    [Fact]
+    public async Task Enqueue_adds_one_push_per_device_with_screen_data()
+    {
+        var (service, store, customer, devices) = Notifications();
+        devices.Add(PushDevice.Register(customer.Id, "tok-a", PushPlatform.Android, null));
+        devices.Add(PushDevice.Register(customer.Id, "tok-b", PushPlatform.Ios, null));
+        devices.Add(PushDevice.Register(Guid.NewGuid(), "baskasi", PushPlatform.Android, null));
+        var letterId = Guid.NewGuid();
+
+        await service.EnqueueAsync(customer.Id, Templates.OrderPaid(customer.FullName, "Mehmet Kaya", 50m, letterId));
+
+        var pushes = store.Added.Where(n => n.Channel == NotificationChannel.Push).ToList();
+        Assert.Equal(["tok-a", "tok-b"], pushes.Select(p => p.Recipient));
+        var push = pushes[0];
+        Assert.Equal(NotificationType.OrderPaid, push.Type);
+        Assert.Equal(customer.Id, push.CustomerId);
+        Assert.Contains("Siparişiniz alındı", push.Subject);
+        Assert.Contains("Mehmet Kaya", push.Body);
+        var data = JsonSerializer.Deserialize<Dictionary<string, string>>(push.PushData!)!;
+        Assert.Equal("letter", data["screen"]);
+        Assert.Equal(letterId.ToString(), data["letterId"]);
+        Assert.Equal("OrderPaid", data["type"]);
+        // SMS ve e-posta kanalları etkilenmez.
+        Assert.Contains(store.Added, n => n.Channel == NotificationChannel.Email);
+    }
+
+    [Fact]
+    public async Task Enqueue_skips_push_when_disabled_or_template_has_none()
+    {
+        var (service, store, customer, devices) = Notifications();
+        devices.Add(PushDevice.Register(customer.Id, "tok-a", PushPlatform.Android, null));
+
+        await service.EnqueueAsync(customer.Id, Templates.Welcome(customer.FullName, "ABC123"));   // hoş geldin: anlık yok
+        store.Settings.Update(store.Settings.SmsTypes, store.Settings.EmailTypes, NotificationType.None);
+        await service.EnqueueAsync(customer.Id, Templates.OrderPaid(customer.FullName, "Mehmet", 10m, Guid.NewGuid()));
+
+        Assert.DoesNotContain(store.Added, n => n.Channel == NotificationChannel.Push);
+    }
+
+    [Fact]
+    public async Task Shipped_without_letter_opens_tracking_screen()
+    {
+        var (service, store, customer, devices) = Notifications();
+        devices.Add(PushDevice.Register(customer.Id, "tok-a", PushPlatform.Android, null));
+        await service.EnqueueAsync(customer.Id, Templates.LetterShipped(customer.FullName, "Mehmet", "RR123456789TR"));
+        var data = JsonSerializer.Deserialize<Dictionary<string, string>>(
+            store.Added.Single(n => n.Channel == NotificationChannel.Push).PushData!)!;
+        Assert.Equal("tracking", data["screen"]);
+        Assert.Equal("RR123456789TR", data["trackingCode"]);
+        Assert.False(data.ContainsKey("letterId"));
+    }
+
+    // ---------------- gönderim ----------------
+
+    [Fact]
+    public async Task Dispatcher_sends_push_with_data_and_removes_device_on_permanent_failure()
+    {
+        var store = new Store();
+        var devices = new FakePushDevices();
+        var good = PushDevice.Register(Guid.NewGuid(), "tok-good", PushPlatform.Android, null);
+        var dead = PushDevice.Register(Guid.NewGuid(), "tok-dead", PushPlatform.Android, null);
+        devices.Add(good);
+        devices.Add(dead);
+        store.Add(Notification.Push(good.CustomerId, NotificationType.OrderPaid, "tok-good", "Başlık", "Metin", "{\"screen\":\"letter\"}"));
+        store.Add(Notification.Push(dead.CustomerId, NotificationType.OrderPaid, "tok-dead", "Başlık", "Metin", null));
+        var push = new Pusher(token => token == "tok-dead" ? SendResult.Fail("FCM 404 UNREGISTERED", permanent: true) : SendResult.Ok("m1"));
+        var dispatcher = new NotificationDispatcher(store, new NoSms(), new NoEmail(), push, devices, new Uow(),
+            NullLogger<NotificationDispatcher>.Instance);
+
+        Assert.Equal(2, await dispatcher.SendDueAsync(10));
+
+        var sent = Assert.Single(push.Sent);
+        Assert.Equal(("tok-good", "Başlık", "Metin", "letter"), (sent.Token, sent.Title, sent.Body, sent.Data["screen"]));
+        Assert.Equal(NotificationStatus.Sent, store.Added[0].Status);
+        Assert.Equal(NotificationStatus.Failed, store.Added[1].Status);
+        Assert.Equal([good], devices.Items);
+    }
+
+    [Fact]
+    public async Task Dispatcher_keeps_device_on_temporary_failure()
+    {
+        var store = new Store();
+        var devices = new FakePushDevices();
+        var device = PushDevice.Register(Guid.NewGuid(), "tok", PushPlatform.Android, null);
+        devices.Add(device);
+        store.Add(Notification.Push(device.CustomerId, NotificationType.OrderPaid, "tok", "B", "M", null));
+        var dispatcher = new NotificationDispatcher(store, new NoSms(), new NoEmail(),
+            new Pusher(_ => SendResult.Fail("FCM 503 UNAVAILABLE")), devices, new Uow(), NullLogger<NotificationDispatcher>.Instance);
+
+        await dispatcher.SendDueAsync(10);
+
+        Assert.Single(devices.Items);
+        Assert.NotEqual(NotificationStatus.Sent, store.Added[0].Status);
+    }
+
+    // ---------------- yardımcılar ----------------
+
+    private static (PushDeviceService Service, FakePushDevices Devices, Uow Uow) DeviceService()
+    {
+        var devices = new FakePushDevices();
+        var uow = new Uow();
+        return (new PushDeviceService(devices, uow), devices, uow);
+    }
+
+    private static (NotificationService Service, Store Store, Customer Customer, FakePushDevices Devices) Notifications()
+    {
+        var customer = Customer.Register("Ayşe Yılmaz", new Email("ayse@example.test"), new PhoneNumber("05551234567"), "hash");
+        var store = new Store();
+        var devices = new FakePushDevices();
+        return (new NotificationService(store, new OneCustomer(customer), devices, new Uow()), store, customer, devices);
+    }
+
+    private sealed class Uow : IUnitOfWork
+    {
+        public int Saves { get; private set; }
+        public Task<int> SaveChangesAsync(CancellationToken ct = default) { Saves++; return Task.FromResult(0); }
+    }
+
+    private sealed class Store : INotificationRepository
+    {
+        public NotificationSettings Settings { get; } = NotificationSettings.CreateDefault();
+        public List<Notification> Added { get; } = [];
+        public Task<Notification?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Added.FirstOrDefault(n => n.Id == id));
+        public Task<IReadOnlyList<Notification>> ListDueAsync(DateTime now, int maxCount, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Notification>>(Added.Where(n => n.Status == NotificationStatus.Pending).Take(maxCount).ToList());
+        public Task<(IReadOnlyList<Notification> Items, int Total)> SearchAsync(NotificationChannel? channel, NotificationStatus? status,
+            int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<Notification>, int)>((Added, Added.Count));
+        public Task<NotificationSettings?> GetSettingsAsync(CancellationToken ct = default) => Task.FromResult<NotificationSettings?>(Settings);
+        public Task<bool> ExistsSinceAsync(NotificationType type, DateTime sinceUtc, CancellationToken ct = default) => Task.FromResult(false);
+        public void Add(Notification notification) => Added.Add(notification);
+        public void AddSettings(NotificationSettings settings) { }
+    }
+
+    private sealed class OneCustomer(Customer customer) : ICustomerRepository
+    {
+        public Task<Customer?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(id == customer.Id ? customer : null);
+        public Task<IReadOnlyList<Customer>> ListUnconfirmedRegisteredAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Customer>>([]);
+        public Task<Customer?> GetByEmailAsync(Email email, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
+        public Task<Customer?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
+        public Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
+        public Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default) => Task.FromResult(0);
+        public void Add(Customer c) { }
+    }
+
+    private sealed class Pusher(Func<string, SendResult> result) : IPushSender
+    {
+        public List<(string Token, string Title, string Body, IReadOnlyDictionary<string, string> Data)> Sent { get; } = [];
+        public bool IsSimulation => true;
+        public string ProviderName => "test";
+        public Task<SendResult> SendAsync(string deviceToken, string title, string body, IReadOnlyDictionary<string, string> data,
+            CancellationToken ct = default)
+        {
+            var r = result(deviceToken);
+            if (r.Success) Sent.Add((deviceToken, title, body, data));
+            return Task.FromResult(r);
+        }
+    }
+
+    private sealed class NoSms : ISmsSender
+    {
+        public bool IsSimulation => true;
+        public string ProviderName => "test";
+        public Task<SendResult> SendAsync(string phoneNumber, string message, CancellationToken ct = default) => throw new InvalidOperationException();
+    }
+
+    private sealed class NoEmail : IEmailSender
+    {
+        public bool IsSimulation => true;
+        public string ProviderName => "test";
+        public Task<SendResult> SendAsync(string to, string subject, string textBody, string htmlBody, CancellationToken ct = default) =>
+            throw new InvalidOperationException();
+    }
+}

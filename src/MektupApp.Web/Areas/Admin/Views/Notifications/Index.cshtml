@@ -17,7 +17,7 @@
 <h1 class="h4 mb-3">Bildirimler</h1>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="admin-card p-3 h-100">
             <div class="fw-semibold mb-1">📱 SMS sağlayıcısı</div>
             <div>@s.SmsProvider @if (s.SmsSimulation) { <span class="badge bg-warning text-dark ms-1">Simülasyon</span> } else { <span class="badge bg-success ms-1">Aktif</span> }</div>
@@ -27,13 +27,24 @@
             }
         </div>
     </div>
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="admin-card p-3 h-100">
             <div class="fw-semibold mb-1">✉️ E-posta sağlayıcısı</div>
             <div>@s.EmailProvider @if (s.EmailSimulation) { <span class="badge bg-warning text-dark ms-1">Simülasyon</span> } else { <span class="badge bg-success ms-1">Aktif</span> }</div>
             @if (s.EmailSimulation)
             {
                 <div class="small text-muted mt-1">Gerçek e-posta gönderilmez. SMTP bilgilerini (<code>Notifications:Email:Smtp</code>) tanımlayınca etkinleşir.</div>
+            }
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="admin-card p-3 h-100" id="push-provider">
+            <div class="fw-semibold mb-1">🔔 Anlık bildirim (mobil uygulama)</div>
+            <div>@s.PushProvider @if (s.PushSimulation) { <span class="badge bg-warning text-dark ms-1">Simülasyon</span> } else { <span class="badge bg-success ms-1">Aktif</span> }</div>
+            <div class="small text-muted mt-1">Kayıtlı cihaz: <strong>@s.PushDeviceCount</strong></div>
+            @if (s.PushSimulation)
+            {
+                <div class="small text-muted mt-1">Gerçek bildirim gönderilmez, log'a ve geçmişe yazılır. Firebase hizmet hesabı anahtarını (<code>Notifications:Push:Fcm:ServiceAccountJson</code> ya da <code>ServiceAccountPath</code>) ortam değişkeniyle tanımlayınca etkinleşir.</div>
             }
         </div>
     </div>
@@ -44,7 +55,7 @@
         <form asp-action="Settings" method="post" class="admin-card p-3">
             <div class="fw-semibold mb-2">Hangi olayda bildirim gitsin?</div>
             <table class="table table-sm align-middle mb-2">
-                <thead><tr><th>Olay</th><th class="text-center">SMS</th><th class="text-center">E-posta</th></tr></thead>
+                <thead><tr><th>Olay</th><th class="text-center">SMS</th><th class="text-center">E-posta</th><th class="text-center">Anlık</th></tr></thead>
                 <tbody>
                     @foreach (var t in NotificationsController.Types)
                     {
@@ -52,11 +63,18 @@
                             <td>@t.DisplayName()</td>
                             <td class="text-center"><input class="form-check-input" type="checkbox" name="sms" value="@((int)t)" aria-label="@t.DisplayName() SMS" @(s.SmsTypes.HasFlag(t) ? "checked" : "") /></td>
                             <td class="text-center"><input class="form-check-input" type="checkbox" name="email" value="@((int)t)" aria-label="@t.DisplayName() e-posta" @(s.EmailTypes.HasFlag(t) ? "checked" : "") /></td>
+                            <td class="text-center">
+                                @if (NotificationsController.PushTypes.Contains(t))
+                                {
+                                    <input class="form-check-input" type="checkbox" name="push" value="@((int)t)" aria-label="@t.DisplayName() anlık bildirim" @(s.PushTypes.HasFlag(t) ? "checked" : "") />
+                                }
+                                else { <span class="text-muted" title="Cihaz kaydı girişten sonra yapıldığı için bu olayda anlık bildirim gönderilemez.">—</span> }
+                            </td>
                         </tr>
                     }
                 </tbody>
             </table>
-            <div class="form-text mb-2">Bunlar sipariş ve hesap bilgilendirmeleridir (ticari ileti değildir). Her SMS ücretlidir; Türkçe karakterli SMS 155 karakteri aşınca iki mesaj sayılır.</div>
+            <div class="form-text mb-2">Bunlar sipariş ve hesap bilgilendirmeleridir (ticari ileti değildir). Her SMS ücretlidir; Türkçe karakterli SMS 155 karakteri aşınca iki mesaj sayılır. Anlık bildirim ücretsizdir; üyenin mobil uygulamaya giriş yapıp bildirim izni vermiş olması gerekir.</div>
             <button class="btn btn-primary btn-sm">Kaydet</button>
         </form>
 
@@ -156,6 +174,15 @@
                 <button class="btn btn-sm btn-outline-primary flex-shrink-0">Gönder</button>
             </form>
         </div>
+        <div class="admin-card p-3 mt-3">
+            <div class="fw-semibold mb-2">Test anlık bildirimi gönder</div>
+            <form asp-action="Test" method="post" class="d-flex gap-2">
+                <input type="hidden" name="channel" value="@NotificationChannel.Push" />
+                <input type="email" name="recipient" class="form-control form-control-sm" placeholder="Üyenin e-posta adresi" aria-label="Üyenin e-posta adresi" required />
+                <button class="btn btn-sm btn-outline-primary flex-shrink-0">Gönder</button>
+            </form>
+            <div class="form-text">Üyenin mobil uygulamada kayıtlı tüm cihazlarına gider.</div>
+        </div>
     </div>
 </div>
 
@@ -188,16 +215,17 @@
                 {
                     <tr>
                         <td class="small text-nowrap">@n.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
-                        <td>@(n.Channel == NotificationChannel.Sms ? "📱" : "✉️")</td>
+                        <td title="@n.Channel.DisplayName()">@(n.Channel switch { NotificationChannel.Sms => "📱", NotificationChannel.Email => "✉️", _ => "🔔" })</td>
                         <td class="small">@(n.Type == NotificationType.None ? "Test" : n.Type.DisplayName())</td>
                         <td class="small font-monospace">
-                            @if (n.CustomerId is { } cid) { <a asp-controller="Customers" asp-action="Details" asp-route-id="@cid">@n.Recipient</a> }
-                            else { @n.Recipient }
+                            @{ var shown = n.Channel == NotificationChannel.Push ? "Cihaz …" + (n.Recipient.Length > 8 ? n.Recipient[^8..] : n.Recipient) : n.Recipient; }
+                            @if (n.CustomerId is { } cid) { <a asp-controller="Customers" asp-action="Details" asp-route-id="@cid">@shown</a> }
+                            else { @shown }
                         </td>
                         <td class="small" style="max-width: 380px">
                             @if (n.Subject is not null)
                             {
-                                <div class="fw-semibold">@n.Subject <a asp-action="Preview" asp-route-id="@n.Id" target="_blank" class="fw-normal small">önizle ↗</a></div>
+                                <div class="fw-semibold">@n.Subject @if (n.Channel == NotificationChannel.Email) { <a asp-action="Preview" asp-route-id="@n.Id" target="_blank" class="fw-normal small">önizle ↗</a> }</div>
                             }
                             <details><summary class="text-muted">@(n.Body.Length > 70 ? n.Body[..70] + "…" : n.Body)</summary><div style="white-space: pre-line">@n.Body</div></details>
                             @if (n.LastError is not null) { <div class="text-danger">@n.LastError</div> }

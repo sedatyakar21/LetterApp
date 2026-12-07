@@ -13,8 +13,18 @@ public sealed class NotificationOptions
     public string BrandName { get; set; } = "BiMektubum";
 }
 
-/// <summary>Bir bildirimin SMS ve e-posta içerikleri.</summary>
-public sealed record NotificationContent(NotificationType Type, string SmsText, string EmailSubject, string EmailText, string EmailHtml);
+/// <summary>Bir bildirimin SMS ve e-posta içerikleri; anlık bildirim gidecekse <see cref="Push"/>.</summary>
+public sealed record NotificationContent(NotificationType Type, string SmsText, string EmailSubject, string EmailText, string EmailHtml)
+{
+    /// <summary>Mobil uygulamaya anlık bildirim içeriği; null ise bu olay için anlık bildirim gönderilmez.</summary>
+    public PushContent? Push { get; init; }
+}
+
+/// <summary>
+/// Anlık bildirim: başlık, kısa metin ve uygulamaya giden veri. Veride "screen" dokununca açılacak ekranı söyler
+/// (letter / letters / points / tracking / home); "letterId", "trackingCode" gerektiğinde eklenir.
+/// </summary>
+public sealed record PushContent(string Title, string Body, IReadOnlyDictionary<string, string> Data);
 
 /// <summary>
 /// Bildirim metinleri. SMS'ler kısa tutulur (Türkçe karakterli SMS 155 karakterde bölünür) ve kodda sabittir.
@@ -36,19 +46,26 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
     public NotificationContent OrderPaid(string name, string recipientName, decimal amount, Guid letterId) => Email(NotificationType.OrderPaid, EmailTemplateKey.OrderPaid,
         new() { ["Ad"] = FirstName(name), ["Alici"] = recipientName, ["Tutar"] = Money(amount) },
         $"{Site}/mektup/{letterId}",
-        sms: $"{Brand}: {recipientName} adlı alıcıya mektubunuzun siparişi alındı{(amount > 0 ? $" ({SmsMoney(amount)})" : "")}. İlk iş gününde postaya verilecek.");
+        sms: $"{Brand}: {recipientName} adlı alıcıya mektubunuzun siparişi alındı{(amount > 0 ? $" ({SmsMoney(amount)})" : "")}. İlk iş gününde postaya verilecek.")
+        with { Push = Push(NotificationType.OrderPaid, "Siparişiniz alındı ✉️",
+            $"{recipientName} adlı alıcıya mektubunuz ilk iş gününde postaya verilecek.", "letter", letterId) };
 
-    public NotificationContent LetterShipped(string name, string recipientName, string trackingCode) => Email(NotificationType.LetterShipped, EmailTemplateKey.LetterShipped,
+    public NotificationContent LetterShipped(string name, string recipientName, string trackingCode, Guid? letterId = null) => Email(NotificationType.LetterShipped, EmailTemplateKey.LetterShipped,
         new() { ["Ad"] = FirstName(name), ["Alici"] = recipientName, ["TakipKodu"] = trackingCode },
         $"{Site}/takip?code={Uri.EscapeDataString(trackingCode)}",
-        sms: $"{Brand}: Mektubunuz yola çıktı! Takip kodu: {trackingCode} – {Site}/takip?code={trackingCode}");
+        sms: $"{Brand}: Mektubunuz yola çıktı! Takip kodu: {trackingCode} – {Site}/takip?code={trackingCode}")
+        with { Push = Push(NotificationType.LetterShipped, "Mektubunuz yola çıktı 📮",
+            $"{recipientName} adlı alıcıya mektubunuz postaya verildi. Takip kodu: {trackingCode}",
+            letterId is null ? "tracking" : "letter", letterId, trackingCode) };
 
     public NotificationContent LetterDelivered(string name, string recipientName, Guid letterId) => Email(NotificationType.LetterDelivered, EmailTemplateKey.LetterDelivered,
         new() { ["Ad"] = FirstName(name), ["Alici"] = recipientName },
         $"{Site}/mektup/{letterId}#review",
-        sms: $"{Brand}: Mektubunuz {recipientName} adlı alıcıya teslim edildi. Deneyiminizi değerlendirin: {Site}/mektup/{letterId}#review");
+        sms: $"{Brand}: Mektubunuz {recipientName} adlı alıcıya teslim edildi. Deneyiminizi değerlendirin: {Site}/mektup/{letterId}#review")
+        with { Push = Push(NotificationType.LetterDelivered, "Mektubunuz teslim edildi 💌",
+            $"{recipientName} adlı alıcıya mektubunuz teslim edildi. Deneyiminizi değerlendirmek ister misiniz?", "letter", letterId) };
 
-    public NotificationContent OrderCancelled(string name, string recipientName, decimal refundAmount) => refundAmount > 0
+    public NotificationContent OrderCancelled(string name, string recipientName, decimal refundAmount, Guid? letterId = null) => (refundAmount > 0
         ? Email(NotificationType.OrderCancelled, EmailTemplateKey.OrderCancelledWithRefund,
             new() { ["Ad"] = FirstName(name), ["Alici"] = recipientName, ["IadeTutari"] = Money(refundAmount) },
             $"{Site}/mektuplarim",
@@ -56,17 +73,26 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
         : Email(NotificationType.OrderCancelled, EmailTemplateKey.OrderCancelled,
             new() { ["Ad"] = FirstName(name), ["Alici"] = recipientName },
             $"{Site}/mektuplarim",
-            sms: $"{Brand}: {recipientName} adlı alıcıya mektubunuz iptal edildi.");
+            sms: $"{Brand}: {recipientName} adlı alıcıya mektubunuz iptal edildi."))
+        with { Push = Push(NotificationType.OrderCancelled, "Siparişiniz iptal edildi",
+            refundAmount > 0
+                ? $"{recipientName} adlı alıcıya mektubunuz iptal edildi. {Money(refundAmount)} iadeniz başlatıldı."
+                : $"{recipientName} adlı alıcıya mektubunuz iptal edildi.",
+            letterId is null ? "letters" : "letter", letterId) };
 
     public NotificationContent PointsEarned(string name, decimal points, decimal balance) => Email(NotificationType.PointsEarned, EmailTemplateKey.PointsEarned,
         new() { ["Ad"] = FirstName(name), ["Puan"] = points.ToString("N2", Tr), ["Bakiye"] = balance.ToString("N2", Tr) },
         $"{Site}/puanlarim",
-        sms: $"{Brand}: Tebrikler! Mektubunuz için {points.ToString("N2", Tr)} MektupPuan kazandınız. Bakiye: {balance.ToString("N2", Tr)}");
+        sms: $"{Brand}: Tebrikler! Mektubunuz için {points.ToString("N2", Tr)} MektupPuan kazandınız. Bakiye: {balance.ToString("N2", Tr)}")
+        with { Push = Push(NotificationType.PointsEarned, "MektupPuan kazandınız 🎉",
+            $"Mektubunuz için {points.ToString("N2", Tr)} MektupPuan kazandınız. Bakiyeniz: {balance.ToString("N2", Tr)}", "points") };
 
     public NotificationContent ReferralPointsEarned(string name, string friendName, decimal points, decimal balance) => Email(NotificationType.ReferralPointsEarned, EmailTemplateKey.ReferralPointsEarned,
         new() { ["Ad"] = FirstName(name), ["Arkadas"] = friendName, ["Puan"] = points.ToString("N2", Tr), ["Bakiye"] = balance.ToString("N2", Tr) },
         $"{Site}/puanlarim",
-        sms: $"{Brand}: Davet ettiğiniz {friendName} mektup gönderdi; {points.ToString("N2", Tr)} MektupPuan kazandınız. Bakiye: {balance.ToString("N2", Tr)}");
+        sms: $"{Brand}: Davet ettiğiniz {friendName} mektup gönderdi; {points.ToString("N2", Tr)} MektupPuan kazandınız. Bakiye: {balance.ToString("N2", Tr)}")
+        with { Push = Push(NotificationType.ReferralPointsEarned, "Davet puanı kazandınız 🎉",
+            $"Davet ettiğiniz {friendName} mektup gönderdi; {points.ToString("N2", Tr)} MektupPuan kazandınız.", "points") };
 
     // ---------------- Yöneticiye giden e-postalar ----------------
 
@@ -113,7 +139,9 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
 
     /// <summary>Yönetim panelinden "test bildirimi gönder" için.</summary>
     public NotificationContent Test() => Email(NotificationType.None, EmailTemplateKey.Test, [], Site,
-        sms: $"{Brand} test SMS'i. Bu mesajı aldıysanız SMS ayarlarınız çalışıyor.");
+        sms: $"{Brand} test SMS'i. Bu mesajı aldıysanız SMS ayarlarınız çalışıyor.")
+        with { Push = Push(NotificationType.None, $"{Brand} test bildirimi",
+            "Bu bildirimi aldıysanız anlık bildirim ayarlarınız çalışıyor.", "home") };
 
     /// <summary>Şifremi unuttum: sıfırlama bağlantısı (e-posta). SMS metni kullanılmaz.</summary>
     public NotificationContent PasswordResetEmail(string name, string resetUrl, TimeSpan lifetime) => Email(NotificationType.None, EmailTemplateKey.PasswordReset,
@@ -164,6 +192,15 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
     }
 
     // ---------------- oluşturma ----------------
+
+    private static PushContent Push(NotificationType type, string title, string body, string screen, Guid? letterId = null,
+        string? trackingCode = null)
+    {
+        var data = new Dictionary<string, string> { ["type"] = type.ToString(), ["screen"] = screen };
+        if (letterId is { } id) data["letterId"] = id.ToString();
+        if (trackingCode is not null) data["trackingCode"] = trackingCode;
+        return new PushContent(title, body, data);
+    }
 
     private NotificationContent Email(NotificationType type, EmailTemplateKey key, Dictionary<string, string> values, string buttonUrl,
         string sms = "", string? footer = null)

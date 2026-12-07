@@ -46,8 +46,9 @@ public static class DependencyInjection
         services.AddSingleton<Seo.SeoCache>();
         services.AddScoped<Seo.SeoService>();
 
-        // Bildirimler: olaylar kuyruğa SMS / e-posta ekler, arka plan servisi gönderir.
+        // Bildirimler: olaylar kuyruğa SMS / e-posta / anlık bildirim ekler, arka plan servisi gönderir.
         services.AddScoped<Notifications.NotificationTemplates>();
+        services.AddScoped<Notifications.PushDeviceService>();
         services.AddScoped<Notifications.NotificationService>();
         services.AddScoped<Notifications.NotificationDispatcher>();
         services.AddScoped<Notifications.NotificationAdminService>();

@@ -16,7 +16,7 @@ public sealed class NotificationsIndexViewModel
     public required PasswordResetOptionsDto PasswordReset { get; init; }
 }
 
-/// <summary>SMS / e-posta bildirim ayarları, şifremi unuttum yöntemleri, gönderim geçmişi ve test gönderimi.</summary>
+/// <summary>SMS / e-posta / anlık bildirim ayarları, şifremi unuttum yöntemleri, gönderim geçmişi ve test gönderimi.</summary>
 public class NotificationsController(NotificationAdminService notifications, PasswordResetService passwordResets) : AdminControllerBase
 {
     /// <summary>Şifremi unuttum: e-posta bağlantısı ve SMS kodu ayrı ayrı açılıp kapatılır.</summary>
@@ -52,6 +52,9 @@ public class NotificationsController(NotificationAdminService notifications, Pas
         NotificationType.OrderCancelled, NotificationType.PointsEarned, NotificationType.ReferralPointsEarned
     ];
 
+    /// <summary>Anlık bildirim gönderilebilen türler (hoş geldiniz yok: cihaz kaydı girişten sonra yapılır).</summary>
+    public static readonly NotificationType[] PushTypes = Types.Where(t => t != NotificationType.Welcome).ToArray();
+
     public async Task<IActionResult> Index(NotificationChannel? kanal, NotificationStatus? durum, int page = 1, CancellationToken ct = default) =>
         View(new NotificationsIndexViewModel
         {
@@ -64,10 +67,11 @@ public class NotificationsController(NotificationAdminService notifications, Pas
 
     /// <param name="sms">İşaretli SMS türleri (bayrak değerleri).</param>
     /// <param name="email">İşaretli e-posta türleri.</param>
+    /// <param name="push">İşaretli anlık bildirim türleri.</param>
     [HttpPost]
-    public async Task<IActionResult> Settings(int[]? sms, int[]? email, CancellationToken ct)
+    public async Task<IActionResult> Settings(int[]? sms, int[]? email, int[]? push, CancellationToken ct)
     {
-        await notifications.UpdateSettingsAsync(Combine(sms), Combine(email), ct);
+        await notifications.UpdateSettingsAsync(Combine(sms), Combine(email), ct, Combine(push, PushTypes));
         return BackWith("Bildirim ayarları kaydedildi.", Url.Action(nameof(Index))!);
     }
 
@@ -85,9 +89,14 @@ public class NotificationsController(NotificationAdminService notifications, Pas
     [HttpPost]
     public async Task<IActionResult> Test(NotificationChannel channel, string? recipient, CancellationToken ct)
     {
-        await notifications.SendTestAsync(channel, recipient ?? string.Empty, ct);
-        return BackWith($"Test {(channel == NotificationChannel.Sms ? "SMS'i" : "e-postası")} kuyruğa eklendi; birkaç saniye içinde gönderilir.",
-            Url.Action(nameof(Index))!);
+        var count = await notifications.SendTestAsync(channel, recipient ?? string.Empty, ct);
+        var what = channel switch
+        {
+            NotificationChannel.Sms => "SMS'i",
+            NotificationChannel.Email => "e-postası",
+            _ => count > 1 ? $"anlık bildirimi ({count} cihaz)" : "anlık bildirimi"
+        };
+        return BackWith($"Test {what} kuyruğa eklendi; birkaç saniye içinde gönderilir.", Url.Action(nameof(Index))!);
     }
 
     [HttpPost]
@@ -107,6 +116,6 @@ public class NotificationsController(NotificationAdminService notifications, Pas
     }
 
     // Yalnızca tanımlı türler kabul edilir; formdan gelen başka sayılar yok sayılır.
-    private static NotificationType Combine(int[]? values) =>
-        (values ?? []).Select(v => (NotificationType)v).Where(Types.Contains).Aggregate(NotificationType.None, (a, t) => a | t);
+    private static NotificationType Combine(int[]? values, NotificationType[]? allowed = null) =>
+        (values ?? []).Select(v => (NotificationType)v).Where((allowed ?? Types).Contains).Aggregate(NotificationType.None, (a, t) => a | t);
 }

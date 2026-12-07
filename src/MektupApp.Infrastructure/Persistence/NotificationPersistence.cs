@@ -14,10 +14,11 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         b.Property(n => n.Channel).HasConversion<string>().HasMaxLength(10);
         b.Property(n => n.Type).HasConversion<string>().HasMaxLength(40);
         b.Property(n => n.Status).HasConversion<string>().HasMaxLength(20);
-        b.Property(n => n.Recipient).HasMaxLength(200).IsRequired();
+        b.Property(n => n.Recipient).HasMaxLength(Notification.RecipientMax).IsRequired();
         b.Property(n => n.Subject).HasMaxLength(200);
         b.Property(n => n.Body).HasMaxLength(4000).IsRequired();
         b.Property(n => n.HtmlBody);                          // nvarchar(max)
+        b.Property(n => n.PushData).HasMaxLength(Notification.PushDataMax);
         b.Property(n => n.LastError).HasMaxLength(500);
         b.Property(n => n.ProviderMessageId).HasMaxLength(100);
         b.HasIndex(n => new { n.Status, n.NextAttemptAt });   // gönderim kuyruğu
@@ -35,6 +36,8 @@ internal sealed class NotificationSettingsConfiguration : IEntityTypeConfigurati
         b.Ignore(s => s.DomainEvents);
         b.Property(s => s.SmsTypes).HasConversion<int>();   // bayrak toplamı
         b.Property(s => s.EmailTypes).HasConversion<int>();
+        // Var olan kayıtta anlık bildirimler varsayılan olaylarla açık başlar (PushNotifications migration'ı doldurur).
+        b.Property(s => s.PushTypes).HasConversion<int>();
         // Var olan kayıtta da yönetici bildirimleri açık başlar (AdminNotifications migration'ı doldurur).
         b.Property(s => s.AdminTypes).HasConversion<int>();
         b.Property(s => s.AdminEmails).HasMaxLength(500);
@@ -73,4 +76,35 @@ internal sealed class NotificationRepository(AppDbContext db) : INotificationRep
     public void Add(Notification notification) => Set.Add(notification);
 
     public void AddSettings(NotificationSettings settings) => db.Set<NotificationSettings>().Add(settings);
+}
+
+internal sealed class PushDeviceConfiguration : IEntityTypeConfiguration<PushDevice>
+{
+    public void Configure(EntityTypeBuilder<PushDevice> b)
+    {
+        b.ToTable("PushDevices");
+        b.HasKey(d => d.Id);
+        b.Ignore(d => d.DomainEvents);
+        b.Property(d => d.Token).HasMaxLength(PushDevice.TokenMax).IsRequired();
+        b.Property(d => d.Platform).HasConversion<string>().HasMaxLength(10);
+        b.Property(d => d.AppVersion).HasMaxLength(PushDevice.AppVersionMax);
+        b.HasIndex(d => d.Token).IsUnique();                   // bir kimlik tek üyeye ait
+        b.HasIndex(d => d.CustomerId);
+    }
+}
+
+internal sealed class PushDeviceRepository(AppDbContext db) : IPushDeviceRepository
+{
+    private DbSet<PushDevice> Set => db.Set<PushDevice>();
+
+    public Task<PushDevice?> GetByTokenAsync(string token, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(d => d.Token == token, ct);
+
+    public async Task<IReadOnlyList<PushDevice>> ListByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
+        await Set.Where(d => d.CustomerId == customerId).OrderByDescending(d => d.LastSeenAt).ToListAsync(ct);
+
+    public Task<int> CountAsync(CancellationToken ct = default) => Set.CountAsync(ct);
+
+    public void Add(PushDevice device) => Set.Add(device);
+    public void Remove(PushDevice device) => Set.Remove(device);
 }

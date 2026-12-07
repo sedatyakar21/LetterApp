@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddSingleton(config.GetSection(MektupApp.Application.Notifications.NotificationOptions.Section)
             .Get<MektupApp.Application.Notifications.NotificationOptions>() ?? new());
         services.AddScoped<MektupApp.Domain.Notifications.INotificationRepository, NotificationRepository>();
+        services.AddScoped<MektupApp.Domain.Notifications.IPushDeviceRepository, PushDeviceRepository>();
         services.AddScoped<MektupApp.Domain.Notifications.IEmailTemplateRepository, EmailTemplateRepository>();
         services.AddSingleton<MektupApp.Application.Notifications.IEmailTemplateOverrides, EmailTemplateOverrides>();
 
@@ -94,6 +95,22 @@ public static class DependencyInjection
             services.AddSingleton<IEmailSender, Notifications.SmtpEmailSender>();
         else
             services.AddSingleton<IEmailSender, Notifications.LoggingEmailSender>();
+
+        // Anlık bildirim: Firebase hizmet hesabı tanımlıysa FCM, değilse log'a yazan simülasyon.
+        var fcmSection = config.GetSection(Notifications.FcmOptions.Section);
+        services.Configure<Notifications.FcmOptions>(fcmSection);
+        var fcm = fcmSection.Get<Notifications.FcmOptions>() ?? new();
+        if (fcm.IsConfigured)
+        {
+            // Erişim anahtarı önbellekte tutulduğu için tek örnek; HttpClient fabrikadan alınır.
+            services.AddHttpClient(nameof(Notifications.FcmPushSender), c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, fcm.TimeoutSeconds)));
+            services.AddSingleton<IPushSender>(sp => new Notifications.FcmPushSender(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(Notifications.FcmPushSender)),
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Notifications.FcmOptions>>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Notifications.FcmPushSender>>()));
+        }
+        else
+            services.AddSingleton<IPushSender, Notifications.LoggingPushSender>();
 
         services.AddHostedService<Notifications.NotificationSenderService>();
         services.AddHostedService<Notifications.UnconfirmedRegistrationReportService>();

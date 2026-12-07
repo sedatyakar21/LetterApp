@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Admin;
 using MektupApp.Domain.Common;
@@ -28,12 +29,18 @@ public sealed record NotificationSettingsDto(NotificationType SmsTypes, Notifica
     public string? AdminEmails { get; init; }
     public NotificationType AdminTypes { get; init; }
     public int UnconfirmedReportHour { get; init; } = NotificationSettings.DefaultUnconfirmedReportHour;
+    public NotificationType PushTypes { get; init; }
+    public bool PushSimulation { get; init; } = true;
+    public string PushProvider { get; init; } = "";
+    /// <summary>Anlık bildirim için kayıtlı cihaz sayısı (tüm üyeler).</summary>
+    public int PushDeviceCount { get; init; }
 }
 
 /// <summary>Bildirimleri kuyruğa ekler: ayarlarda açık olan her kanal için bir kayıt oluşturur.</summary>
 public sealed class NotificationService(
     INotificationRepository notifications,
     ICustomerRepository customers,
+    IPushDeviceRepository devices,
     IUnitOfWork unitOfWork)
 {
     public async Task EnqueueAsync(Guid customerId, NotificationContent content, CancellationToken ct = default)
@@ -47,7 +54,17 @@ public sealed class NotificationService(
         if (settings.IsEnabled(NotificationChannel.Email, content.Type))
             notifications.Add(Notification.Email(customerId, content.Type, customer.Email.Value,
                 content.EmailSubject, content.EmailText, content.EmailHtml));
+        // Anlık bildirim: üyenin kayıtlı her cihazına ayrı kayıt (biri geçersizse diğerleri etkilenmez).
+        if (content.Push is { } push && settings.IsEnabled(NotificationChannel.Push, content.Type))
+            AddPush(customerId, content.Type, push, await devices.ListByCustomerAsync(customerId, ct));
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    internal void AddPush(Guid? customerId, NotificationType type, PushContent push, IEnumerable<PushDevice> targets)
+    {
+        var data = JsonSerializer.Serialize(push.Data);
+        foreach (var d in targets)
+            notifications.Add(Notification.Push(customerId, type, d.Token, push.Title, push.Body, data));
     }
 
     internal async Task<NotificationSettings> GetSettingsAsync(CancellationToken ct)
@@ -65,6 +82,8 @@ public sealed class NotificationDispatcher(
     INotificationRepository notifications,
     ISmsSender sms,
     IEmailSender email,
+    IPushSender push,
+    IPushDeviceRepository devices,
     IUnitOfWork unitOfWork,
     ILogger<NotificationDispatcher> logger)
 {
@@ -76,9 +95,12 @@ public sealed class NotificationDispatcher(
             SendResult result;
             try
             {
-                result = n.Channel == NotificationChannel.Sms
-                    ? await sms.SendAsync(n.Recipient, n.Body, ct)
-                    : await email.SendAsync(n.Recipient, n.Subject ?? "", n.Body, n.HtmlBody ?? n.Body, ct);
+                result = n.Channel switch
+                {
+                    NotificationChannel.Sms => await sms.SendAsync(n.Recipient, n.Body, ct),
+                    NotificationChannel.Email => await email.SendAsync(n.Recipient, n.Subject ?? "", n.Body, n.HtmlBody ?? n.Body, ct),
+                    _ => await push.SendAsync(n.Recipient, n.Subject ?? "", n.Body, PushData(n.PushData), ct)
+                };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -88,9 +110,20 @@ public sealed class NotificationDispatcher(
 
             if (result.Success) n.MarkSent(result.MessageId);
             else n.MarkFailed(result.Error ?? "Bilinmeyen hata", result.Permanent);
+            // Firebase cihaz kimliğini tanımıyor (uygulama silinmiş / kimlik yenilenmiş): cihaz kaydı silinir.
+            if (n.Channel == NotificationChannel.Push && !result.Success && result.Permanent &&
+                await devices.GetByTokenAsync(n.Recipient, ct) is { } device)
+                devices.Remove(device);
             await unitOfWork.SaveChangesAsync(ct);
         }
         return due.Count;
+    }
+
+    private static IReadOnlyDictionary<string, string> PushData(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new Dictionary<string, string>();
+        try { return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>(); }
+        catch (JsonException) { return new Dictionary<string, string>(); }
     }
 }
 
@@ -101,6 +134,9 @@ public sealed class NotificationAdminService(
     NotificationTemplates templates,
     ISmsSender sms,
     IEmailSender email,
+    IPushSender push,
+    IPushDeviceRepository devices,
+    ICustomerRepository customers,
     IUnitOfWork unitOfWork)
 {
     public async Task<NotificationSettingsDto> GetSettingsAsync(CancellationToken ct = default)
@@ -110,7 +146,11 @@ public sealed class NotificationAdminService(
         {
             AdminEmails = s.AdminEmails,
             AdminTypes = s.AdminTypes,
-            UnconfirmedReportHour = s.UnconfirmedReportHour
+            UnconfirmedReportHour = s.UnconfirmedReportHour,
+            PushTypes = s.PushTypes,
+            PushSimulation = push.IsSimulation,
+            PushProvider = push.ProviderName,
+            PushDeviceCount = await devices.CountAsync(ct)
         };
     }
 
@@ -123,9 +163,11 @@ public sealed class NotificationAdminService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    public async Task UpdateSettingsAsync(NotificationType smsTypes, NotificationType emailTypes, CancellationToken ct = default)
+    /// <param name="pushTypes">null: anlık bildirim ayarı değişmez.</param>
+    public async Task UpdateSettingsAsync(NotificationType smsTypes, NotificationType emailTypes, CancellationToken ct = default,
+        NotificationType? pushTypes = null)
     {
-        (await service.GetSettingsAsync(ct)).Update(smsTypes, emailTypes);
+        (await service.GetSettingsAsync(ct)).Update(smsTypes, emailTypes, pushTypes);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -148,10 +190,27 @@ public sealed class NotificationAdminService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    /// <summary>Ayarları denemek için test mesajı kuyruğa ekler (birkaç saniye içinde gönderilir).</summary>
-    public async Task SendTestAsync(NotificationChannel channel, string recipient, CancellationToken ct = default)
+    /// <summary>
+    /// Ayarları denemek için test mesajı kuyruğa ekler (birkaç saniye içinde gönderilir). Anlık bildirimde alıcı,
+    /// üyenin e-posta adresidir: üyenin uygulamada kayıtlı tüm cihazlarına gider.
+    /// </summary>
+    /// <returns>Kuyruğa eklenen mesaj sayısı.</returns>
+    public async Task<int> SendTestAsync(NotificationChannel channel, string recipient, CancellationToken ct = default)
     {
         var content = templates.Test();
+        if (channel == NotificationChannel.Push)
+        {
+            Email address;
+            try { address = new Email(recipient); }
+            catch (DomainException ex) { throw new AppException(ex.Message); }
+            var customer = await customers.GetByEmailAsync(address, ct) ?? throw new AppException("Bu e-posta adresiyle kayıtlı üye bulunamadı.");
+            var targets = await devices.ListByCustomerAsync(customer.Id, ct);
+            if (targets.Count == 0)
+                throw new AppException("Bu üyenin anlık bildirim için kayıtlı cihazı yok. Üyenin mobil uygulamaya giriş yapıp bildirim izni vermesi gerekir.");
+            service.AddPush(customer.Id, NotificationType.None, content.Push!, targets);
+            await unitOfWork.SaveChangesAsync(ct);
+            return targets.Count;
+        }
         if (channel == NotificationChannel.Sms)
         {
             PhoneNumber phone;
@@ -167,6 +226,7 @@ public sealed class NotificationAdminService(
             notifications.Add(Notification.Email(null, NotificationType.None, address.Value, content.EmailSubject, content.EmailText, content.EmailHtml));
         }
         await unitOfWork.SaveChangesAsync(ct);
+        return 1;
     }
 }
 
@@ -249,13 +309,13 @@ public sealed class NotificationEventHandlers(
         WithLetterAsync(e.LetterId, e.CustomerId, (name, letter) => templates.OrderPaid(name, letter.Recipient.FullName, e.Amount, letter.Id), ct);
 
     public Task HandleAsync(LetterShipped e, CancellationToken ct) =>
-        WithLetterAsync(e.LetterId, e.CustomerId, (name, letter) => templates.LetterShipped(name, letter.Recipient.FullName, e.TrackingCode), ct);
+        WithLetterAsync(e.LetterId, e.CustomerId, (name, letter) => templates.LetterShipped(name, letter.Recipient.FullName, e.TrackingCode, letter.Id), ct);
 
     public Task HandleAsync(LetterDelivered e, CancellationToken ct) =>
         WithLetterAsync(e.LetterId, e.CustomerId, (name, letter) => templates.LetterDelivered(name, letter.Recipient.FullName, letter.Id), ct);
 
     public Task HandleAsync(LetterCancelledAfterPayment e, CancellationToken ct) =>
-        WithLetterAsync(e.LetterId, e.CustomerId, (name, letter) => templates.OrderCancelled(name, letter.Recipient.FullName, e.RefundAmount), ct);
+        WithLetterAsync(e.LetterId, e.CustomerId, (name, letter) => templates.OrderCancelled(name, letter.Recipient.FullName, e.RefundAmount, letter.Id), ct);
 
     private async Task WithLetterAsync(Guid letterId, Guid customerId, Func<string, Letter, NotificationContent> build, CancellationToken ct)
     {

@@ -37,6 +37,20 @@ public interface IEmailSender
     Task<SendResult> SendAsync(string to, string subject, string textBody, string htmlBody, CancellationToken ct = default);
 }
 
+/// <summary>Mobil uygulamaya anlık bildirim (Firebase Cloud Messaging).</summary>
+public interface IPushSender
+{
+    /// <summary>Firebase hizmet hesabı tanımlı değilse bildirim yalnızca log'a yazılır.</summary>
+    bool IsSimulation { get; }
+    string ProviderName { get; }
+    /// <param name="deviceToken">Cihazın Firebase kimliği.</param>
+    /// <param name="data">Uygulamaya giden ek veri (ör. dokununca açılacak ekran).</param>
+    /// <returns>Kalıcı hata (<see cref="SendResult.Permanent"/>): cihaz kimliği artık geçersiz (uygulama silinmiş
+    /// ya da kimlik yenilenmiş); cihaz kaydı silinir.</returns>
+    Task<SendResult> SendAsync(string deviceToken, string title, string body, IReadOnlyDictionary<string, string> data,
+        CancellationToken ct = default);
+}
+
 public interface IPasswordHasher
 {
     string Hash(string password);

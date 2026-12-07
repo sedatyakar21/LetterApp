@@ -17,7 +17,7 @@ public class UnconfirmedRegistrationReportTests
             Customer.Register($"Deneme Üye{i}", new Email($"uye{i}@example.test"), new PhoneNumber($"0555{i:0000000}"), "hash")).ToList());
         var uow = new UnitOfWork();
         var templates = new NotificationTemplates(new NotificationOptions { SiteUrl = "https://bimektubum.com" });
-        var report = new UnconfirmedRegistrationReport(new NotificationService(store, customers, uow), store, customers, templates, uow);
+        var report = new UnconfirmedRegistrationReport(new NotificationService(store, customers, new FakePushDevices(), uow), store, customers, templates, uow);
         return (report, store, customers);
     }
 

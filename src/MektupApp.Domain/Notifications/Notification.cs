@@ -6,7 +6,9 @@ namespace MektupApp.Domain.Notifications;
 public enum NotificationChannel
 {
     [Display(Name = "SMS")] Sms = 0,
-    [Display(Name = "E-posta")] Email = 1
+    [Display(Name = "E-posta")] Email = 1,
+    /// <summary>Mobil uygulamaya anlık bildirim (Firebase Cloud Messaging). Alıcı: cihaz kimliği.</summary>
+    [Display(Name = "Anlık bildirim")] Push = 2
 }
 
 /// <summary>Bildirim türleri (bayrak: ayarlarda kanal başına hangi türlerin açık olduğu tek sayıda tutulur).</summary>
@@ -43,6 +45,8 @@ public enum NotificationStatus
 public sealed class Notification : AggregateRoot
 {
     public const int MaxAttempts = 5;
+    /// <summary>Telefon / e-posta / cihaz kimliği (Firebase kimlikleri 200 karakteri aşabilir).</summary>
+    public const int RecipientMax = PushDevice.TokenMax;
     private static readonly TimeSpan[] Backoff =
         [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30), TimeSpan.FromHours(2)];
 
@@ -51,12 +55,14 @@ public sealed class Notification : AggregateRoot
     public Guid? CustomerId { get; private set; }
     public NotificationChannel Channel { get; private set; }
     public NotificationType Type { get; private set; }
-    /// <summary>Telefon (5XXXXXXXXX) veya e-posta adresi.</summary>
+    /// <summary>Telefon (5XXXXXXXXX), e-posta adresi veya cihazın Firebase kimliği.</summary>
     public string Recipient { get; private set; } = string.Empty;
     public string? Subject { get; private set; }
     /// <summary>SMS metni veya e-postanın düz metin hali.</summary>
     public string Body { get; private set; } = string.Empty;
     public string? HtmlBody { get; private set; }
+    /// <summary>Anlık bildirimde uygulamaya giden ek veri (JSON nesnesi; ör. dokununca açılacak sayfa).</summary>
+    public string? PushData { get; private set; }
 
     public NotificationStatus Status { get; private set; }
     public int Attempts { get; private set; }
@@ -72,8 +78,16 @@ public sealed class Notification : AggregateRoot
     public static Notification Email(Guid? customerId, NotificationType type, string email, string subject, string text, string html) =>
         Create(customerId, NotificationChannel.Email, type, email, Guard.Required(subject, "Konu", 200), text, html);
 
+    public const int PushDataMax = 1000;
+
+    /// <param name="deviceToken">Cihazın Firebase kimliği (<see cref="PushDevice.Token"/>).</param>
+    /// <param name="data">Uygulamaya giden ek veri (JSON nesnesi).</param>
+    public static Notification Push(Guid? customerId, NotificationType type, string deviceToken, string title, string text, string? data) =>
+        Create(customerId, NotificationChannel.Push, type, deviceToken, Guard.Required(title, "Başlık", 200), text, null,
+            Guard.Optional(data, "Bildirim verisi", PushDataMax));
+
     private static Notification Create(Guid? customerId, NotificationChannel channel, NotificationType type,
-        string recipient, string? subject, string body, string? html)
+        string recipient, string? subject, string body, string? html, string? pushData = null)
     {
         var now = DateTime.UtcNow;
         return new Notification
@@ -81,10 +95,11 @@ public sealed class Notification : AggregateRoot
             CustomerId = customerId,
             Channel = channel,
             Type = type,
-            Recipient = Guard.Required(recipient, "Alıcı", 200),
+            Recipient = Guard.Required(recipient, "Alıcı", RecipientMax),
             Subject = subject,
             Body = Guard.Required(body, "Mesaj", 4000),
             HtmlBody = html,
+            PushData = pushData,
             Status = NotificationStatus.Pending,
             NextAttemptAt = now,
             CreatedAt = now
@@ -136,6 +151,11 @@ public sealed class NotificationSettings : AggregateRoot
         NotificationType.Welcome | NotificationType.OrderPaid | NotificationType.LetterShipped | NotificationType.LetterDelivered |
         NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned;
 
+    /// <summary>Anlık bildirimler: cihaz kaydı girişten sonra yapıldığı için "hoş geldiniz" yok.</summary>
+    public const NotificationType DefaultPush =
+        NotificationType.OrderPaid | NotificationType.LetterShipped | NotificationType.LetterDelivered |
+        NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned;
+
     public const NotificationType AdminTypeMask =
         NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedDaily;
     public const string DefaultAdminEmails = "info@bimektubum.com";
@@ -145,6 +165,8 @@ public sealed class NotificationSettings : AggregateRoot
 
     public NotificationType SmsTypes { get; private set; }
     public NotificationType EmailTypes { get; private set; }
+    /// <summary>Mobil uygulamaya anlık bildirim gönderilecek olaylar.</summary>
+    public NotificationType PushTypes { get; private set; }
     /// <summary>Yönetici bildirimlerinin gideceği e-posta adresleri (virgülle ayrılmış; boşsa gönderilmez).</summary>
     public string? AdminEmails { get; private set; }
     /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş / günlük onaysız üyelik raporu).</summary>
@@ -158,7 +180,7 @@ public sealed class NotificationSettings : AggregateRoot
     public static NotificationSettings CreateDefault() =>
         new()
         {
-            Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail,
+            Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail, PushTypes = DefaultPush,
             AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask,
             UnconfirmedReportHour = DefaultUnconfirmedReportHour, UpdatedAt = DateTime.UtcNow
         };
@@ -177,7 +199,12 @@ public sealed class NotificationSettings : AggregateRoot
     }
 
     public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
-        (channel == NotificationChannel.Sms ? SmsTypes : EmailTypes).HasFlag(type) && type != NotificationType.None;
+        (channel switch
+        {
+            NotificationChannel.Sms => SmsTypes,
+            NotificationChannel.Email => EmailTypes,
+            _ => PushTypes
+        }).HasFlag(type) && type != NotificationType.None;
 
     /// <summary>Bu olay için yöneticiye gidecek adresler (kapalıysa ya da adres yoksa boş).</summary>
     public IReadOnlyList<string> AdminRecipients(NotificationType type) =>
@@ -203,10 +230,12 @@ public sealed class NotificationSettings : AggregateRoot
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    public void Update(NotificationType smsTypes, NotificationType emailTypes)
+    /// <param name="pushTypes">null: anlık bildirim ayarı değişmez.</param>
+    public void Update(NotificationType smsTypes, NotificationType emailTypes, NotificationType? pushTypes = null)
     {
         SmsTypes = smsTypes;
         EmailTypes = emailTypes;
+        PushTypes = pushTypes ?? PushTypes;
         UpdatedAt = DateTime.UtcNow;
     }
 }
