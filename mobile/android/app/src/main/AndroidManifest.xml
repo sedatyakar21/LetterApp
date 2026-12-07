@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- API'ye bağlanmak için (yayın sürümünde de gerekli). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Anlık bildirimler (Android 13+ kullanıcıdan izin istenir). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="BiMektubum"
         android:name="${applicationName}"
@@ -28,6 +30,16 @@
             </intent-filter>
         </activity>
         <!-- Web sitesiyle ilişki (bkz. res/values/strings.xml → asset_statements). -->
+        <!-- Anlık bildirimler: kanal MainActivity'de oluşturulur (sunucu da bu kanalı kullanır). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="bimektubum" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_color" />
         <meta-data
             android:name="asset_statements"
             android:resource="@string/asset_statements" />

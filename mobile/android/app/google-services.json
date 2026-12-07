@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "840407125913",
+    "project_id": "bimektubum",
+    "storage_bucket": "bimektubum.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:840407125913:android:4cd2b0ff3294a33856cd08",
+        "android_client_info": {
+          "package_name": "com.bimektubum.bimektubum"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAru6SwLGkPmUGqnU-YSJQbN55QluJikrk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

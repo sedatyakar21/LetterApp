@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Anlık bildirim simgesinin rengi (marka bordosu). -->
+    <color name="notification_color">#8E2235</color>
+</resources>

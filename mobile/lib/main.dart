@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -5,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import 'screens/auth/login_screen.dart';
 import 'screens/home_shell.dart';
+import 'state/push.dart';
 import 'state/session.dart';
 import 'ui/common.dart';
 import 'ui/theme.dart';
@@ -15,13 +18,19 @@ Future<void> main() async {
   await initializeDateFormatting('tr_TR');
   Brand.webFonts = true;
   final session = Session();
-  runApp(BiMektupApp(session: session));
+  final navigatorKey = GlobalKey<NavigatorState>();
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
+  runApp(BiMektupApp(session: session, navigatorKey: navigatorKey, messengerKey: messengerKey));
   session.start();
+  // Anlık bildirimler: giriş yapılınca cihaz kaydı, bildirime dokununca ilgili ekran.
+  unawaited(PushNotifications(session, navigatorKey: navigatorKey, messengerKey: messengerKey).init());
 }
 
 class BiMektupApp extends StatefulWidget {
-  const BiMektupApp({super.key, required this.session});
+  const BiMektupApp({super.key, required this.session, this.navigatorKey, this.messengerKey});
   final Session session;
+  final GlobalKey<NavigatorState>? navigatorKey;
+  final GlobalKey<ScaffoldMessengerState>? messengerKey;
 
   @override
   State<BiMektupApp> createState() => _BiMektupAppState();
@@ -81,6 +90,8 @@ class _BiMektupAppState extends State<BiMektupApp> with WidgetsBindingObserver {
       session: session,
       child: MaterialApp(
         title: 'BiMektubum',
+        navigatorKey: widget.navigatorKey,
+        scaffoldMessengerKey: widget.messengerKey,
         debugShowCheckedModeBanner: false,
         theme: theme,
         themeAnimationDuration: Duration.zero,

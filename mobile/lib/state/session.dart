@@ -85,7 +85,15 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Çıkıştan önce, oturum anahtarı hâlâ geçerliyken çağrılır (ör. anlık bildirim cihaz kaydını silmek için).
+  Future<void> Function()? beforeLogout;
+
   Future<void> logout() async {
+    try {
+      await beforeLogout?.call();
+    } catch (_) {
+      // Çıkış her durumda tamamlanır.
+    }
     await api.client.clearTokens();
     me = null;
     _set(SessionStatus.signedOut);

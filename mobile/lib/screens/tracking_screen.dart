@@ -8,8 +8,11 @@ import 'site_menu.dart';
 
 /// Gönderi takibi (giriş gerektirmez): PTT takip numarasıyla mektubun durumu.
 class TrackingScreen extends StatefulWidget {
-  const TrackingScreen({super.key, this.standalone = false});
+  const TrackingScreen({super.key, this.standalone = false, this.initialCode});
   final bool standalone;
+
+  /// Verilirse (ör. "yola çıktı" bildiriminden açıldığında) kod yazılı gelir ve hemen sorgulanır.
+  final String? initialCode;
 
   @override
   State<TrackingScreen> createState() => _TrackingScreenState();
@@ -20,6 +23,18 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Tracking? _result;
   String? _error;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final code = widget.initialCode?.trim();
+    if (code != null && code.isNotEmpty) {
+      _code.text = code;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search();
+      });
+    }
+  }
 
   @override
   void dispose() {
