@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/account/points_screen.dart';
 import '../screens/letters/letter_detail_screen.dart';
+import '../screens/site_menu.dart' show ShellPage;
 import '../screens/tracking_screen.dart';
 import 'session.dart';
 
@@ -20,6 +21,9 @@ import 'session.dart';
 /// Firebase yapılandırması yoksa (ör. iOS'ta GoogleService-Info.plist eklenmeden) sessizce devre dışı kalır.
 class PushNotifications {
   PushNotifications(this.session, {required this.navigatorKey, required this.messengerKey});
+
+  /// Ana ekranın sekmesini seçer (HomeShell açıkken kaydeder): "campaigns" / "letters" / "home" bildirimleri için.
+  static ValueChanged<ShellPage>? selectShellPage;
 
   final Session session;
   final GlobalKey<NavigatorState> navigatorKey;
@@ -119,7 +123,8 @@ class PushNotifications {
 
     final n = message.notification;
     if (n == null) return;
-    final canOpen = _route(data) != null;
+    final page = _shellPage(data);
+    final canOpen = _route(data) != null || (page != null && page != ShellPage.home);
     messengerKey.currentState?.showSnackBar(SnackBar(
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (n.title != null) Text(n.title!, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -137,8 +142,25 @@ class PushNotifications {
       return;
     }
     final route = _route(data);
-    if (route != null) navigatorKey.currentState!.push(route);
+    if (route != null) {
+      navigatorKey.currentState!.push(route);
+      return;
+    }
+    // Ana ekran sekmeleri: açık sayfalar kapatılıp ilgili sekme seçilir.
+    final page = _shellPage(data);
+    final select = selectShellPage;
+    if (page != null && select != null) {
+      navigatorKey.currentState!.popUntil((r) => r.isFirst);
+      select(page);
+    }
   }
+
+  static ShellPage? _shellPage(Map<String, dynamic> data) => switch (data['screen']) {
+        'campaigns' => ShellPage.campaigns,
+        'letters' => ShellPage.letters,
+        'home' => ShellPage.home,
+        _ => null,
+      };
 
   /// Bildirim verisinden açılacak ekran (ana sayfa için null: uygulama zaten orada açılır).
   static Route<void>? _route(Map<String, dynamic> data) {

@@ -14,7 +14,10 @@
     };
 }
 
-<h1 class="h4 mb-3">Bildirimler</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Bildirimler</h1>
+    <a asp-action="Broadcast" class="btn btn-sm btn-primary">🔔 Anlık bildirim gönder</a>
+</div>
 
 <div class="row g-3 mb-3">
     <div class="col-md-4">
@@ -41,7 +44,7 @@
         <div class="admin-card p-3 h-100" id="push-provider">
             <div class="fw-semibold mb-1">🔔 Anlık bildirim (mobil uygulama)</div>
             <div>@s.PushProvider @if (s.PushSimulation) { <span class="badge bg-warning text-dark ms-1">Simülasyon</span> } else { <span class="badge bg-success ms-1">Aktif</span> }</div>
-            <div class="small text-muted mt-1">Kayıtlı cihaz: <strong>@s.PushDeviceCount</strong></div>
+            <div class="small text-muted mt-1">Kayıtlı cihaz: <strong>@s.PushDeviceCount</strong> · <a asp-action="Broadcast">Bildirim gönder</a></div>
             @if (s.PushSimulation)
             {
                 <div class="small text-muted mt-1">Gerçek bildirim gönderilmez, log'a ve geçmişe yazılır. Firebase hizmet hesabı anahtarını (<code>Notifications:Push:Fcm:ServiceAccountJson</code> ya da <code>ServiceAccountPath</code>) ortam değişkeniyle tanımlayınca etkinleşir.</div>

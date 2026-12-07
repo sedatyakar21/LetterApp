@@ -105,6 +105,24 @@ internal sealed class PushDeviceRepository(AppDbContext db) : IPushDeviceReposit
 
     public Task<int> CountAsync(CancellationToken ct = default) => Set.CountAsync(ct);
 
+    private IQueryable<PushDevice> ActiveDevices =>
+        Set.Where(d => db.Customers.Any(c => c.Id == d.CustomerId && c.IsActive));
+
+    public async Task<IReadOnlyList<PushDevice>> ListForActiveCustomersAsync(IReadOnlyCollection<Guid>? customerIds,
+        CancellationToken ct = default)
+    {
+        var query = ActiveDevices;
+        if (customerIds is not null) query = query.Where(d => customerIds.Contains(d.CustomerId));
+        return await query.OrderBy(d => d.CustomerId).ThenByDescending(d => d.LastSeenAt).ToListAsync(ct);
+    }
+
+    public async Task<(int Customers, int Devices)> CountActiveAsync(CancellationToken ct = default)
+    {
+        var devices = await ActiveDevices.CountAsync(ct);
+        var customers = devices == 0 ? 0 : await ActiveDevices.Select(d => d.CustomerId).Distinct().CountAsync(ct);
+        return (customers, devices);
+    }
+
     public void Add(PushDevice device) => Set.Add(device);
     public void Remove(PushDevice device) => Set.Remove(device);
 }

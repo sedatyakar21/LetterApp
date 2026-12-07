@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../state/push.dart';
 import '../ui/theme.dart';
 import 'account/account_screen.dart';
 import 'campaigns/campaigns_screen.dart';
@@ -21,7 +22,22 @@ class _HomeShellState extends State<HomeShell> {
   // Giriş sonrası web sitesindeki gibi ana sayfa açılır.
   ShellPage _page = ShellPage.home;
 
-  void _select(ShellPage page) => setState(() => _page = page);
+  void _select(ShellPage page) {
+    if (mounted) setState(() => _page = page);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Bildirime dokunulunca ilgili sekme (Kampanyalar / Mektuplarım) açılabilsin.
+    PushNotifications.selectShellPage = _select;
+  }
+
+  @override
+  void dispose() {
+    if (PushNotifications.selectShellPage == _select) PushNotifications.selectShellPage = null;
+    super.dispose();
+  }
 
   void _writeLetter() {
     _select(ShellPage.letters);

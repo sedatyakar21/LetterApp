@@ -17,6 +17,16 @@ internal sealed class FakePushDevices : IPushDeviceRepository
     public Task<IReadOnlyList<PushDevice>> ListByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<PushDevice>>(Items.Where(d => d.CustomerId == customerId).ToList());
     public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(Items.Count);
+    /// <summary>Engellenmiş sayılan üyeler (gerçek depo üyenin IsActive alanına bakar).</summary>
+    public HashSet<Guid> Blocked { get; } = [];
+    public Task<IReadOnlyList<PushDevice>> ListForActiveCustomersAsync(IReadOnlyCollection<Guid>? customerIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PushDevice>>(Items
+            .Where(d => !Blocked.Contains(d.CustomerId) && (customerIds is null || customerIds.Contains(d.CustomerId))).ToList());
+    public Task<(int Customers, int Devices)> CountActiveAsync(CancellationToken ct = default)
+    {
+        var active = Items.Where(d => !Blocked.Contains(d.CustomerId)).ToList();
+        return Task.FromResult((active.Select(d => d.CustomerId).Distinct().Count(), active.Count));
+    }
     public void Add(PushDevice device) => Items.Add(device);
     public void Remove(PushDevice device) => Items.Remove(device);
 }
@@ -210,7 +220,113 @@ public class PushNotificationTests
         Assert.NotEqual(NotificationStatus.Sent, store.Added[0].Status);
     }
 
+    // ---------------- duyuru (yönetimden elle) ----------------
+
+    private static (PushBroadcastService Service, Store Store, FakePushDevices Devices, List<Customer> People) Broadcast()
+    {
+        var people = new List<Customer>
+        {
+            Customer.Register("Ayşe Yılmaz", new Email("ayse@example.test"), new PhoneNumber("05551234567"), "hash"),
+            Customer.Register("Mehmet Kaya", new Email("mehmet@example.test"), new PhoneNumber("05551234568"), "hash"),
+            Customer.Register("Zeynep Ak", new Email("zeynep@example.test"), new PhoneNumber("05551234569"), "hash")
+        };
+        var devices = new FakePushDevices();
+        devices.Add(PushDevice.Register(people[0].Id, "ayse-tel", PushPlatform.Android, null));
+        devices.Add(PushDevice.Register(people[0].Id, "ayse-tablet", PushPlatform.Ios, null));
+        devices.Add(PushDevice.Register(people[1].Id, "mehmet-tel", PushPlatform.Android, null));
+        // Zeynep'in cihazı yok.
+        var store = new Store();
+        return (new PushBroadcastService(store, devices, new People(people), new Uow()), store, devices, people);
+    }
+
+    [Fact]
+    public async Task Broadcast_to_all_goes_to_every_active_members_devices()
+    {
+        var (service, store, devices, people) = Broadcast();
+        devices.Blocked.Add(people[1].Id); // engelli üye
+
+        var cmd = new PushBroadcastCommand("  İndirim 💌 ", " Tüm mektuplarda %20 ", PushBroadcastTarget.All, null, PushBroadcastScreen.Campaigns);
+        var preview = await service.PrepareAsync(cmd);
+        Assert.Equal((1, 2), (preview.Customers, preview.Devices));
+        Assert.Empty(store.Added); // önizleme kuyruğa eklemez
+
+        var sent = await service.SendAsync(cmd);
+        Assert.Equal((1, 2), (sent.Customers, sent.Devices));
+        Assert.Equal(["ayse-tel", "ayse-tablet"], store.Added.Select(n => n.Recipient));
+        var n = store.Added[0];
+        Assert.Equal((NotificationChannel.Push, NotificationType.Announcement), (n.Channel, n.Type));
+        Assert.Equal(people[0].Id, n.CustomerId);
+        Assert.Equal(("İndirim 💌", "Tüm mektuplarda %20"), (n.Subject, n.Body));
+        var data = JsonSerializer.Deserialize<Dictionary<string, string>>(n.PushData!)!;
+        Assert.Equal(("Announcement", "campaigns"), (data["type"], data["screen"]));
+    }
+
+    [Fact]
+    public async Task Broadcast_to_selected_reports_unknown_and_deviceless_members()
+    {
+        var (service, store, _, _) = Broadcast();
+        var cmd = new PushBroadcastCommand("Merhaba", "Yeni kartpostallar geldi", PushBroadcastTarget.Selected,
+            "MEHMET@example.test; zeynep@example.test\nyok@example.test, gecersiz-adres, mehmet@example.test", PushBroadcastScreen.Home);
+
+        var sent = await service.SendAsync(cmd);
+
+        Assert.Equal((1, 1), (sent.Customers, sent.Devices));
+        Assert.Equal(["yok@example.test", "gecersiz-adres"], sent.UnknownEmails);
+        Assert.Equal(["zeynep@example.test"], sent.NoDeviceEmails);
+        Assert.Equal("mehmet-tel", Assert.Single(store.Added).Recipient);
+    }
+
+    [Theory]
+    [InlineData("", "Metin", PushBroadcastTarget.All, null)]
+    [InlineData("Başlık", " ", PushBroadcastTarget.All, null)]
+    [InlineData("Başlık", "Metin", PushBroadcastTarget.Selected, " ,; ")]
+    public async Task Broadcast_requires_title_text_and_recipients(string title, string body, PushBroadcastTarget target, string? emails)
+    {
+        var (service, store, _, _) = Broadcast();
+        await Assert.ThrowsAsync<AppException>(() => service.SendAsync(new PushBroadcastCommand(title, body, target, emails, PushBroadcastScreen.Home)));
+        Assert.Empty(store.Added);
+    }
+
+    [Fact]
+    public async Task Broadcast_rejects_long_texts_and_nothing_to_send()
+    {
+        var (service, store, _, _) = Broadcast();
+        await Assert.ThrowsAsync<AppException>(() => service.SendAsync(new PushBroadcastCommand(
+            new string('a', PushBroadcastService.TitleMax + 1), "Metin", PushBroadcastTarget.All, null, PushBroadcastScreen.Home)));
+        await Assert.ThrowsAsync<AppException>(() => service.SendAsync(new PushBroadcastCommand(
+            "Başlık", new string('a', PushBroadcastService.BodyMax + 1), PushBroadcastTarget.All, null, PushBroadcastScreen.Home)));
+        // Seçilen üyenin cihazı yok: önizlemede görünür, gönderimde hata.
+        var cmd = new PushBroadcastCommand("Başlık", "Metin", PushBroadcastTarget.Selected, "zeynep@example.test", PushBroadcastScreen.Home);
+        Assert.Equal(0, (await service.PrepareAsync(cmd)).Devices);
+        await Assert.ThrowsAsync<AppException>(() => service.SendAsync(cmd));
+        Assert.Empty(store.Added);
+    }
+
+    [Theory]
+    [InlineData(PushBroadcastScreen.Home, "home")]
+    [InlineData(PushBroadcastScreen.Campaigns, "campaigns")]
+    [InlineData(PushBroadcastScreen.Letters, "letters")]
+    [InlineData(PushBroadcastScreen.Points, "points")]
+    public void Broadcast_screens_match_the_mobile_app(PushBroadcastScreen screen, string key) =>
+        Assert.Equal(key, PushBroadcastService.ScreenKey(screen));
+
     // ---------------- yardımcılar ----------------
+
+    private sealed class People(List<Customer> people) : ICustomerRepository
+    {
+        public Task<Customer?> GetByEmailAsync(Email email, CancellationToken ct = default) =>
+            Task.FromResult(people.FirstOrDefault(c => c.Email.Value == email.Value));
+        public Task<Customer?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(people.FirstOrDefault(c => c.Id == id));
+        public Task<IReadOnlyList<Customer>> ListUnconfirmedRegisteredAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Customer>>([]);
+        public Task<Customer?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
+        public Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
+        public Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default) => Task.FromResult(0);
+        public void Add(Customer c) => people.Add(c);
+    }
 
     private static (PushDeviceService Service, FakePushDevices Devices, Uow Uow) DeviceService()
     {

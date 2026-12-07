@@ -1,6 +1,8 @@
+using MektupApp.Application.Abstractions;
 using MektupApp.Application.Admin;
 using MektupApp.Application.Customers;
 using MektupApp.Application.Notifications;
+using MektupApp.Domain.Common;
 using MektupApp.Domain.Customers;
 using MektupApp.Domain.Notifications;
 using Microsoft.AspNetCore.Mvc;
@@ -16,9 +18,66 @@ public sealed class NotificationsIndexViewModel
     public required PasswordResetOptionsDto PasswordReset { get; init; }
 }
 
-/// <summary>SMS / e-posta / anlık bildirim ayarları, şifremi unuttum yöntemleri, gönderim geçmişi ve test gönderimi.</summary>
-public class NotificationsController(NotificationAdminService notifications, PasswordResetService passwordResets) : AdminControllerBase
+public sealed class PushBroadcastForm
 {
+    public string? Title { get; set; }
+    public string? Body { get; set; }
+    public PushBroadcastTarget Target { get; set; }
+    public string? Emails { get; set; }
+    public PushBroadcastScreen Screen { get; set; }
+
+    public PushBroadcastCommand ToCommand() => new(Title, Body, Target, Emails, Screen);
+}
+
+public sealed class PushBroadcastViewModel
+{
+    public required PushBroadcastForm Form { get; init; }
+    public required (int Customers, int Devices) Audience { get; init; }
+    public bool Simulation { get; init; }
+    /// <summary>Dolu ise onay adımı: kaç üyeye / cihaza gideceği gösterilir.</summary>
+    public PushBroadcastSummary? Summary { get; init; }
+}
+
+/// <summary>SMS / e-posta / anlık bildirim ayarları, şifremi unuttum yöntemleri, gönderim geçmişi ve test gönderimi.</summary>
+public class NotificationsController(NotificationAdminService notifications, PasswordResetService passwordResets,
+    PushBroadcastService broadcasts) : AdminControllerBase
+{
+    /// <summary>Anlık bildirim gönder (duyuru). <paramref name="email"/>: üye sayfasından gelindiyse o üye seçili gelir.</summary>
+    public async Task<IActionResult> Broadcast(string? email, CancellationToken ct) =>
+        View(await BroadcastModelAsync(new PushBroadcastForm
+        {
+            Target = string.IsNullOrWhiteSpace(email) ? PushBroadcastTarget.All : PushBroadcastTarget.Selected,
+            Emails = email
+        }, null, ct));
+
+    /// <param name="confirm">false: yalnızca özet (kaç üye / cihaz) gösterilir; true: kuyruğa eklenir.</param>
+    [HttpPost]
+    public async Task<IActionResult> Broadcast(PushBroadcastForm form, bool confirm, CancellationToken ct)
+    {
+        try
+        {
+            if (!confirm)
+                return View(await BroadcastModelAsync(form, await broadcasts.PrepareAsync(form.ToCommand(), ct), ct));
+            var sent = await broadcasts.SendAsync(form.ToCommand(), ct);
+            return BackWith($"Anlık bildirim {sent.Customers} üyenin {sent.Devices} cihazı için kuyruğa eklendi; kısa süre içinde gönderilir.",
+                Url.Action(nameof(Index), new { kanal = NotificationChannel.Push })!);
+        }
+        catch (Exception ex) when (ex is AppException or DomainException)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View(await BroadcastModelAsync(form, null, ct));
+        }
+    }
+
+    private async Task<PushBroadcastViewModel> BroadcastModelAsync(PushBroadcastForm form, PushBroadcastSummary? summary, CancellationToken ct) =>
+        new()
+        {
+            Form = form,
+            Audience = await broadcasts.GetAudienceAsync(ct),
+            Simulation = (await notifications.GetSettingsAsync(ct)).PushSimulation,
+            Summary = summary
+        };
+
     /// <summary>Şifremi unuttum: e-posta bağlantısı ve SMS kodu ayrı ayrı açılıp kapatılır.</summary>
     [HttpPost]
     public async Task<IActionResult> PasswordReset(bool emailEnabled, bool smsEnabled, CancellationToken ct)

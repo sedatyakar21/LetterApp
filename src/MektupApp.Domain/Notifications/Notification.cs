@@ -28,7 +28,9 @@ public enum NotificationType
     /// <summary>Yöneticiye: yeni sipariş (ödenen sipariş ya da ödemesi beklenen havale siparişi).</summary>
     [Display(Name = "Yeni sipariş")] AdminNewOrder = 256,
     /// <summary>Yöneticiye günlük: önceki gün kayıt formunu doldurup onay kodunu girmeyenlerin listesi.</summary>
-    [Display(Name = "Onaylanmamış üyelikler (günlük)")] AdminUnconfirmedDaily = 512
+    [Display(Name = "Onaylanmamış üyelikler (günlük)")] AdminUnconfirmedDaily = 512,
+    /// <summary>Yöneticinin elle gönderdiği anlık bildirim (tüm üyelere ya da seçilen üyelere duyuru).</summary>
+    [Display(Name = "Duyuru")] Announcement = 1024
 }
 
 public enum NotificationStatus

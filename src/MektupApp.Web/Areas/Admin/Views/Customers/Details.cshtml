@@ -37,6 +37,10 @@
             <div class="mt-1">@c.Email</div>
             <div>@c.Phone</div>
             <div class="stat-sub mt-1">Üyelik: @c.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy")</div>
+            @if (!c.IsDeleted && c.IsActive)
+            {
+                <a asp-controller="Notifications" asp-action="Broadcast" asp-route-email="@c.Email" class="small d-inline-block mt-1">🔔 Bu üyeye anlık bildirim gönder</a>
+            }
             <hr class="my-2" />
             <div class="small">
                 Bizi nereden duydu: <strong>@(c.AcquisitionChannel?.DisplayName() ?? "—")</strong><br />

@@ -1,0 +1,155 @@
+@model MektupApp.Web.Areas.Admin.Controllers.PushBroadcastViewModel
+@using MektupApp.Application.Notifications
+@{
+    ViewData["Title"] = "Anlık bildirim gönder";
+    var f = Model.Form;
+    var sum = Model.Summary;
+}
+
+<a asp-action="Index" class="small">← Bildirimler</a>
+<h1 class="h4 mt-1 mb-3">🔔 Anlık bildirim gönder</h1>
+
+@if (Model.Simulation)
+{
+    <div class="alert alert-warning small">
+        Anlık bildirim simülasyonda: bildirimler telefonlara gitmez, yalnızca log'a ve gönderim geçmişine yazılır.
+        Firebase hizmet hesabı anahtarı tanımlanınca gerçekten gönderilir.
+    </div>
+}
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <form asp-action="Broadcast" method="post" class="admin-card p-3" id="broadcast-form">
+            <input type="hidden" name="confirm" value="false" />
+
+            <div class="mb-3">
+                <label for="title" class="form-label fw-semibold mb-1">Başlık</label>
+                <input type="text" id="title" name="Title" value="@f.Title" class="form-control" maxlength="@PushBroadcastService.TitleMax"
+                       placeholder="Ör. Sevgililer Günü'ne özel %20 indirim 💌" required autocomplete="off" />
+                <div class="form-text"><span data-count-for="title">@(f.Title?.Length ?? 0)</span> / @PushBroadcastService.TitleMax karakter</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="body" class="form-label fw-semibold mb-1">Metin</label>
+                <textarea id="body" name="Body" class="form-control" rows="3" maxlength="@PushBroadcastService.BodyMax" required
+                          placeholder="Ör. 14 Şubat'a kadar tüm mektuplarda geçerli. Sevdiklerinize kağıt kokan bir sürpriz yapın.">@f.Body</textarea>
+                <div class="form-text"><span data-count-for="body">@(f.Body?.Length ?? 0)</span> / @PushBroadcastService.BodyMax karakter · Telefonun kilit ekranında genellikle ilk 2 satır görünür.</div>
+            </div>
+
+            <div class="mb-3">
+                <div class="form-label fw-semibold mb-1">Alıcılar</div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="Target" id="targetAll" value="@PushBroadcastTarget.All"
+                           checked="@(f.Target == PushBroadcastTarget.All)" />
+                    <label class="form-check-label" for="targetAll">
+                        @PushBroadcastTarget.All.DisplayName()
+                        <span class="text-muted small">(@Model.Audience.Customers üye · @Model.Audience.Devices cihaz)</span>
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="Target" id="targetSelected" value="@PushBroadcastTarget.Selected"
+                           checked="@(f.Target == PushBroadcastTarget.Selected)" />
+                    <label class="form-check-label" for="targetSelected">@PushBroadcastTarget.Selected.DisplayName()</label>
+                </div>
+                <div id="emails-box" class="mt-2 ms-4 @(f.Target == PushBroadcastTarget.Selected ? "" : "d-none")">
+                    <textarea name="Emails" class="form-control form-control-sm font-monospace" rows="3" aria-label="Üyelerin e-posta adresleri"
+                              placeholder="ayse@ornek.com, mehmet@ornek.com">@f.Emails</textarea>
+                    <div class="form-text">Üyelerin e-posta adresleri; virgülle ya da her satıra bir adres (en fazla @PushBroadcastService.MaxEmails).</div>
+                </div>
+                <div class="form-text">Yalnızca mobil uygulamaya giriş yapıp bildirim izni vermiş, engellenmemiş üyelere gider.</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="screen" class="form-label fw-semibold mb-1">Dokununca açılacak ekran</label>
+                <select id="screen" name="Screen" class="form-select" style="max-width: 260px">
+                    @foreach (var sc in Enum.GetValues<PushBroadcastScreen>())
+                    {
+                        <option value="@sc" selected="@(f.Screen == sc)">@sc.DisplayName()</option>
+                    }
+                </select>
+            </div>
+
+            <div class="form-text mb-3">
+                Kampanya ve indirim duyuruları ticari ileti sayılabilir; göndermeden önce üyelerinizden gereken izinlerin alındığından emin olun.
+            </div>
+
+            <button class="btn btn-outline-primary">Devam et</button>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        @if (sum is not null)
+        {
+            <div class="admin-card p-3 mb-3 border border-primary" id="broadcast-confirm">
+                <div class="fw-semibold mb-2">Gönderim onayı</div>
+                @if (sum.Devices > 0)
+                {
+                    <p class="mb-2">Bu bildirim <strong>@sum.Customers üyenin @sum.Devices cihazına</strong> gönderilecek. Onaylıyor musunuz?</p>
+                }
+                else
+                {
+                    <p class="mb-2 text-danger">Bildirimin gönderilebileceği cihaz yok.</p>
+                }
+                @if (sum.UnknownEmails.Count > 0)
+                {
+                    <div class="small text-danger mb-1">Üye bulunamadı ya da engelli (@sum.UnknownEmails.Count): @string.Join(", ", sum.UnknownEmails)</div>
+                }
+                @if (sum.NoDeviceEmails.Count > 0)
+                {
+                    <div class="small text-warning-emphasis mb-1">Mobil uygulamada bildirime açık cihazı yok (@sum.NoDeviceEmails.Count): @string.Join(", ", sum.NoDeviceEmails)</div>
+                }
+                @if (sum.Devices > 0)
+                {
+                    <form asp-action="Broadcast" method="post" class="mt-2" onsubmit="this.querySelector('button').disabled = true">
+                        <input type="hidden" name="Title" value="@f.Title" />
+                        <input type="hidden" name="Body" value="@f.Body" />
+                        <input type="hidden" name="Target" value="@f.Target" />
+                        <input type="hidden" name="Emails" value="@f.Emails" />
+                        <input type="hidden" name="Screen" value="@f.Screen" />
+                        <input type="hidden" name="confirm" value="true" />
+                        <button class="btn btn-primary">Onayla ve gönder</button>
+                    </form>
+                    <div class="form-text">Metni değiştirmek için soldaki formu düzenleyip yeniden "Devam et"e basın.</div>
+                }
+            </div>
+        }
+
+        @* Telefonda yaklaşık görünüm. *@
+        <div class="admin-card p-3">
+            <div class="fw-semibold mb-2">Önizleme</div>
+            <div class="rounded-3 p-2 d-flex gap-2" style="background: #eceff3; max-width: 360px">
+                <div class="rounded-2 flex-shrink-0 d-flex align-items-center justify-content-center"
+                     style="width: 28px; height: 28px; background: #8E2235; color: #fff; font-size: 15px">✉</div>
+                <div class="small" style="min-width: 0">
+                    <div class="text-muted" style="font-size: 11px">BiMektubum · şimdi</div>
+                    <div class="fw-semibold text-dark text-truncate" id="preview-title">@(string.IsNullOrWhiteSpace(f.Title) ? "Başlık" : f.Title)</div>
+                    <div class="text-dark" id="preview-body" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">@(string.IsNullOrWhiteSpace(f.Body) ? "Bildirim metni" : f.Body)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById('broadcast-form');
+            const box = document.getElementById('emails-box');
+            form.querySelectorAll('input[name="Target"]').forEach(r => r.addEventListener('change', () =>
+                box.classList.toggle('d-none', !document.getElementById('targetSelected').checked)));
+            const bind = (id, previewId, empty) => {
+                const input = document.getElementById(id);
+                const count = form.querySelector(`[data-count-for="${id}"]`);
+                const preview = document.getElementById(previewId);
+                input.addEventListener('input', () => {
+                    count.textContent = input.value.length;
+                    preview.textContent = input.value.trim() || empty;
+                });
+            };
+            bind('title', 'preview-title', 'Başlık');
+            bind('body', 'preview-body', 'Bildirim metni');
+        })();
+    </script>
+}

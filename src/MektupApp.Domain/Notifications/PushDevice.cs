@@ -58,6 +58,10 @@ public interface IPushDeviceRepository
     Task<PushDevice?> GetByTokenAsync(string token, CancellationToken ct = default);
     Task<IReadOnlyList<PushDevice>> ListByCustomerAsync(Guid customerId, CancellationToken ct = default);
     Task<int> CountAsync(CancellationToken ct = default);
+    /// <summary>Etkin (engellenmemiş) üyelerin cihazları. <paramref name="customerIds"/> null ise tüm üyeler.</summary>
+    Task<IReadOnlyList<PushDevice>> ListForActiveCustomersAsync(IReadOnlyCollection<Guid>? customerIds, CancellationToken ct = default);
+    /// <summary>Anlık bildirim alabilen etkin üye ve cihaz sayısı.</summary>
+    Task<(int Customers, int Devices)> CountActiveAsync(CancellationToken ct = default);
     void Add(PushDevice device);
     void Remove(PushDevice device);
 }
