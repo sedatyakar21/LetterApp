@@ -138,6 +138,25 @@ public class LetterTests
     }
 
     [Fact]
+    public void Several_invoices_are_added_together_with_a_single_notification()
+    {
+        var letter = NewDraft();
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        letter.ClearDomainEvents();
+
+        var added = letter.AddInvoices([("a.pdf", "fatura.pdf"), ("b.xml", "e-fatura.xml"), ("c.png", "dekont.png")]);
+
+        Assert.Equal(3, added.Count);
+        Assert.Equal(3, letter.Invoices.Count);
+        Assert.Single(letter.DomainEvents.OfType<LetterInvoiceAdded>());
+
+        // Sınırı aşan seçim: hiçbiri eklenmez.
+        var tooMany = Enumerable.Range(0, Letter.MaxInvoices - 2).Select(i => ($"f{i}.pdf", "fatura.pdf")).ToList();
+        Assert.Throws<DomainException>(() => letter.AddInvoices(tooMany));
+        Assert.Equal(3, letter.Invoices.Count);
+    }
+
+    [Fact]
     public void Soldier_recipient_requires_unit_detail()
     {
         Assert.Throws<DomainException>(() => new Recipient("Mehmet", RecipientType.Soldier, null, Address));

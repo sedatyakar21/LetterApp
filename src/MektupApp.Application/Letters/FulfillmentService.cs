@@ -3,6 +3,9 @@ using MektupApp.Domain.Letters;
 
 namespace MektupApp.Application.Letters;
 
+/// <summary>Yüklenen fatura dosyası.</summary>
+public sealed record InvoiceUpload(Stream Content, string FileName, long Length);
+
 /// <summary>Operasyon ekibinin (basım / postalama) mektup üzerindeki işlemleri.</summary>
 public sealed class FulfillmentService(ILetterRepository letters, IUnitOfWork unitOfWork, IFileStorage fileStorage)
 {
@@ -14,38 +17,66 @@ public sealed class FulfillmentService(ILetterRepository letters, IUnitOfWork un
     /// Siparişe fatura ekler (PDF, HTML, XML, JPG, PNG; en fazla 10 MB). İçerik uzantısıyla uyuşmalıdır.
     /// Müşteri faturayı mektup detayında görüntüleyip indirebilir.
     /// </summary>
-    public async Task AddInvoiceAsync(Guid letterId, Stream content, string fileName, long length, CancellationToken ct = default)
+    public Task AddInvoiceAsync(Guid letterId, Stream content, string fileName, long length, CancellationToken ct = default) =>
+        AddInvoicesAsync(letterId, [new InvoiceUpload(content, fileName, length)], ct);
+
+    /// <summary>
+    /// Birden çok faturayı birlikte ekler (müşteriye tek bildirim). Önce hepsi denetlenir; biri geçersizse hiçbiri eklenmez.
+    /// </summary>
+    public async Task AddInvoicesAsync(Guid letterId, IReadOnlyList<InvoiceUpload> files, CancellationToken ct = default)
     {
-        var ext = Path.GetExtension(fileName).ToLowerInvariant();
-        if (!AllowedInvoiceExtensions.Contains(ext))
-            throw new AppException("Fatura PDF, HTML, XML, JPG veya PNG olmalı.");
-        if (length is <= 0 or > MaxInvoiceBytes)
-            throw new AppException("Fatura dosyası en fazla 10 MB olabilir.");
+        if (files.Count == 0) throw new AppException("Lütfen bir fatura dosyası seçin.");
+        var many = files.Count > 1;
+        string Prefix(InvoiceUpload f) => many ? $"{Path.GetFileName(f.FileName)}: " : "";
+
+        foreach (var f in files)
+        {
+            if (!AllowedInvoiceExtensions.Contains(Path.GetExtension(f.FileName).ToLowerInvariant()))
+                throw new AppException($"{Prefix(f)}Fatura PDF, HTML, XML, JPG veya PNG olmalı.");
+            if (f.Length is <= 0 or > MaxInvoiceBytes)
+                throw new AppException($"{Prefix(f)}Fatura dosyası en fazla 10 MB olabilir.");
+        }
 
         var letter = await LoadAsync(letterId, ct);
         if (!letter.CanAttachInvoice)
             throw new AppException("Fatura yalnızca ödemesi alınmış siparişe eklenebilir.");
+        if (letter.Invoices.Count + files.Count > Letter.MaxInvoices)
+            throw new AppException(letter.Invoices.Count >= Letter.MaxInvoices
+                ? $"Bir siparişe en fazla {Letter.MaxInvoices} fatura eklenebilir."
+                : $"Bir siparişe en fazla {Letter.MaxInvoices} fatura eklenebilir; en fazla {Letter.MaxInvoices - letter.Invoices.Count} dosya daha seçebilirsiniz.");
 
-        using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer, ct);
-        if (buffer.Length > MaxInvoiceBytes)
-            throw new AppException("Fatura dosyası en fazla 10 MB olabilir.");
-        var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
-        var valid = MarkupExtensions.Contains(ext) ? DocumentSignature.MatchesMarkup(bytes, ext) : DocumentSignature.Matches(bytes, ext);
-        if (!valid)
-            throw new AppException("Dosya bozuk veya uzantısıyla uyuşmuyor. Lütfen geçerli bir PDF, HTML, XML, JPG veya PNG yükleyin.");
-        buffer.Position = 0;
-
-        var key = await fileStorage.SaveAsync(buffer, ext, ct);
+        var buffers = new List<(MemoryStream Buffer, string Ext, string Name)>();
+        var keys = new List<string>();
         try
         {
-            letter.AddInvoice(key, Path.GetFileName(fileName));
+            foreach (var f in files)
+            {
+                var ext = Path.GetExtension(f.FileName).ToLowerInvariant();
+                var buffer = new MemoryStream();
+                buffers.Add((buffer, ext, Path.GetFileName(f.FileName)));
+                await f.Content.CopyToAsync(buffer, ct);
+                if (buffer.Length > MaxInvoiceBytes)
+                    throw new AppException($"{Prefix(f)}Fatura dosyası en fazla 10 MB olabilir.");
+                var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+                var valid = MarkupExtensions.Contains(ext) ? DocumentSignature.MatchesMarkup(bytes, ext) : DocumentSignature.Matches(bytes, ext);
+                if (!valid)
+                    throw new AppException($"{Prefix(f)}Dosya bozuk veya uzantısıyla uyuşmuyor. Lütfen geçerli bir PDF, HTML, XML, JPG veya PNG yükleyin.");
+                buffer.Position = 0;
+            }
+
+            foreach (var (buffer, ext, _) in buffers)
+                keys.Add(await fileStorage.SaveAsync(buffer, ext, ct));
+            letter.AddInvoices(keys.Select((key, i) => (key, buffers[i].Name)).ToList());
             await unitOfWork.SaveChangesAsync(ct);
         }
         catch
         {
-            await fileStorage.DeleteAsync(key, ct);
+            foreach (var key in keys) await fileStorage.DeleteAsync(key, CancellationToken.None);
             throw;
+        }
+        finally
+        {
+            foreach (var (buffer, _, _) in buffers) buffer.Dispose();
         }
     }
 

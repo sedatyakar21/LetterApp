@@ -323,10 +323,10 @@
                         <li class="list-group-item">
                             <form asp-action="AddInvoice" asp-route-id="@l.Id" method="post" enctype="multipart/form-data" class="d-flex gap-2">
                                 <input type="file" name="invoice" accept=".pdf,.html,.htm,.xml,.jpg,.jpeg,.png,application/pdf,text/html,text/xml,application/xml,image/jpeg,image/png"
-                                       class="form-control form-control-sm" required />
+                                       class="form-control form-control-sm" multiple required />
                                 <button class="btn btn-sm btn-primary text-nowrap">Fatura ekle</button>
                             </form>
-                            <div class="text-muted mt-1">PDF, HTML, XML, JPG veya PNG · en fazla 10 MB · eklenince müşteriye anlık bildirim gider</div>
+                            <div class="text-muted mt-1">Birden çok dosya seçebilirsiniz (en fazla @(MektupApp.Domain.Letters.Letter.MaxInvoices - l.Invoices.Count) dosya daha) · PDF, HTML, XML, JPG veya PNG · dosya başına en fazla 10 MB · eklenince müşteriye tek anlık bildirim gider</div>
                         </li>
                     }
                 </ul>

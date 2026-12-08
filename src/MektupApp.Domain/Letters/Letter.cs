@@ -257,17 +257,25 @@ public sealed class Letter : AggregateRoot
     // ---------- Faturalar (yönetim) ----------
 
     /// <summary>Siparişe fatura ekler. Mektup düzenlemesi değildir; ödeme / durum etkilenmez.</summary>
-    public LetterInvoice AddInvoice(string storageKey, string originalFileName)
+    public LetterInvoice AddInvoice(string storageKey, string originalFileName) =>
+        AddInvoices([(storageKey, originalFileName)])[0];
+
+    /// <summary>Birden çok faturayı birlikte ekler; müşteriye tek bildirim gider. Biri eklenemezse hiçbiri eklenmez.</summary>
+    public IReadOnlyList<LetterInvoice> AddInvoices(IReadOnlyList<(string StorageKey, string OriginalFileName)> files)
     {
         if (!CanAttachInvoice)
             throw new DomainException("Fatura yalnızca ödemesi alınmış siparişe eklenebilir.");
-        if (_invoices.Count >= MaxInvoices)
-            throw new DomainException($"Bir siparişe en fazla {MaxInvoices} fatura eklenebilir.");
-        var invoice = new LetterInvoice(Id, storageKey, originalFileName);
-        _invoices.Add(invoice);
+        if (files.Count == 0)
+            throw new DomainException("Lütfen bir fatura dosyası seçin.");
+        if (_invoices.Count + files.Count > MaxInvoices)
+            throw new DomainException(_invoices.Count >= MaxInvoices
+                ? $"Bir siparişe en fazla {MaxInvoices} fatura eklenebilir."
+                : $"Bir siparişe en fazla {MaxInvoices} fatura eklenebilir; en fazla {MaxInvoices - _invoices.Count} dosya daha seçebilirsiniz.");
+        var added = files.Select(f => new LetterInvoice(Id, f.StorageKey, f.OriginalFileName)).ToList();
+        _invoices.AddRange(added);
         Touch();
-        Raise(new LetterInvoiceAdded(Id, CustomerId, invoice.Id));
-        return invoice;
+        Raise(new LetterInvoiceAdded(Id, CustomerId, added[0].Id));
+        return added;
     }
 
     public LetterInvoice RemoveInvoice(Guid invoiceId)

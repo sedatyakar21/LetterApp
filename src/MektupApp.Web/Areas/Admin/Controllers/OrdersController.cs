@@ -148,15 +148,26 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         return BackWith("Sipariş iptal edildi; ödeme yapıldıysa iade bildirimi gönderildi.", DetailsUrl(id));
     }
 
-    /// <summary>Siparişe fatura yükler; müşteri mektup detayında görür.</summary>
+    /// <summary>Siparişe bir ya da birden çok fatura yükler; müşteri mektup detayında görür (tek anlık bildirim).</summary>
     [HttpPost]
-    [RequestSizeLimit(FulfillmentService.MaxInvoiceBytes + 1024 * 1024)]
-    public async Task<IActionResult> AddInvoice(Guid id, IFormFile? invoice, CancellationToken ct)
+    [RequestSizeLimit(Letter.MaxInvoices * FulfillmentService.MaxInvoiceBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = Letter.MaxInvoices * FulfillmentService.MaxInvoiceBytes + 1024 * 1024)]
+    public async Task<IActionResult> AddInvoice(Guid id, List<IFormFile>? invoice, CancellationToken ct)
     {
-        if (invoice is null || invoice.Length == 0) throw new AppException("Lütfen bir fatura dosyası seçin.");
-        await using (var stream = invoice.OpenReadStream())
-            await fulfillment.AddInvoiceAsync(id, stream, invoice.FileName, invoice.Length, ct);
-        return BackWith("Fatura eklendi; müşteri mektup detayında görebilir. Uygulamayı kullanıyorsa anlık bildirim gönderildi.", DetailsUrl(id) + "#faturalar");
+        var files = (invoice ?? []).Where(f => f.Length > 0).ToList();
+        if (files.Count == 0) throw new AppException("Lütfen en az bir fatura dosyası seçin.");
+        var streams = files.Select(f => f.OpenReadStream()).ToList();
+        try
+        {
+            await fulfillment.AddInvoicesAsync(id,
+                files.Select((f, i) => new InvoiceUpload(streams[i], f.FileName, f.Length)).ToList(), ct);
+        }
+        finally
+        {
+            foreach (var s in streams) await s.DisposeAsync();
+        }
+        var what = files.Count == 1 ? "Fatura eklendi" : $"{files.Count} fatura eklendi";
+        return BackWith($"{what}; müşteri mektup detayında görebilir. Uygulamayı kullanıyorsa anlık bildirim gönderildi.", DetailsUrl(id) + "#faturalar");
     }
 
     [HttpPost]
