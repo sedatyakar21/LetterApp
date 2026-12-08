@@ -51,6 +51,20 @@ public sealed record PaymentRowDto(
     /// <summary>Tutara dahil KDV ve oranı.</summary>
     public decimal VatAmount { get; init; }
     public decimal VatRate { get; init; }
+    /// <summary>Ödeme anında sabitlenen indirimler (fiyat dökümü için).</summary>
+    public string? CampaignTitle { get; init; }
+    public decimal CampaignDiscount { get; init; }
+    public decimal BankTransferDiscount { get; init; }
+    public decimal PointsDiscount { get; init; }
+
+    /// <summary>KDV dahil sipariş tutarı (puan düşülmeden önce).</summary>
+    public decimal TotalWithVat => Amount + PointsDiscount;
+    /// <summary>İndirimler sonrası KDV matrahı.</summary>
+    public decimal NetBeforeVat => TotalWithVat - VatAmount;
+    /// <summary>İndirimsiz, KDV hariç ara toplam (ürün kalemlerinin toplamı).</summary>
+    public decimal Subtotal => NetBeforeVat + CampaignDiscount + BankTransferDiscount;
+    /// <summary>Kampanya + havale indirimi.</summary>
+    public decimal TotalDiscount => CampaignDiscount + BankTransferDiscount;
 }
 
 /// <summary>Havale / EFT talimatı: hesap bilgileri, gönderilecek tutar, açıklamaya yazılacak sipariş no ve son gün.</summary>
@@ -330,7 +344,10 @@ public sealed class PaymentService(
         (await payments.ListForLetterAsync(letterId, ct))
             .Select(p => new PaymentRowDto(p.MerchantOid, p.Provider, p.Method, p.Status, p.Amount, p.PaidTotal, p.PointsUsed,
                 p.FailureReason, p.IsTest, p.RefundStatus, p.RefundedAmount, p.RefundError, p.CreatedAt, p.CompletedAt)
-            { VatAmount = p.VatAmount, VatRate = p.VatRate })
+            {
+                VatAmount = p.VatAmount, VatRate = p.VatRate, CampaignTitle = p.CampaignTitle,
+                CampaignDiscount = p.CampaignDiscount, BankTransferDiscount = p.BankTransferDiscount, PointsDiscount = p.PointsDiscount
+            })
             .ToList();
 
     // ---------------- yardımcılar ----------------

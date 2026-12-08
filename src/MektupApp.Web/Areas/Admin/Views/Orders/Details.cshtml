@@ -208,6 +208,91 @@
             </ul>
         </div>
 
+        @{
+            // Fiyat dökümü: ödenen (ya da bekleyen) denemede sabitlenen tutarlardan hesaplanır.
+            var bd = Model.Payments.FirstOrDefault(p => p.Status == MektupApp.Domain.Payments.PaymentStatus.Succeeded && p.FailureReason is null)
+                     ?? Model.Payments.FirstOrDefault(p => p.Status == MektupApp.Domain.Payments.PaymentStatus.Pending);
+        }
+        @if (bd is not null)
+        {
+            var pending = bd.Status == MektupApp.Domain.Payments.PaymentStatus.Pending;
+            <div class="card admin-card mb-3">
+                <div class="card-header d-flex justify-content-between">
+                    <span>Fiyat dökümü</span>
+                    @if (pending) { <span class="badge bg-warning text-dark">Ödeme bekleniyor</span> }
+                </div>
+                <table class="table table-sm small mb-0 price-breakdown" style="--bs-table-color: inherit; --bs-table-bg: transparent">
+                    <tbody>
+                        <tr>
+                            <td>Ara toplam <span class="text-muted">(indirimsiz, KDV hariç)</span></td>
+                            <td class="text-end">@(new Money(bd.Subtotal))</td>
+                        </tr>
+                        @if (bd.CampaignDiscount > 0)
+                        {
+                            <tr class="text-success">
+                                <td>Kampanya indirimi @if (bd.CampaignTitle is not null) { <span class="text-muted">(@bd.CampaignTitle)</span> }</td>
+                                <td class="text-end">−@(new Money(bd.CampaignDiscount))</td>
+                            </tr>
+                        }
+                        @if (bd.BankTransferDiscount > 0)
+                        {
+                            <tr class="text-success">
+                                <td>Havale / EFT indirimi</td>
+                                <td class="text-end">−@(new Money(bd.BankTransferDiscount))</td>
+                            </tr>
+                        }
+                        @if (bd.TotalDiscount > 0)
+                        {
+                            <tr>
+                                <td>İndirimli tutar <span class="text-muted">(KDV matrahı)</span></td>
+                                <td class="text-end">@(new Money(bd.NetBeforeVat))</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td>KDV @if (bd.VatRate > 0) { <span class="text-muted">(%@((bd.VatRate * 100).ToString("0.##")))</span> }</td>
+                            <td class="text-end">+@(new Money(bd.VatAmount))</td>
+                        </tr>
+                        <tr class="fw-semibold">
+                            <td>Sipariş toplamı <span class="text-muted fw-normal">(KDV dahil)</span></td>
+                            <td class="text-end">@(new Money(bd.TotalWithVat))</td>
+                        </tr>
+                        @if (bd.PointsDiscount > 0)
+                        {
+                            <tr class="text-primary">
+                                <td>Puanla ödenen <span class="text-muted">(@bd.PointsUsed.ToString("N2") puan)</span></td>
+                                <td class="text-end">−@(new Money(bd.PointsDiscount))</td>
+                            </tr>
+                        }
+                        <tr class="fw-bold border-top">
+                            <td>Net @(pending ? "ödenecek" : "tahsil edilen") <span class="text-muted fw-normal">(@bd.Method.DisplayName())</span></td>
+                            <td class="text-end">@(new Money(bd.Amount))</td>
+                        </tr>
+                        @if (bd.PaidTotal is { } paid && paid > bd.Amount)
+                        {
+                            <tr class="text-muted">
+                                <td>Karttan çekilen <span>(taksit farkı dahil)</span></td>
+                                <td class="text-end">@(new Money(paid))</td>
+                            </tr>
+                        }
+                        @if (bd.TotalDiscount > 0)
+                        {
+                            <tr class="text-muted">
+                                <td>Toplam indirim</td>
+                                <td class="text-end">@(new Money(bd.TotalDiscount))</td>
+                            </tr>
+                        }
+                        @if (bd.RefundStatus == MektupApp.Domain.Payments.RefundStatus.Refunded)
+                        {
+                            <tr class="text-danger">
+                                <td>İade edilen</td>
+                                <td class="text-end">−@(new Money(bd.RefundedAmount ?? 0))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
         @if (Model.Customer is { } c)
         {
             <div class="card admin-card mb-3">
