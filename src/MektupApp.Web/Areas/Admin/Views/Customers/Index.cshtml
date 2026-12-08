@@ -74,6 +74,7 @@
                             else if (!c.IsEmailConfirmed) { <span class="badge bg-warning-subtle text-warning-emphasis" title="Kayıt formunu doldurdu, onay kodunu girmedi">Üyelik onaylanmadı</span> }
                             else if (c.IsActive) { <span class="badge bg-success-subtle text-success-emphasis">Aktif</span> }
                             else { <span class="badge bg-danger">Engelli</span> }
+                            @if (c.IsReturningMember) { <span class="badge bg-info-subtle text-info-emphasis" title="Daha önce silinmiş bir hesapla eşleşti">Eski üye</span> }
                         </td>
                         <td class="small text-muted">@c.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy")</td>
                     </tr>

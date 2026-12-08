@@ -81,7 +81,12 @@ public sealed record CustomerRowDto(
     string? ReferredByName,
     int ReferredCount,
     bool IsDeleted = false,
-    bool IsEmailConfirmed = true);
+    bool IsEmailConfirmed = true,
+    Guid? PreviousCustomerId = null)
+{
+    /// <summary>E-posta / telefon / Google hesabı daha önce silinmiş bir hesapla eşleşti (yeni üye kampanyaları uygulanmaz).</summary>
+    public bool IsReturningMember => PreviousCustomerId is not null;
+}
 
 public interface IAdminQueries
 {

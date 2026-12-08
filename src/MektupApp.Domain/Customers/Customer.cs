@@ -25,8 +25,36 @@ public sealed class Customer : AggregateRoot
     /// <summary>İsteğe bağlı; doğum günü kampanyaları için. Üye bir kez girer, sonra yalnızca yönetici değiştirebilir.</summary>
     public DateOnly? BirthDate { get; private set; }
 
-    /// <summary>Üyelik günü (yeni üye kampanyaları için).</summary>
+    /// <summary>Üyelik günü.</summary>
     public DateOnly MemberSince => DateOnly.FromDateTime(CreatedAt.ToTurkeyTime());
+
+    /// <summary>
+    /// Bu kişinin daha önce silinmiş hesabı (e-posta / telefon / Google parmak iziyle eşleşti). Kampanya kullanımları
+    /// o hesabın siparişleriyle birlikte sayılır.
+    /// </summary>
+    public Guid? PreviousCustomerId { get; private set; }
+
+    /// <summary>Silinmiş önceki hesap(lar)ın en eski üyelik günü.</summary>
+    public DateOnly? PreviousMemberSince { get; private set; }
+
+    public bool IsReturningMember => PreviousCustomerId is not null;
+
+    /// <summary>Kampanyalarda bakılan üyelik günü: daha önce silinmiş hesabı varsa onun (daha eski) üyelik günü.</summary>
+    public DateOnly CampaignMemberSince => PreviousMemberSince is { } previous && previous < MemberSince ? previous : MemberSince;
+
+    /// <summary>
+    /// Yeni üye, daha önce silinmiş bir hesapla eşleşti: yeni üye kampanyaları eski üyelik gününe göre hesaplanır
+    /// ve davet bağı kurulmaz (davet eden, silinip yeniden açılan hesap için puan kazanmaz).
+    /// </summary>
+    public void LinkToDeletedAccount(Customer previous)
+    {
+        if (previous.Id == Id) return;
+        if (!previous.IsDeleted) throw new DomainException("Yalnızca silinmiş bir hesaba bağlanılabilir.");
+        PreviousCustomerId = previous.Id;
+        var since = previous.CampaignMemberSince;
+        PreviousMemberSince = PreviousMemberSince is { } current && current < since ? current : since;
+        ReferredByCustomerId = null;
+    }
 
     /// <summary>Üyenin bizi nereden duyduğu (eski / sistem hesaplarında boş olabilir).</summary>
     public AcquisitionChannel? AcquisitionChannel { get; private set; }

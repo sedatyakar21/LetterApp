@@ -41,7 +41,8 @@ public sealed class AccountDeletionService(
     IEmailSender email,
     NotificationTemplates templates,
     IUnitOfWork unitOfWork,
-    ILogger<AccountDeletionService> logger)
+    ILogger<AccountDeletionService> logger,
+    DeletedAccountFingerprints fingerprints)
 {
     /// <summary>Şifresi olmayan (Google) hesaplarda onay için yazılan kelime.</summary>
     public const string ConfirmWord = "SİL";
@@ -86,7 +87,10 @@ public sealed class AccountDeletionService(
             counters.Remove(counter);
         }
 
-        customer.DeleteAccount(DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        // Kişisel bilgiler silinmeden önce geri döndürülemez özetleri saklanır (yeniden üyelikte kampanya kötüye kullanımına karşı).
+        fingerprints.Remember(customer, now);
+        customer.DeleteAccount(now);
         while (await customers.ReferralCodeExistsAsync(customer.ReferralCode, ct)) customer.RegenerateReferralCode();
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Üye hesabını sildi: {CustomerId}", customerId);

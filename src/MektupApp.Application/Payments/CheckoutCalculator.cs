@@ -48,7 +48,7 @@ public sealed class CheckoutCalculator(
         CampaignCustomer? who = null;
         if (current.Any(c => c.HasDiscount && (c.Audience != CampaignAudience.Everyone || c.UsageLimitPerCustomer is not null))
             && await customers.GetAsync(letter.CustomerId, ct) is { } customer)
-            who = new CampaignCustomer(customer.Id, customer.MemberSince, customer.BirthDate, await campaigns.ListUsesAsync(customer.Id, ct));
+            who = new CampaignCustomer(customer.Id, customer.CampaignMemberSince, customer.BirthDate, await campaigns.ListUsesAsync(customer.Id, ct));
         var applied = CampaignDiscountPolicy.Best(current, cart, couponCode, today, who, channel);
         var campaignDiscount = applied?.Discount ?? 0;
         var afterCampaign = price.Total.Amount - campaignDiscount;

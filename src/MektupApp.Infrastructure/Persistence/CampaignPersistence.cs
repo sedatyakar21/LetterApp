@@ -67,13 +67,24 @@ internal sealed class CampaignRepository(AppDbContext db) : ICampaignRepository
 
     public async Task<IReadOnlyList<CampaignUse>> ListUsesAsync(Guid customerId, CancellationToken ct = default)
     {
+        // Üye daha önce hesabını silip yeniden açtıysa eski hesap(lar)ındaki kullanımlar da sayılır.
+        var ids = new List<Guid> { customerId };
+        for (var current = customerId; ids.Count <= 10;)
+        {
+            var previous = await db.Customers.AsNoTracking().Where(c => c.Id == current)
+                .Select(c => c.PreviousCustomerId).FirstOrDefaultAsync(ct);
+            if (previous is not { } prev || ids.Contains(prev)) break;
+            ids.Add(prev);
+            current = prev;
+        }
+
         // İptal edilmemiş, kampanyalı ödenmiş mektuplar + sonucu beklenen kampanyalı ödeme denemeleri.
         var paid = await db.Letters.AsNoTracking()
-            .Where(l => l.CustomerId == customerId && l.CampaignId != null && l.PaidAt != null && l.Status != LetterStatus.Cancelled)
+            .Where(l => ids.Contains(l.CustomerId) && l.CampaignId != null && l.PaidAt != null && l.Status != LetterStatus.Cancelled)
             .Select(l => new { Id = l.CampaignId!.Value, At = l.PaidAt!.Value })
             .ToListAsync(ct);
         var pending = await db.Set<Payment>().AsNoTracking()
-            .Where(p => p.CustomerId == customerId && p.CampaignId != null && p.Status == PaymentStatus.Pending)
+            .Where(p => ids.Contains(p.CustomerId) && p.CampaignId != null && p.Status == PaymentStatus.Pending)
             .Select(p => new { Id = p.CampaignId!.Value, At = p.CreatedAt })
             .ToListAsync(ct);
         return paid.Concat(pending).Select(x => new CampaignUse(x.Id, DateOnly.FromDateTime(x.At.ToTurkeyTime()))).ToList();

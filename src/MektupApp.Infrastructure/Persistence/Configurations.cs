@@ -241,6 +241,23 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         b.HasIndex(c => c.ReferredByCustomerId);
         // Davet eden üyeye referans (silinirse bağ korunmaz, kayıt kalır).
         b.HasOne<Customer>().WithMany().HasForeignKey(c => c.ReferredByCustomerId).OnDelete(DeleteBehavior.NoAction);
+        // Daha önce silinmiş (adsız) hesabı: kampanya kullanımları onunla birlikte sayılır.
+        b.HasIndex(c => c.PreviousCustomerId);
+        b.HasOne<Customer>().WithMany().HasForeignKey(c => c.PreviousCustomerId).OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+internal sealed class DeletedAccountFingerprintConfiguration : IEntityTypeConfiguration<DeletedAccountFingerprint>
+{
+    public void Configure(EntityTypeBuilder<DeletedAccountFingerprint> b)
+    {
+        b.ToTable("DeletedAccountFingerprints");
+        b.HasKey(f => f.Id);
+        b.Property(f => f.Kind).HasConversion<string>().HasMaxLength(10);
+        b.Property(f => f.Hash).HasMaxLength(DeletedAccountFingerprint.HashLength).IsUnicode(false).IsRequired();
+        b.HasIndex(f => f.Hash);
+        b.HasIndex(f => f.ExpiresAt);
+        b.HasIndex(f => f.DeletedCustomerId);
     }
 }
 

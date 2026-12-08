@@ -39,6 +39,9 @@ public static class DependencyInjection
         services.AddScoped<IContactChangeRepository, ContactChangeRepository>();
         services.AddScoped<IPendingRegistrationRepository, PendingRegistrationRepository>();
         services.AddScoped<MektupApp.Application.Customers.IAccountEraser, AccountEraser>();
+        services.AddScoped<IDeletedAccountFingerprintRepository, DeletedAccountFingerprintRepository>();
+        services.AddSingleton(config.GetSection(MektupApp.Application.Customers.AccountDeletionOptions.Section)
+            .Get<MektupApp.Application.Customers.AccountDeletionOptions>() ?? new());
         services.AddScoped<MektupApp.Domain.Legal.ILegalDocumentRepository, LegalDocumentRepository>();
         services.AddScoped<MektupApp.Domain.Postcards.IPostcardRepository, PostcardRepository>();
         services.AddScoped<MektupApp.Domain.Scents.IScentRepository, ScentRepository>();

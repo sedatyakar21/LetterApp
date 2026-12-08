@@ -340,6 +340,12 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<Guid?>("PreviousCustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("PreviousMemberSince")
+                        .HasColumnType("date");
+
                     b.Property<string>("ReferralCode")
                         .IsRequired()
                         .HasMaxLength(8)
@@ -365,12 +371,51 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[DeletedAt] IS NULL AND [EmailConfirmedAt] IS NOT NULL");
 
+                    b.HasIndex("PreviousCustomerId");
+
                     b.HasIndex("ReferralCode")
                         .IsUnique();
 
                     b.HasIndex("ReferredByCustomerId");
 
                     b.ToTable("Customers", (string)null);
+                });
+
+            modelBuilder.Entity("MektupApp.Domain.Customers.DeletedAccountFingerprint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DeletedCustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeletedCustomerId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("Hash");
+
+                    b.ToTable("DeletedAccountFingerprints", (string)null);
                 });
 
             modelBuilder.Entity("MektupApp.Domain.Customers.PasswordResetRequest", b =>
@@ -2104,6 +2149,11 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("MektupApp.Domain.Customers.Customer", b =>
                 {
+                    b.HasOne("MektupApp.Domain.Customers.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousCustomerId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MektupApp.Domain.Customers.Customer", null)
                         .WithMany()
                         .HasForeignKey("ReferredByCustomerId")

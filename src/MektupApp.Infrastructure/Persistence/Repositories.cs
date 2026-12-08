@@ -208,6 +208,22 @@ internal sealed class LoyaltySettingsRepository(AppDbContext db) : ILoyaltySetti
     public void Add(LoyaltySettings settings) => db.Set<LoyaltySettings>().Add(settings);
 }
 
+internal sealed class DeletedAccountFingerprintRepository(AppDbContext db) : IDeletedAccountFingerprintRepository
+{
+    public async Task<IReadOnlyList<DeletedAccountFingerprint>> FindAsync(IReadOnlyCollection<string> hashes, DateTime now, CancellationToken ct = default)
+    {
+        if (hashes.Count == 0) return [];
+        return await db.Set<DeletedAccountFingerprint>().AsNoTracking()
+            .Where(f => hashes.Contains(f.Hash) && f.ExpiresAt > now)
+            .ToListAsync(ct);
+    }
+
+    public void Add(DeletedAccountFingerprint fingerprint) => db.Set<DeletedAccountFingerprint>().Add(fingerprint);
+
+    public Task<int> PurgeExpiredAsync(DateTime now, CancellationToken ct = default) =>
+        db.Set<DeletedAccountFingerprint>().Where(f => f.ExpiresAt <= now).ExecuteDeleteAsync(ct);
+}
+
 internal sealed class CustomerRepository(AppDbContext db) : ICustomerRepository
 {
     public Task<Customer?> GetAsync(Guid id, CancellationToken ct = default) =>

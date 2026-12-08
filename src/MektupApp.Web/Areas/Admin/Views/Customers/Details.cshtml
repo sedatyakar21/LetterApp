@@ -15,6 +15,11 @@
     @if (c.IsDeleted) { <span class="badge bg-secondary">Silinmiş</span> }
     else if (!c.IsActive) { <span class="badge bg-danger">Engelli</span> }
     @if (!c.IsDeleted && !c.IsEmailConfirmed) { <span class="badge bg-warning-subtle text-warning-emphasis" title="Kayıt formunu doldurdu, onay kodunu girmedi">Üyelik onaylanmadı</span> }
+    @if (c.PreviousCustomerId is { } previousId)
+    {
+        <a asp-action="Details" asp-route-id="@previousId" class="badge bg-info-subtle text-info-emphasis text-decoration-none"
+           title="E-posta, telefon veya Google hesabı daha önce silinmiş bir hesapla eşleşti: yeni üye kampanyaları uygulanmaz, kampanya kullanımları eski hesapla birlikte sayılır, davet puanı verilmez.">Silinmiş hesapla eşleşti</a>
+    }
 </h1>
 @if (!c.IsDeleted && !c.IsEmailConfirmed)
 {

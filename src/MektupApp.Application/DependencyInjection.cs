@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<ContactChangeService>();
         services.AddScoped<RegistrationService>();
         services.AddScoped<AccountDeletionService>();
+        services.AddScoped<DeletedAccountFingerprints>();
         services.AddScoped<Legal.LegalDocumentService>();
         services.AddScoped<CustomerAdminService>();
         services.AddScoped<LoyaltyService>();
@@ -45,6 +46,9 @@ public static class DependencyInjection
         services.AddScoped<Payments.BankTransferService>();
         services.AddSingleton<Seo.SeoCache>();
         services.AddScoped<Seo.SeoService>();
+
+        // Yeni üyelik daha önce silinmiş bir hesapla eşleşiyorsa ona bağlanır (bildirimlerden önce çalışır).
+        services.AddScoped<IDomainEventHandler<MektupApp.Domain.Customers.CustomerRegistered>, ReturningMemberHandler>();
 
         // Bildirimler: olaylar kuyruğa SMS / e-posta / anlık bildirim ekler, arka plan servisi gönderir.
         services.AddScoped<Notifications.NotificationTemplates>();

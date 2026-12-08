@@ -209,6 +209,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             c.AcquisitionChannel,
             c.ReferralCode,
             c.ReferredByCustomerId,
+            c.PreviousCustomerId,
             ReferredByName = db.Customers
                 .Where(r => r.Id == c.ReferredByCustomerId)
                 .Select(r => r.FullName)
@@ -220,7 +221,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
                 r.Id, r.FullName, r.Email.Value, r.Phone.ToString(), r.IsAdmin, r.IsActive,
                 r.OrderCount, r.TotalSpent, r.Points, r.CreatedAt,
                 r.AcquisitionChannel, r.ReferralCode, r.ReferredByCustomerId, r.ReferredByName, r.ReferredCount, r.DeletedAt is not null,
-                r.EmailConfirmedAt is not null))
+                r.EmailConfirmedAt is not null, r.PreviousCustomerId))
             .ToList();
     }
 
