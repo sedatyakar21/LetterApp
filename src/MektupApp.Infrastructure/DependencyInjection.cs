@@ -117,7 +117,7 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Payment:Provider = "PayTR" ise PayTR, "PttAkilliEsnaf" ise PTT Akıllı Esnaf sanal POS, değilse simülasyon. Süresi dolan ödeme denemeleri
+    /// Payment:Provider = "PayTR" ise PayTR, "PttAkilliEsnaf" ise PTT Akıllı Esnaf sanal POS, "Iyzico" ise iyzico, değilse simülasyon. Süresi dolan ödeme denemeleri
     /// her iki durumda da arka planda kapatılır.
     /// </summary>
     private static void AddPaymentProvider(IServiceCollection services, IConfiguration config)
@@ -149,6 +149,17 @@ public static class DependencyInjection
                     "ApiPass'i user-secrets veya ortam değişkeni ile verin (Payment__PttAkilliEsnaf__ApiPass).");
 
             services.AddHttpClient<IPaymentProvider, PttAkilliEsnafPaymentProvider>(c =>
+                c.Timeout = TimeSpan.FromSeconds(Math.Max(5, p.HttpTimeoutSeconds)));
+        }
+        else if (payment.UseIyzico)
+        {
+            var p = payment.Iyzico;
+            if (string.IsNullOrWhiteSpace(p.ApiKey) || string.IsNullOrWhiteSpace(p.SecretKey))
+                throw new InvalidOperationException(
+                    "Payment:Provider = Iyzico ama Payment:Iyzico:ApiKey / SecretKey tanımlı değil. " +
+                    "Anahtarları appsettings.json → Payment:Iyzico bölümüne ya da ortam değişkeni olarak (Payment__Iyzico__ApiKey, Payment__Iyzico__SecretKey) girin.");
+
+            services.AddHttpClient<IPaymentProvider, IyzicoPaymentProvider>(c =>
                 c.Timeout = TimeSpan.FromSeconds(Math.Max(5, p.HttpTimeoutSeconds)));
         }
         else

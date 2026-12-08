@@ -95,6 +95,8 @@ public sealed class PaymentService(
 
     public string ProviderName => provider.Name;
     public bool ProviderIsSimulation => provider.IsSimulation;
+    /// <summary>false: ödeme formu çerçevede değil, tam sayfa açılır (iyzico).</summary>
+    public bool ProviderOpensInFrame => provider.OpensInFrame;
 
     public async Task<StartPaymentResult> StartAsync(StartPaymentCommand cmd, CancellationToken ct = default)
     {
@@ -170,7 +172,7 @@ public sealed class PaymentService(
             payment.MerchantOid,
             payment.Amount,
             new PaymentBuyer(customer.FullName, customer.Email.Value, "0" + customer.Phone.Value,
-                letter.SenderAddress.ToString(), cmd.CustomerIp),
+                letter.SenderAddress.ToString(), cmd.CustomerIp, letter.SenderAddress.City, customer.Id.ToString("N")),
             [new PaymentBasketItem($"Mektup gönderimi - {letter.Recipient.FullName}", payment.Amount, 1)],
             cmd.ResultUrlFor(payment.MerchantOid),
             cmd.ResultUrlFor(payment.MerchantOid)), ct);

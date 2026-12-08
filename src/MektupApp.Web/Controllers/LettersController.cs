@@ -337,6 +337,12 @@ public class LettersController(LetterService letters, AccountService accounts, P
                 : Redirect(pendingUrl);
         }
 
+        // Çerçevede açılamayan ödeme sayfası (iyzico): müşteri sağlayıcının sayfasına tam sayfa gider, ödeme sonrası döner.
+        if (!result.Completed && result.FormUrl is { } external && !external.StartsWith('/') && !payments.ProviderOpensInFrame)
+            return embedded
+                ? Ok(new { completed = false, merchantOid = result.MerchantOid, formUrl = (string?)null, externalUrl = external })
+                : Redirect(external);
+
         if (embedded)
         {
             var successMessage = "Siparişiniz alındı! Mektubunuz ilk iş gününde basılıp postaya verilecek.";
@@ -373,7 +379,7 @@ public class LettersController(LetterService letters, AccountService accounts, P
         if (status is null || status.LetterId != id) return NotFound();
         if (status.Status != Domain.Payments.PaymentStatus.Pending || status.FormUrl is null)
             return RedirectToAction(nameof(PaymentResult), new { id, oid });
-        if (status.FormUrl.StartsWith('/')) return Redirect(status.FormUrl);
+        if (status.FormUrl.StartsWith('/') || !payments.ProviderOpensInFrame) return Redirect(status.FormUrl);
         return View(status);
     }
 

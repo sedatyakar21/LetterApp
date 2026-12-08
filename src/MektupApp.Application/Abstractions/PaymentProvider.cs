@@ -5,7 +5,10 @@ namespace MektupApp.Application.Abstractions;
 // "başarılı / başarısız" sayfaları sonuç kabul edilmez.
 // Uygulamaları Infrastructure'da: PayTrPaymentProvider, PttAkilliEsnafPaymentProvider ve SimulatedPaymentProvider.
 
-public sealed record PaymentBuyer(string FullName, string Email, string Phone, string Address, string IpAddress);
+/// <param name="City">Gönderen adresinin ili (iyzico alıcı / fatura adresi için).</param>
+/// <param name="CustomerId">Müşterinin kalıcı kimliği (iyzico alıcı kimliği).</param>
+public sealed record PaymentBuyer(string FullName, string Email, string Phone, string Address, string IpAddress,
+    string? City = null, string? CustomerId = null);
 
 public sealed record PaymentBasketItem(string Name, decimal UnitPrice, int Quantity);
 
@@ -44,6 +47,12 @@ public interface IPaymentProvider
 
     /// <summary>Sağlayıcı operatör (mobil) ödemesini destekliyor mu? PayTR iFrame kart / EFT içindir.</summary>
     bool SupportsMobilePayment { get; }
+
+    /// <summary>
+    /// Ödeme formu sitenin içinde çerçevede (iframe) açılabilir mi? false: müşteri formun sayfasına tam sayfa yönlenir
+    /// (iyzico ortak ödeme sayfası), ödeme sonrası sitemize geri döner.
+    /// </summary>
+    bool OpensInFrame => true;
 
     /// <summary>Ödeme formunu hazırlar (PayTR: get-token).</summary>
     Task<PaymentStartResult> StartAsync(PaymentStartRequest request, CancellationToken ct = default);

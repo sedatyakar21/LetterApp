@@ -9,7 +9,7 @@ public sealed class PaymentOptions
 {
     public const string Section = "Payment";
 
-    /// <summary>"Simulation" (varsayılan, gerçek tahsilat yok), "PayTR" veya "PttAkilliEsnaf".</summary>
+    /// <summary>"Simulation" (varsayılan, gerçek tahsilat yok), "PayTR", "PttAkilliEsnaf" veya "Iyzico".</summary>
     public string Provider { get; set; } = "Simulation";
 
     /// <summary>Sonucu gelmeyen ödeme denemesi bu süreden sonra kapatılır (PayTR timeout_limit'ten uzun olmalı).</summary>
@@ -22,6 +22,40 @@ public sealed class PaymentOptions
     public bool UsePayTr => Provider.Equals("PayTR", StringComparison.OrdinalIgnoreCase);
 
     public bool UsePttAkilliEsnaf => Provider.Equals("PttAkilliEsnaf", StringComparison.OrdinalIgnoreCase);
+
+    public IyzicoOptions Iyzico { get; set; } = new();
+
+    public bool UseIyzico => Provider.Equals("Iyzico", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// iyzico Ortak Ödeme Sayfası / Checkout Form (docs.iyzico.com). API ve güvenlik anahtarları iyzico Üye İşyeri Paneli →
+/// Ayarlar → Firma Ayarları'nda bulunur (sandbox için sandbox-merchant.iyzipay.com). appsettings.json →
+/// Payment:Iyzico (BaseUrl, ApiKey, SecretKey) ya da ortam değişkeni (Payment__Iyzico__ApiKey vb.) ile verilir.
+/// </summary>
+public sealed class IyzicoOptions
+{
+    public const string SandboxBaseUrl = "https://sandbox-api.iyzipay.com";
+
+    /// <summary>Test: https://sandbox-api.iyzipay.com · Canlı: https://api.iyzipay.com</summary>
+    public string BaseUrl { get; set; } = SandboxBaseUrl;
+    public string ApiKey { get; set; } = string.Empty;
+    public string SecretKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Alıcının T.C. kimlik no'su iyzico'da zorunlu alan; site bunu toplamadığı için sabit bir değer gönderilir.
+    /// iyzico hesabınız gerçek kimlik no istiyorsa iyzico ile görüşün.
+    /// </summary>
+    public string IdentityNumber { get; set; } = "11111111111";
+
+    /// <summary>Gösterilecek taksit seçenekleri; [1] = yalnızca tek çekim.</summary>
+    public int[] EnabledInstallments { get; set; } = [1];
+
+    public string Currency { get; set; } = "TRY";
+    public string Locale { get; set; } = "tr";
+    public int HttpTimeoutSeconds { get; set; } = 20;
+
+    public bool IsSandbox => BaseUrl.Contains("sandbox", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>

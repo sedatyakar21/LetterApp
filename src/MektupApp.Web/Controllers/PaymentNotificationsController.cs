@@ -53,15 +53,17 @@ public class PaymentNotificationsController(
     }
 
     /// <summary>
-    /// PTT Akıllı Esnaf ortak ödeme sayfasının dönüş adresi (CallbackUrl; ödeme başlarken otomatik verilir).
-    /// Sonuç müşterinin tarayıcısıyla gelir, bu yüzden formdaki sonuca güvenilmez: sipariş PTT'ye sorgulanır
-    /// (ConfirmReturnAsync → inquiry). Ardından müşteri ödeme sonucu sayfasına (next) yönlenir.
-    /// Oturum çerezi gerekmez (istek PTT sayfasından, çerçeve içinden gelir).
+    /// Ortak ödeme sayfalarının dönüş adresi (callbackUrl; ödeme başlarken otomatik verilir):
+    /// PTT Akıllı Esnaf → /odeme/ptt/donus, iyzico → /odeme/iyzico/donus (iyzico "token" alanını POST eder).
+    /// Sonuç müşterinin tarayıcısıyla gelir, bu yüzden formdaki sonuca güvenilmez: ödeme sağlayıcıya sorgulanır
+    /// (ConfirmReturnAsync). Ardından müşteri ödeme sonucu sayfasına (next) yönlenir.
+    /// Oturum çerezi gerekmez (istek sağlayıcının sayfasından gelir).
     /// </summary>
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
     [EnableRateLimiting(PasswordResetRateLimit.PaymentReturnPolicy)]
     [AcceptVerbs("GET", "POST", Route = "odeme/ptt/donus")]
+    [AcceptVerbs("GET", "POST", Route = "odeme/iyzico/donus")]
     public async Task<IActionResult> PttReturn(string? oid, string? next, CancellationToken ct)
     {
         var data = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -77,25 +79,25 @@ public class PaymentNotificationsController(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogError(ex, "PTT dönüşü doğrulanamadı: {Oid}", oid);
+            logger.LogError(ex, "{Provider} dönüşü doğrulanamadı: {Oid}", provider.Name, oid);
         }
 
         if (notification is null)
             // Sonuç henüz kesin değil (sorgu başarısız / kayıt yok): sonuç sayfası durumu yoklar,
             // kalan belirsizliği süresi dolan ödeme kontrolü PTT'ye sorarak kapatır.
-            logger.LogWarning("PTT dönüşü sorgulamayla doğrulanamadı: {Oid}", oid);
+            logger.LogWarning("{Provider} dönüşü sorgulamayla doğrulanamadı: {Oid}", provider.Name, oid);
         else
         {
             try
             {
                 var result = await payments.CompleteAsync(notification, ct);
-                logger.LogInformation("PTT dönüşü: {Oid} başarı={Success} → {Result}", notification.MerchantOid, notification.Success, result);
+                logger.LogInformation("{Provider} dönüşü: {Oid} başarı={Success} → {Result}", provider.Name, notification.MerchantOid, notification.Success, result);
                 if (result == PaymentCompletion.LateSuccessRefundFailed)
                     logger.LogError("Geç gelen ödeme iade edilemedi, elle iade gerekiyor: {Oid}", notification.MerchantOid);
             }
             catch (Domain.Common.DomainException ex)
             {
-                logger.LogCritical(ex, "PTT ödemesi işlenemedi, elle incelenmeli: {Oid}", notification.MerchantOid);
+                logger.LogCritical(ex, "{Provider} ödemesi işlenemedi, elle incelenmeli: {Oid}", provider.Name, notification.MerchantOid);
             }
         }
 

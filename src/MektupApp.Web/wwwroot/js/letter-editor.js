@@ -875,6 +875,8 @@
             if (q.couponApplied && q.couponCode) body.append("coupon", q.couponCode);
             const started = await postPayment(`/mektup/${letterId()}/odeme`, body);
             if (started.completed) { dirty = false; location.href = started.redirectUrl; return; }
+            // iyzico ortak ödeme sayfası çerçevede açılmaz: sayfanın tamamı ödemeye gider, ödeme sonrası sonuca döner.
+            if (started.externalUrl) { dirty = false; location.href = started.externalUrl; return; }
             pay.oid = started.merchantOid;
             const frame = $("payFrame");
             if (/^https:\/\/(www\.)?paytr\.com\//i.test(started.formUrl)) {
