@@ -19,6 +19,9 @@ class LettersScreenState extends State<LettersScreen> {
   Future<List<LetterSummary>>? _future;
   int _version = -1;
 
+  /// Kullanıcının seçtiği sekme (true: Gönderilenler). Seçilmediyse liste içeriğine göre açılır.
+  bool? _showSent;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -43,9 +46,38 @@ class LettersScreenState extends State<LettersScreen> {
         .push(MaterialPageRoute(builder: (_) => LetterDetailScreen(letterId: id, openCheckout: checkout)));
   }
 
-  /// Yeni mektup (menüdeki "Mektup Yaz" de bunu çağırır).
-  Future<void> write() => _afterEditor(
-      Navigator.of(context).push<EditorOutcome>(MaterialPageRoute(builder: (_) => const LetterEditorScreen())));
+  bool _writing = false;
+
+  /// Yeni mektup (menüdeki "Mektup Yaz" de bunu çağırır). Yarım kalmış taslak varsa web'deki gibi önce sorulur:
+  /// taslağa devam mı, yeni mektup mu?
+  Future<void> write() async {
+    if (_writing) return; // art arda dokunuşta iki pencere açılmasın
+    _writing = true;
+    try {
+      final session = AppScope.read(context);
+      List<LetterSummary> drafts = const [];
+      try {
+        drafts = (await session.api.letters()).where((l) => l.status == 'Draft').toList();
+      } catch (_) {
+        // Liste alınamazsa uyarısız devam edilir; yeni mektup yazmak engellenmez.
+      }
+      if (!mounted) return;
+      if (drafts.isNotEmpty) {
+        final choice = await showDialog<_DraftChoice>(context: context, builder: (_) => _DraftDialog(count: drafts.length));
+        if (!mounted || choice == null) return;
+        if (choice == _DraftChoice.continueDraft) {
+          if (drafts.length == 1) return await _openLetter(drafts.first);
+          // Birden fazla taslak: listede Gönderilmeyenler sekmesi açılır.
+          setState(() => _showSent = false);
+          return;
+        }
+      }
+      await _afterEditor(
+          Navigator.of(context).push<EditorOutcome>(MaterialPageRoute(builder: (_) => const LetterEditorScreen())));
+    } finally {
+      _writing = false;
+    }
+  }
 
   /// Taslak doğrudan düzenleme ekranında açılır (ekstralar, fotoğraf / belge ve ödeme orada);
   /// ödenmiş / postadaki mektuplar mektup ekranında (takip, iptal, yorum).
@@ -116,18 +148,111 @@ class LettersScreenState extends State<LettersScreen> {
                 ),
               ]);
             }
-            return ListView.separated(
+            // Web'deki gibi iki sekme. Gönderilenler: ödemesi alınıp yola çıkanlar (basım, kargo, teslim);
+            // Gönderilmeyenler: taslaklar, ödemesi beklenenler ve iptal edilenler.
+            final sent = letters.where((l) => isSentStatus(l.status)).toList();
+            final unsent = letters.where((l) => !isSentStatus(l.status)).toList();
+            // Seçim yapılmadıysa yarım kalmış mektup varsa önce o sekme açılır.
+            final showSent = _showSent ?? unsent.isEmpty;
+            final shown = showSent ? sent : unsent;
+            return ListView(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-              itemCount: letters.length + 1,
-              separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 0 : 10),
-              itemBuilder: (context, i) => i == 0
-                  ? heading
-                  : _LetterTile(letter: letters[i - 1], onTap: () => _openLetter(letters[i - 1])),
+              children: [
+                heading,
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  expandedInsets: EdgeInsets.zero,
+                  segments: [
+                    ButtonSegment(value: false, label: _TabLabel('Gönderilmeyenler', unsent.length)),
+                    ButtonSegment(value: true, label: _TabLabel('Gönderilenler', sent.length)),
+                  ],
+                  selected: {showSent},
+                  onSelectionChanged: (v) => setState(() => _showSent = v.first),
+                ),
+                const SizedBox(height: 12),
+                if (shown.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                      child: Text(
+                        showSent ? 'Henüz gönderilmiş bir mektubunuz yok.' : 'Bekleyen mektubunuz yok, hepsi yola çıktı. 💌',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Brand.muted, fontSize: 15),
+                      ),
+                    ),
+                  )
+                else ...[
+                  Text(
+                    showSent
+                        ? 'Ödemesi alınıp basıma, kargoya verilen ve teslim edilen mektuplarınız.'
+                        : 'Taslaklar, ödemesi tamamlanmamış ve iptal edilen mektuplarınız.',
+                    style: TextStyle(color: Brand.muted, fontSize: 13),
+                  ),
+                  for (final l in shown) ...[
+                    const SizedBox(height: 10),
+                    _LetterTile(letter: l, onTap: () => _openLetter(l)),
+                  ],
+                ],
+              ],
             );
           },
         ),
       ),
     );
+  }
+}
+
+/// Ödemesi alınıp yola çıkmış mektup mu (web'deki Mektuplarım sayfasıyla aynı ayrım).
+bool isSentStatus(String status) => const {'Paid', 'InProduction', 'Shipped', 'Delivered'}.contains(status);
+
+enum _DraftChoice { continueDraft, newLetter }
+
+/// Yeni mektup açılırken yarım kalmış taslak uyarısı (web'deki "Yarım kalmış mektubunuz var" penceresi).
+class _DraftDialog extends StatelessWidget {
+  const _DraftDialog({required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final one = count == 1;
+    return AlertDialog(
+      title: Text(one ? '📝 Yarım kalmış bir mektubunuz var' : '📝 Yarım kalmış $count mektubunuz var'),
+      content: Text(
+        '${one ? 'Daha önce yazmaya başladığınız mektup' : 'Daha önce yazmaya başladığınız mektuplar'} '
+        'Mektuplarım\'da taslak olarak duruyor. Kaldığınız yerden devam edebilir ya da yeni bir mektup yazabilirsiniz.',
+      ),
+      actions: [
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(foregroundColor: Brand.burgundy, side: BorderSide(color: Brand.burgundy)),
+          onPressed: () => Navigator.of(context).pop(_DraftChoice.continueDraft),
+          child: Text(one ? 'Taslağa devam et' : 'Taslaklarıma git'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_DraftChoice.newLetter),
+          child: const Text('Yeni mektup yaz'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Sekme başlığı: ad ve yanında mektup sayısı.
+class _TabLabel extends StatelessWidget {
+  const _TabLabel(this.text, this.count);
+  final String text;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      const SizedBox(width: 6),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+        decoration: BoxDecoration(color: Brand.muted.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
+        child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+      ),
+    ]);
   }
 }
 

@@ -1,4 +1,4 @@
-﻿@model LetterFormViewModel
+@model LetterFormViewModel
 @using MektupApp.Web.Controllers
 @using MektupApp.Web.Infrastructure
 @inject MektupApp.Application.Letters.LetterColorService LetterColors
@@ -610,7 +610,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="modal-title h5" id="draftModalTitle">📝 Yarım kalmış @(draftCount == 1 ? "bir taslağınız" : $"{draftCount} taslağınız") var</h2>
+                    <h2 class="modal-title h5" id="draftModalTitle">📝 Yarım kalmış @(draftCount == 1 ? "bir mektubunuz" : $"{draftCount} mektubunuz") var</h2>
                 </div>
                 <div class="modal-body">
                     Daha önce yazmaya başladığınız @(draftCount == 1 ? "mektup" : "mektuplar") <strong>Mektuplarım</strong> sayfasında taslak olarak duruyor.
