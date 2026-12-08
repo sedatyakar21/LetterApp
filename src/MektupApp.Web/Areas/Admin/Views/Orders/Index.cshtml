@@ -86,7 +86,7 @@
                             {
                                 <td><input type="checkbox" class="form-check-input row-check" name="ids" value="@o.Id" aria-label="Seç: @o.RecipientName" /></td>
                             }
-                            <td class="font-monospace small text-nowrap"><a asp-action="Details" asp-route-id="@o.Id" class="text-reset">#@OrderNumber.Format(o.Id)</a></td>
+                            <td class="font-monospace small text-nowrap"><a asp-action="Details" asp-route-id="@o.Id" class="text-reset">#@o.OrderNo</a></td>
                             <td><partial name="_StatusBadge" model="o.Status" /></td>
                             <td>
                                 <a asp-action="Details" asp-route-id="@o.Id" class="fw-semibold">@o.RecipientName</a>

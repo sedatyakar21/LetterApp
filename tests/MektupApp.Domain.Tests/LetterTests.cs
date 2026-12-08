@@ -83,6 +83,22 @@ public class LetterTests
     }
 
     [Fact]
+    public void Order_number_is_set_in_draft_and_fixed_after_payment()
+    {
+        var letter = NewDraft();
+        Assert.Equal(OrderNumber.Legacy(letter.Id), letter.OrderNo); // servis vermeden önce de boş değil
+
+        letter.AssignOrderNo("sy548640");
+        Assert.Equal("SY548640", letter.OrderNo);
+        Assert.Throws<DomainException>(() => letter.AssignOrderNo("SY-54"));
+        Assert.Throws<DomainException>(() => letter.AssignOrderNo("SY5486401"));
+
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        Assert.Throws<DomainException>(() => letter.AssignOrderNo("AB123456"));
+        Assert.Equal("SY548640", letter.OrderNo);
+    }
+
+    [Fact]
     public void Invoice_can_only_be_attached_to_a_paid_order()
     {
         var letter = NewDraft();

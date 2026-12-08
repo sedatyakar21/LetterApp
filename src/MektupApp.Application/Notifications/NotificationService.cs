@@ -273,7 +273,7 @@ public sealed class AdminNotificationHandlers(
         var method = bankTransfer ? "Havale / EFT"
             : amount == 0 ? "MektupPuan / kampanya (ücretsiz)"
             : letter.PaymentMethod == PaymentMethod.Mobile ? "Mobil ödeme" : "Kredi / banka kartı";
-        await EnqueueAsync(templates.AdminNewOrder(OrderNumber.Format(letter.Id), customer?.FullName ?? "—",
+        await EnqueueAsync(templates.AdminNewOrder(letter.OrderNo, customer?.FullName ?? "—",
             letter.Recipient.FullName, letter.Recipient.Address.City, amount, method, bankTransfer, letter.Id), ct);
     }
 

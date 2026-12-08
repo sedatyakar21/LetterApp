@@ -117,6 +117,8 @@ public sealed record LetterDetailsDto(
     /// <summary>Yönetimin eklediği faturalar.</summary>
     public IReadOnlyList<LetterInvoiceDto> Invoices { get; init; } = [];
     public bool CanAttachInvoice { get; init; }
+    /// <summary>Müşteriye gösterilen sipariş no (ör. "SY548640"; ekranda "#" ile).</summary>
+    public string OrderNo { get; init; } = string.Empty;
     /// <summary>Biçimli metin (kalın / italik / renk); biçim yoksa null.</summary>
     public string? FormattedContent { get; init; }
     /// <summary>Gösterim için güvenli HTML (biçimli metin ya da kodlanmış düz metin).</summary>
@@ -146,7 +148,8 @@ public sealed record LetterDetailsDto(
         WrittenOn = l.WrittenOn,
         Documents = l.Documents.Select(d => new LetterDocumentDto(d.Id, d.OriginalFileName, d.IsPdf, d.PageCount)).ToList(),
         Invoices = l.Invoices.Select(i => new LetterInvoiceDto(i.Id, i.OriginalFileName, i.IsPdf, i.AddedAt, i.Format)).ToList(),
-        CanAttachInvoice = l.CanAttachInvoice
+        CanAttachInvoice = l.CanAttachInvoice,
+        OrderNo = l.OrderNo
     };
 }
 

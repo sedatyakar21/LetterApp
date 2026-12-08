@@ -1,4 +1,4 @@
-﻿@model IReadOnlyList<LetterDetailsDto>
+@model IReadOnlyList<LetterDetailsDto>
 @inject MektupApp.Application.Letters.LetterColorService LetterColors
 @{
     var palette = await LetterColors.CatalogAsync();
@@ -6,7 +6,7 @@
     Layout = null;
     var single = Model.Count == 1;
     var title = single ? $"Yazdır — {Model[0].RecipientName}" : $"Yazdır — {Model.Count} sipariş";
-    string OrderNo(LetterDetailsDto l) => "#" + OrderNumber.Format(l.Id);
+    string OrderNo(LetterDetailsDto l) => "#" + l.OrderNo;
     var weights = (Dictionary<Guid, WeightEstimate>)ViewBag.Weights;
     var carrierEnabled = ViewBag.CarrierEnabled is true;
     string G(decimal grams) => grams.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + " g";

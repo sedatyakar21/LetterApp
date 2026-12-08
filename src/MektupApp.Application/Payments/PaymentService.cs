@@ -311,7 +311,7 @@ public sealed class PaymentService(
         if (payment is not { IsPending: true, IsBankTransfer: true }) return null;
         var bank = await bankTransfers.GetAsync(ct) ?? BankTransferSettings.CreateDefault();
         return new BankTransferInstructionsDto(bank.BankName, bank.AccountHolder, bank.IbanDisplay, payment.Amount,
-            OrderNumber.Format(letter.Id), bank.Note, payment.CreatedAt.AddDays(bank.ValidDays), payment.BankTransferDiscount);
+            letter.OrderNo, bank.Note, payment.CreatedAt.AddDays(bank.ValidDays), payment.BankTransferDiscount);
     }
 
     private async Task<(Payment Payment, Letter Letter)> LoadPendingBankTransferAsync(Guid letterId, CancellationToken ct)

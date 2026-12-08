@@ -11,7 +11,7 @@
     <h1 class="h4 mb-0 mt-1">@l.RecipientName <partial name="_StatusBadge" model="l.Status" /></h1>
     <div class="small">
         <span class="text-muted">Sipariş No:</span>
-        <a asp-controller="Orders" asp-action="Details" asp-route-id="@l.Id" class="font-monospace fw-semibold">#@OrderNumber.Format(l.Id)</a>
+        <a asp-controller="Orders" asp-action="Details" asp-route-id="@l.Id" class="font-monospace fw-semibold">#@l.OrderNo</a>
     </div>
 </div>
 

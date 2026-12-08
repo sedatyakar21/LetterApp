@@ -35,7 +35,8 @@ public sealed record AdminLetterRowDto(
     int DocumentCount,
     string? TrackingCode,
     DateTime? PaidAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string OrderNo);
 
 public sealed record DailyStatDto(DateOnly Day, int Orders, decimal Revenue);
 

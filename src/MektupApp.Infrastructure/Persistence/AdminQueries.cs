@@ -119,14 +119,14 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
         {
             var q = c.Query.Trim();
             var code = q.ToUpperInvariant().Replace(" ", "");
-            // Sipariş no (#04F731B2): kimliğin metin halinin başıyla eşleşir.
+            // Sipariş no (#SY548640; eski siparişlerde #04F731B2): başıyla eşleşir.
             var orderNo = OrderNumber.AsSearchPrefix(q);
             query = query.Where(l =>
                 l.Recipient.FullName.Contains(q) ||
                 l.SenderName.Contains(q) ||
                 l.Recipient.Address.City.Contains(q) ||
                 l.TrackingCode == code ||
-                (orderNo != null && l.Id.ToString().StartsWith(orderNo)));
+                (orderNo != null && l.OrderNo.StartsWith(orderNo)));
         }
 
         // Operasyon kuyruklarında en eski ödeme önce (ilk giren ilk çıkar); diğerlerinde en yeni önce.
@@ -190,7 +190,8 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             db.Set<LetterDocument>().Count(d => d.LetterId == l.Id),
             l.TrackingCode,
             l.PaidAt,
-            l.UpdatedAt));
+            l.UpdatedAt,
+            l.OrderNo));
 
     private async Task<List<CustomerRowDto>> ToCustomerRows(IQueryable<Customer> query, CancellationToken ct)
     {

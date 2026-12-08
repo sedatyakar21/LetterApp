@@ -9,5 +9,9 @@ public interface ILetterRepository
     Task<IReadOnlyList<Letter>> ListByStatusAsync(IEnumerable<LetterStatus> statuses, CancellationToken ct = default);
     /// <summary>Taşıyıcıdan güncellenmesi gereken kargodaki mektuplar (en eski kontrol edilen önce).</summary>
     Task<IReadOnlyList<Letter>> ListForCarrierSyncAsync(string carrier, DateTime checkedBefore, int maxCount, CancellationToken ct = default);
+    /// <summary>Bu sipariş numarası başka bir mektupta (silinmiş olanlar dahil) kullanılıyor mu?</summary>
+    Task<bool> OrderNoExistsAsync(string orderNo, CancellationToken ct = default);
+    /// <summary>Verilen mektupların sipariş numaraları (kimliğe göre).</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetOrderNumbersAsync(IReadOnlyCollection<Guid> letterIds, CancellationToken ct = default);
     void Add(Letter letter);
 }

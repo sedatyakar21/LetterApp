@@ -16,7 +16,8 @@ public sealed class LetterService(
     CheckoutCalculator checkout,
     IFileStorage fileStorage,
     IUnitOfWork unitOfWork,
-    ILetterColorRepository colors)
+    ILetterColorRepository colors,
+    MektupApp.Domain.Customers.ICustomerRepository customers)
 {
     private static readonly HashSet<string> AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     public const long MaxPhotoBytes = 5 * 1024 * 1024;
@@ -72,6 +73,7 @@ public sealed class LetterService(
         else
         {
             letter = Letter.CreateDraft(cmd.CustomerId, cmd.SenderName, senderAddress, recipient);
+            letter.AssignOrderNo(await NewOrderNoAsync(cmd.CustomerId, ct));
             letters.Add(letter);
         }
 
@@ -89,6 +91,18 @@ public sealed class LetterService(
 
         await unitOfWork.SaveChangesAsync(ct);
         return letter.Id;
+    }
+
+    /// <summary>Müşterinin ad soyad baş harfleri + 6 rastgele rakam; kullanılmış bir numara denk gelirse yenisi çekilir.</summary>
+    private async Task<string> NewOrderNoAsync(Guid customerId, CancellationToken ct)
+    {
+        var name = (await customers.GetAsync(customerId, ct))?.FullName;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var no = OrderNumber.Generate(name);
+            if (!await letters.OrderNoExistsAsync(no, ct)) return no;
+        }
+        throw new AppException("Sipariş numarası oluşturulamadı. Lütfen tekrar deneyin.");
     }
 
     /// <summary>Seçilen koku aktif olmalı; mektupta zaten seçili koku sonradan pasife alındıysa seçim korunur.</summary>

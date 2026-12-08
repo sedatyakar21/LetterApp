@@ -25,6 +25,11 @@ public sealed class Letter : AggregateRoot
     private Letter() { } // EF Core
 
     public Guid CustomerId { get; private set; }
+    /// <summary>
+    /// Müşteriye gösterilen, havale açıklamasına yazılan benzersiz sipariş no (ör. "SY548640"; bkz. <see cref="OrderNumber"/>).
+    /// Taslak oluşurken kimlikten geçici olarak türetilir; servis müşterinin adıyla benzersiz numarayı <see cref="AssignOrderNo"/> ile verir.
+    /// </summary>
+    public string OrderNo { get; private set; } = string.Empty;
     public string SenderName { get; private set; } = string.Empty;
     public PostalAddress SenderAddress { get; private set; } = null!;
     public Recipient Recipient { get; private set; } = null!;
@@ -102,8 +107,19 @@ public sealed class Letter : AggregateRoot
             CreatedAt = now,
             UpdatedAt = now
         };
+        letter.OrderNo = OrderNumber.Legacy(letter.Id);
         letter.AddHistory(LetterStatus.Draft, "Taslak oluşturuldu.");
         return letter;
+    }
+
+    /// <summary>Sipariş numarasını verir; yalnızca taslakta (müşteri numarayı henüz havale açıklamasına yazmamışken).</summary>
+    public void AssignOrderNo(string orderNo)
+    {
+        if (Status != LetterStatus.Draft) throw new DomainException("Sipariş numarası yalnızca taslakta değiştirilebilir.");
+        var no = (orderNo ?? string.Empty).Trim().ToUpperInvariant();
+        if (no.Length is < 4 or > OrderNumber.MaxLength || !no.All(char.IsAsciiLetterOrDigit))
+            throw new DomainException("Sipariş numarası geçersiz.");
+        OrderNo = no;
     }
 
     // ---------- Taslak düzenleme ----------

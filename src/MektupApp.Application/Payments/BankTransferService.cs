@@ -14,13 +14,17 @@ public sealed record PendingBankTransferDto(Guid LetterId, string OrderNumber, d
     DateTime CreatedAt, DateTime DueAt);
 
 /// <summary>Havale / EFT ayarları (yönetim paneli): açık / kapalı, indirim oranı, banka hesabı ve bekleme süresi.</summary>
-public sealed class BankTransferService(IBankTransferSettingsRepository settings, IPaymentRepository payments, IUnitOfWork unitOfWork)
+public sealed class BankTransferService(IBankTransferSettingsRepository settings, IPaymentRepository payments, IUnitOfWork unitOfWork,
+    MektupApp.Domain.Letters.ILetterRepository letters)
 {
     public async Task<IReadOnlyList<PendingBankTransferDto>> ListPendingAsync(CancellationToken ct = default)
     {
         var s = await LoadAsync(ct);
-        return (await payments.ListPendingBankTransfersAsync(ct))
-            .Select(p => new PendingBankTransferDto(p.LetterId, MektupApp.Domain.Letters.OrderNumber.Format(p.LetterId),
+        var pending = await payments.ListPendingBankTransfersAsync(ct);
+        var orderNos = await letters.GetOrderNumbersAsync(pending.Select(p => p.LetterId).ToList(), ct);
+        return pending
+            .Select(p => new PendingBankTransferDto(p.LetterId,
+                orderNos.TryGetValue(p.LetterId, out var no) ? no : MektupApp.Domain.Letters.OrderNumber.Legacy(p.LetterId),
                 p.Amount, p.BankTransferDiscount, p.CreatedAt, p.CreatedAt.AddDays(s.ValidDays)))
             .ToList();
     }

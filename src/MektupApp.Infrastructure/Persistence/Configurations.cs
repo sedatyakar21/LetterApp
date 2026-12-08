@@ -27,6 +27,8 @@ internal sealed class LetterConfiguration : IEntityTypeConfiguration<Letter>
         });
         b.Property(l => l.PaymentMethod).HasConversion<string>().HasMaxLength(20);
         b.Property(l => l.PaidAmount).HasPrecision(10, 2);
+        b.Property(l => l.OrderNo).HasMaxLength(OrderNumber.MaxLength).IsUnicode(false).IsRequired();
+        b.HasIndex(l => l.OrderNo).IsUnique();
         b.Property(l => l.TrackingCode).HasMaxLength(13);
         b.HasIndex(l => l.TrackingCode);
         b.HasIndex(l => l.PaidAt);

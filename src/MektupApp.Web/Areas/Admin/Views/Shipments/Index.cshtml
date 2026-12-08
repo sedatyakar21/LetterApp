@@ -91,7 +91,7 @@
                 {
                     <tr>
                         <td class="font-monospace small text-nowrap">
-                            <a asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id" class="text-reset">#@OrderNumber.Format(o.Id)</a>
+                            <a asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id" class="text-reset">#@o.OrderNo</a>
                         </td>
                         <td>
                             <a asp-action="Edit" asp-route-id="@o.Id" class="fw-semibold">@o.RecipientName</a>

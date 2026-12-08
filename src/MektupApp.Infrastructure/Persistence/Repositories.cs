@@ -40,6 +40,19 @@ internal sealed class LetterRepository(AppDbContext db) : ILetterRepository
             .Take(maxCount)
             .ToListAsync(ct);
 
+    public Task<bool> OrderNoExistsAsync(string orderNo, CancellationToken ct = default) =>
+        db.Letters.IgnoreQueryFilters().AnyAsync(l => l.OrderNo == orderNo, ct);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetOrderNumbersAsync(IReadOnlyCollection<Guid> letterIds, CancellationToken ct = default)
+    {
+        if (letterIds.Count == 0) return new Dictionary<Guid, string>();
+        var ids = letterIds.Distinct().ToList();
+        return await db.Letters.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => ids.Contains(l.Id))
+            .Select(l => new { l.Id, l.OrderNo })
+            .ToDictionaryAsync(x => x.Id, x => x.OrderNo, ct);
+    }
+
     public void Add(Letter letter) => db.Letters.Add(letter);
 }
 

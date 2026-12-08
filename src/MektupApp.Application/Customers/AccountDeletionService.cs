@@ -109,7 +109,7 @@ public sealed class AccountDeletionService(
         await customers.GetAsync(customerId, ct) is { IsActive: true } c ? c : throw new AppException("Üyelik bulunamadı.");
 
     private static List<string> ActiveOrders(IEnumerable<Letter> letters) =>
-        letters.Where(l => l.HasActiveOrder).Select(l => OrderNumber.Format(l.Id)).ToList();
+        letters.Where(l => l.HasActiveOrder).Select(l => l.OrderNo).ToList();
 
     private static bool IsConfirmWord(string? word) =>
         (word ?? "").Trim().Replace('ı', 'i').Replace('İ', 'i').ToLowerInvariant() == "sil";
