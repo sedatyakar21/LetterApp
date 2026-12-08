@@ -148,5 +148,29 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         return BackWith("Sipariş iptal edildi; ödeme yapıldıysa iade bildirimi gönderildi.", DetailsUrl(id));
     }
 
+    /// <summary>Siparişe fatura yükler; müşteri mektup detayında görür.</summary>
+    [HttpPost]
+    [RequestSizeLimit(FulfillmentService.MaxInvoiceBytes + 1024 * 1024)]
+    public async Task<IActionResult> AddInvoice(Guid id, IFormFile? invoice, CancellationToken ct)
+    {
+        if (invoice is null || invoice.Length == 0) throw new AppException("Lütfen bir fatura dosyası seçin.");
+        await using (var stream = invoice.OpenReadStream())
+            await fulfillment.AddInvoiceAsync(id, stream, invoice.FileName, invoice.Length, ct);
+        return BackWith("Fatura eklendi; müşteri mektup detayında görebilir. Uygulamayı kullanıyorsa anlık bildirim gönderildi.", DetailsUrl(id) + "#faturalar");
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RemoveInvoice(Guid id, Guid invoiceId, CancellationToken ct)
+    {
+        await fulfillment.RemoveInvoiceAsync(id, invoiceId, ct);
+        return BackWith("Fatura silindi.", DetailsUrl(id) + "#faturalar");
+    }
+
+    public async Task<IActionResult> Invoice(Guid id, Guid invoiceId, [FromServices] LetterService letters, CancellationToken ct)
+    {
+        var file = await letters.OpenInvoiceAsync(id, invoiceId, Guid.Empty, isAdmin: true, ct);
+        return file is null ? NotFound() : MektupApp.Web.Infrastructure.InvoiceFiles.Serve(this, file.Value.Stream, file.Value.FileName);
+    }
+
     private string DetailsUrl(Guid id) => Url.Action(nameof(Details), new { id })!;
 }

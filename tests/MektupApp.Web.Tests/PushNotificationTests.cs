@@ -165,6 +165,37 @@ public class PushNotificationTests
     }
 
     [Fact]
+    public async Task Invoice_added_sends_only_push_that_opens_the_letter()
+    {
+        var (service, store, customer, devices) = Notifications();
+        devices.Add(PushDevice.Register(customer.Id, "tok-a", PushPlatform.Android, null));
+        // Yönetici SMS / e-posta işaretlemiş olsa bile bu tür yalnızca anlık bildirimle gider (metni yok).
+        store.Settings.Update(NotificationSettings.DefaultSms | NotificationType.InvoiceAdded,
+            NotificationSettings.DefaultEmail | NotificationType.InvoiceAdded);
+        var letterId = Guid.NewGuid();
+
+        await service.EnqueueAsync(customer.Id, Templates.InvoiceAdded("Mehmet Kaya", letterId));
+
+        var push = Assert.Single(store.Added);
+        Assert.Equal(NotificationChannel.Push, push.Channel);
+        Assert.Equal(NotificationType.InvoiceAdded, push.Type);
+        Assert.Contains("Faturanız hazır", push.Subject);
+        Assert.Contains("Mehmet Kaya", push.Body);
+        var data = JsonSerializer.Deserialize<Dictionary<string, string>>(push.PushData!)!;
+        Assert.Equal("letter", data["screen"]);
+        Assert.Equal(letterId.ToString(), data["letterId"]);
+    }
+
+    [Fact]
+    public void Invoice_push_is_on_by_default()
+    {
+        var s = NotificationSettings.CreateDefault();
+        Assert.True(s.IsEnabled(NotificationChannel.Push, NotificationType.InvoiceAdded));
+        Assert.False(s.IsEnabled(NotificationChannel.Sms, NotificationType.InvoiceAdded));
+        Assert.False(s.IsEnabled(NotificationChannel.Email, NotificationType.InvoiceAdded));
+    }
+
+    [Fact]
     public async Task Shipped_without_letter_opens_tracking_screen()
     {
         var (service, store, customer, devices) = Notifications();

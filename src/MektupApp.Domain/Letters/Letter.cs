@@ -18,6 +18,9 @@ public sealed class Letter : AggregateRoot
     private readonly List<LetterPhoto> _photos = [];
     private readonly List<LetterDocument> _documents = [];
     private readonly List<LetterStatusChange> _history = [];
+    private readonly List<LetterInvoice> _invoices = [];
+
+    public const int MaxInvoices = 10;
 
     private Letter() { } // EF Core
 
@@ -70,6 +73,10 @@ public sealed class Letter : AggregateRoot
     /// <summary>Basılıp mektupla birlikte zarfa konan belgeler (dilekçe, vekaletname, okul belgesi vb.).</summary>
     public IReadOnlyCollection<LetterDocument> Documents => _documents.OrderBy(d => d.AddedAt).ToList().AsReadOnly();
     public IReadOnlyCollection<LetterStatusChange> History => _history.OrderBy(h => h.At).ToList().AsReadOnly();
+    /// <summary>Yönetimin siparişe eklediği faturalar (müşteri görüntüleyip indirebilir).</summary>
+    public IReadOnlyCollection<LetterInvoice> Invoices => _invoices.OrderBy(i => i.AddedAt).ToList().AsReadOnly();
+    /// <summary>Fatura yalnızca siparişe dönüşmüş (ödemesi alınmış) mektuba eklenebilir.</summary>
+    public bool CanAttachInvoice => Status is not (LetterStatus.Draft or LetterStatus.AwaitingPayment);
 
     public int PageCount => LetterPages.Count(Content);
     public bool IsEditable => Status == LetterStatus.Draft;
@@ -229,6 +236,31 @@ public sealed class Letter : AggregateRoot
         _documents.Remove(document);
         Touch();
         return document;
+    }
+
+    // ---------- Faturalar (yönetim) ----------
+
+    /// <summary>Siparişe fatura ekler. Mektup düzenlemesi değildir; ödeme / durum etkilenmez.</summary>
+    public LetterInvoice AddInvoice(string storageKey, string originalFileName)
+    {
+        if (!CanAttachInvoice)
+            throw new DomainException("Fatura yalnızca ödemesi alınmış siparişe eklenebilir.");
+        if (_invoices.Count >= MaxInvoices)
+            throw new DomainException($"Bir siparişe en fazla {MaxInvoices} fatura eklenebilir.");
+        var invoice = new LetterInvoice(Id, storageKey, originalFileName);
+        _invoices.Add(invoice);
+        Touch();
+        Raise(new LetterInvoiceAdded(Id, CustomerId, invoice.Id));
+        return invoice;
+    }
+
+    public LetterInvoice RemoveInvoice(Guid invoiceId)
+    {
+        var invoice = _invoices.FirstOrDefault(i => i.Id == invoiceId)
+                      ?? throw new DomainException("Fatura bulunamadı.");
+        _invoices.Remove(invoice);
+        Touch();
+        return invoice;
     }
 
     // ---------- Sipariş yaşam döngüsü ----------
@@ -579,6 +611,38 @@ public sealed class LetterDocument : Entity
     public int PageCount { get; private set; } = 1;
     public DateTime AddedAt { get; private set; }
     public bool IsPdf => OriginalFileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Siparişe eklenmiş fatura (PDF veya görsel). Yasal saklama gereği hesap silinse de kalır.
+/// Sadece Letter aggregate'i üzerinden yönetilir.
+/// </summary>
+public sealed class LetterInvoice : Entity
+{
+    private LetterInvoice() { } // EF Core
+
+    internal LetterInvoice(Guid letterId, string storageKey, string originalFileName)
+    {
+        LetterId = letterId;
+        StorageKey = Guard.Required(storageKey, "Dosya anahtarı", 300);
+        OriginalFileName = Guard.Required(originalFileName, "Dosya adı", 255);
+        AddedAt = DateTime.UtcNow;
+    }
+
+    public Guid LetterId { get; private set; }
+    public string StorageKey { get; private set; } = string.Empty;
+    public string OriginalFileName { get; private set; } = string.Empty;
+    public DateTime AddedAt { get; private set; }
+    public bool IsPdf => OriginalFileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Dosya biçimi (ekranda gösterilir): PDF, HTML, XML ya da Görsel.</summary>
+    public string Format => Path.GetExtension(OriginalFileName).ToLowerInvariant() switch
+    {
+        ".pdf" => "PDF",
+        ".html" or ".htm" => "HTML",
+        ".xml" => "XML",
+        _ => "Görsel"
+    };
 }
 
 /// <summary>Takip ekranında gösterilen durum geçmişi kaydı.</summary>

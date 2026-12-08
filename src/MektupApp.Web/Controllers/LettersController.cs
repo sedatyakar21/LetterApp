@@ -207,6 +207,13 @@ public class LettersController(LetterService letters, AccountService accounts, P
         return File(file.Value.Stream, contentType ?? "application/octet-stream");
     }
 
+    [HttpGet("mektup/{id:guid}/fatura/{invoiceId:guid}")]
+    public async Task<IActionResult> Invoice(Guid id, Guid invoiceId, CancellationToken ct)
+    {
+        var file = await letters.OpenInvoiceAsync(id, invoiceId, CustomerId, User.IsInRole("Admin"), ct);
+        return file is null ? NotFound() : MektupApp.Web.Infrastructure.InvoiceFiles.Serve(this, file.Value.Stream, file.Value.FileName);
+    }
+
     [HttpGet("mektup/{id:guid}/odeme")]
     public async Task<IActionResult> Checkout(Guid id, PaymentMethod method, bool usePoints,
         [FromQuery(Name = "kupon")] string? coupon, CancellationToken ct)

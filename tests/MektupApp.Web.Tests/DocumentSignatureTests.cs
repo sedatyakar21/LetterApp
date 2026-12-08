@@ -36,4 +36,25 @@ public class DocumentSignatureTests
         Assert.False(DocumentSignature.Matches(Png, ".docx"));                                      // izin verilmeyen tür
         Assert.False(DocumentSignature.Matches([], ".pdf"));
     }
+
+    [Theory]
+    [InlineData("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Invoice xmlns=\"urn:oasis\"></Invoice>", ".xml")]
+    [InlineData("﻿\r\n  <Invoice><ID>BMK1</ID></Invoice>", ".xml")]
+    [InlineData("<!DOCTYPE html><html><body><table></table></body></html>", ".html")]
+    [InlineData("<HTML><HEAD><meta charset=\"windows-1254\"></HEAD><BODY>e-Arşiv</BODY></HTML>", ".htm")]
+    public void Invoice_markup_is_accepted(string text, string ext) =>
+        Assert.True(DocumentSignature.MatchesMarkup(Encoding.UTF8.GetBytes(text), ext));
+
+    [Fact]
+    public void Invoice_markup_rejects_binary_or_wrong_content()
+    {
+        Assert.False(DocumentSignature.MatchesMarkup(Pdf, ".xml"));                                            // PDF'in adı .xml
+        Assert.False(DocumentSignature.MatchesMarkup(Png, ".html"));                                           // ikili dosya
+        Assert.False(DocumentSignature.MatchesMarkup(Encoding.ASCII.GetBytes("merhaba"), ".html"));            // düz metin
+        Assert.False(DocumentSignature.MatchesMarkup(Encoding.ASCII.GetBytes("<?xml version=\"1.0\"?>"), ".html"));
+        Assert.False(DocumentSignature.MatchesMarkup(Encoding.ASCII.GetBytes("<html></html>"), ".pdf"));       // başka uzantı
+        Assert.False(DocumentSignature.MatchesMarkup([], ".xml"));
+        // Müşteri belgelerinde HTML / XML hâlâ kabul edilmez.
+        Assert.False(DocumentSignature.Matches(Encoding.ASCII.GetBytes("<html></html>"), ".html"));
+    }
 }

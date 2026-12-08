@@ -64,8 +64,15 @@
                     {
                         <tr>
                             <td>@t.DisplayName()</td>
-                            <td class="text-center"><input class="form-check-input" type="checkbox" name="sms" value="@((int)t)" aria-label="@t.DisplayName() SMS" @(s.SmsTypes.HasFlag(t) ? "checked" : "") /></td>
-                            <td class="text-center"><input class="form-check-input" type="checkbox" name="email" value="@((int)t)" aria-label="@t.DisplayName() e-posta" @(s.EmailTypes.HasFlag(t) ? "checked" : "") /></td>
+                            @if ((NotificationSettings.PushOnlyTypes & t) != 0)
+                            {
+                                <td class="text-center text-muted" colspan="2" title="Bu olay yalnızca mobil uygulamaya anlık bildirimle gönderilir.">— yalnızca anlık —</td>
+                            }
+                            else
+                            {
+                                <td class="text-center"><input class="form-check-input" type="checkbox" name="sms" value="@((int)t)" aria-label="@t.DisplayName() SMS" @(s.SmsTypes.HasFlag(t) ? "checked" : "") /></td>
+                                <td class="text-center"><input class="form-check-input" type="checkbox" name="email" value="@((int)t)" aria-label="@t.DisplayName() e-posta" @(s.EmailTypes.HasFlag(t) ? "checked" : "") /></td>
+                            }
                             <td class="text-center">
                                 @if (NotificationsController.PushTypes.Contains(t))
                                 {

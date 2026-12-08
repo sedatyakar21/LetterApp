@@ -61,6 +61,12 @@ public sealed record LetterSummaryDto(
 
 public sealed record LetterPhotoDto(Guid Id, string OriginalFileName);
 
+/// <param name="Format">PDF, HTML, XML ya da Görsel.</param>
+public sealed record LetterInvoiceDto(Guid Id, string FileName, bool IsPdf, DateTime AddedAt, string Format = "PDF")
+{
+    public string Icon => Format switch { "PDF" => "📄", "Görsel" => "🖼️", _ => "🧾" };
+}
+
 public sealed record LetterDocumentDto(Guid Id, string OriginalFileName, bool IsPdf, int PageCount = 1);
 
 public sealed record StatusChangeDto(LetterStatus Status, string Note, DateTime At);
@@ -108,6 +114,9 @@ public sealed record LetterDetailsDto(
     public string? RecipientNote { get; init; }
     /// <summary>Basılıp zarfa konan belgeler.</summary>
     public IReadOnlyList<LetterDocumentDto> Documents { get; init; } = [];
+    /// <summary>Yönetimin eklediği faturalar.</summary>
+    public IReadOnlyList<LetterInvoiceDto> Invoices { get; init; } = [];
+    public bool CanAttachInvoice { get; init; }
     /// <summary>Biçimli metin (kalın / italik / renk); biçim yoksa null.</summary>
     public string? FormattedContent { get; init; }
     /// <summary>Gösterim için güvenli HTML (biçimli metin ya da kodlanmış düz metin).</summary>
@@ -135,7 +144,9 @@ public sealed record LetterDetailsDto(
         FormattedContent = l.FormattedContent,
         DateOnEnvelope = l.DateOnEnvelope,
         WrittenOn = l.WrittenOn,
-        Documents = l.Documents.Select(d => new LetterDocumentDto(d.Id, d.OriginalFileName, d.IsPdf, d.PageCount)).ToList()
+        Documents = l.Documents.Select(d => new LetterDocumentDto(d.Id, d.OriginalFileName, d.IsPdf, d.PageCount)).ToList(),
+        Invoices = l.Invoices.Select(i => new LetterInvoiceDto(i.Id, i.OriginalFileName, i.IsPdf, i.AddedAt, i.Format)).ToList(),
+        CanAttachInvoice = l.CanAttachInvoice
     };
 }
 

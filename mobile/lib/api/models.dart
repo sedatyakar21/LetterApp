@@ -351,6 +351,23 @@ class LetterDocument {
   final int pageCount;
 }
 
+/// Siparişe yönetimin eklediği fatura (PDF / görsel).
+class LetterInvoice {
+  LetterInvoice.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        fileName = j['fileName'] as String,
+        isPdf = j['isPdf'] as bool,
+        url = j['url'] as String,
+        addedAt = _dt(j['addedAt']),
+        format = j['format'] as String? ?? ((j['isPdf'] as bool) ? 'PDF' : 'Görsel');
+  final String id, fileName, url;
+  final bool isPdf;
+  final DateTime addedAt;
+
+  /// PDF, HTML, XML ya da Görsel.
+  final String format;
+}
+
 class MyReview {
   MyReview.fromJson(Map<String, dynamic> j)
       : rating = j['rating'] as int,
@@ -459,6 +476,8 @@ class Letter {
         recipientWard = j['recipientWard'] as String?,
         recipientNote = j['recipientNote'] as String?,
         documents = j['documents'] == null ? const [] : _list(j['documents'], LetterDocument.fromJson),
+        invoices = j['invoices'] == null ? const [] : _list(j['invoices'], LetterInvoice.fromJson),
+        invoicePending = j['invoicePending'] as bool? ?? false,
         dateOnEnvelope = j['dateOnEnvelope'] as bool? ?? false,
         writtenOn = DateTime.tryParse(j['writtenOn'] as String? ?? '');
 
@@ -470,6 +489,12 @@ class Letter {
 
   /// Basılıp zarfa konan belgeler.
   final List<LetterDocument> documents;
+
+  /// Siparişin faturaları (yönetim ekler).
+  final List<LetterInvoice> invoices;
+
+  /// Sipariş verildi, fatura henüz eklenmedi.
+  final bool invoicePending;
 
   /// Cezaevi alıcısının baba adı / koğuşu; [recipientNote] zarfta yazan hali ("Baba adı: Ali · Koğuş: B-12").
   final String? recipientFatherName, recipientWard, recipientNote;

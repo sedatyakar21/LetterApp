@@ -297,8 +297,12 @@ public sealed class NotificationEventHandlers(
     IDomainEventHandler<LetterPaid>,
     IDomainEventHandler<LetterShipped>,
     IDomainEventHandler<LetterDelivered>,
-    IDomainEventHandler<LetterCancelledAfterPayment>
+    IDomainEventHandler<LetterCancelledAfterPayment>,
+    IDomainEventHandler<LetterInvoiceAdded>
 {
+    public Task HandleAsync(LetterInvoiceAdded e, CancellationToken ct) =>
+        WithLetterAsync(e.LetterId, e.CustomerId, (_, letter) => templates.InvoiceAdded(letter.Recipient.FullName, letter.Id), ct);
+
     public async Task HandleAsync(CustomerRegistered e, CancellationToken ct)
     {
         var c = await customers.GetAsync(e.CustomerId, ct);

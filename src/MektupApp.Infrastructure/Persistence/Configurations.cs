@@ -91,6 +91,9 @@ internal sealed class LetterConfiguration : IEntityTypeConfiguration<Letter>
 
         b.HasMany(l => l.History).WithOne().HasForeignKey(h => h.LetterId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(l => l.History).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+
+        b.HasMany(l => l.Invoices).WithOne().HasForeignKey(i => i.LetterId).OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(l => l.Invoices).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
     }
 }
 
@@ -180,6 +183,20 @@ internal sealed class LetterDocumentConfiguration : IEntityTypeConfiguration<Let
         b.Property(d => d.StorageKey).HasMaxLength(300).IsRequired();
         b.Property(d => d.OriginalFileName).HasMaxLength(255).IsRequired();
         b.Ignore(d => d.IsPdf);
+    }
+}
+
+internal sealed class LetterInvoiceConfiguration : IEntityTypeConfiguration<LetterInvoice>
+{
+    public void Configure(EntityTypeBuilder<LetterInvoice> b)
+    {
+        b.ToTable("LetterInvoices");
+        b.HasKey(i => i.Id);
+        b.Property(i => i.Id).ValueGeneratedNever();
+        b.Property(i => i.StorageKey).HasMaxLength(300).IsRequired();
+        b.Property(i => i.OriginalFileName).HasMaxLength(255).IsRequired();
+        b.Ignore(i => i.IsPdf);
+        b.Ignore(i => i.Format);
     }
 }
 

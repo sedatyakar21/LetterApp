@@ -1046,6 +1046,34 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.ToTable("LetterDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Letters.LetterInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("LetterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LetterId");
+
+                    b.ToTable("LetterInvoices", (string)null);
+                });
+
             modelBuilder.Entity("MektupApp.Domain.Letters.LetterPhoto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2133,6 +2161,15 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Letters.LetterInvoice", b =>
+                {
+                    b.HasOne("MektupApp.Domain.Letters.Letter", null)
+                        .WithMany("Invoices")
+                        .HasForeignKey("LetterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MektupApp.Domain.Letters.LetterPhoto", b =>
                 {
                     b.HasOne("MektupApp.Domain.Letters.Letter", null)
@@ -2197,6 +2234,8 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("History");
+
+                    b.Navigation("Invoices");
 
                     b.Navigation("Photos");
                 });

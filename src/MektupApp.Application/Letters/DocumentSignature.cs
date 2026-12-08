@@ -18,4 +18,25 @@ public static class DocumentSignature
         ".jpg" or ".jpeg" => content.StartsWith(Jpeg),
         _ => false
     };
+
+    /// <summary>
+    /// Fatura için HTML / XML: metin dosyası olmalı (NUL baytı yok) ve (BOM ve boşluklardan sonra) "&lt;" ile başlamalı.
+    /// XML ayrıca bir XML bildirimi ya da kök öğe, HTML ise bir HTML etiketi içermelidir.
+    /// </summary>
+    public static bool MatchesMarkup(ReadOnlySpan<byte> content, string extension)
+    {
+        if (content.IsEmpty || content.IndexOf((byte)0) >= 0) return false;
+        var start = content.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? content[3..] : content;
+        var i = 0;
+        while (i < start.Length && start[i] is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n') i++;
+        if (i >= start.Length || start[i] != (byte)'<') return false;
+
+        var head = System.Text.Encoding.Latin1.GetString(start[i..Math.Min(start.Length, i + 4096)]).ToLowerInvariant();
+        return extension.ToLowerInvariant() switch
+        {
+            ".xml" => head.StartsWith("<?xml") || char.IsLetter(head.ElementAtOrDefault(1)),
+            ".html" or ".htm" => head.Contains("<html") || head.StartsWith("<!doctype html") || head.Contains("<body") || head.Contains("<table"),
+            _ => false
+        };
+    }
 }

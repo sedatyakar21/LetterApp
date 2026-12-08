@@ -80,6 +80,14 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
                 : $"{recipientName} adlı alıcıya mektubunuz iptal edildi.",
             letterId is null ? "letters" : "letter", letterId) };
 
+    /// <summary>Siparişe fatura eklendi: yalnızca anlık bildirim (dokununca mektup detayı açılır).</summary>
+    public NotificationContent InvoiceAdded(string recipientName, Guid letterId) =>
+        new(NotificationType.InvoiceAdded, "", "", "", "")
+        {
+            Push = Push(NotificationType.InvoiceAdded, "Faturanız hazır 🧾",
+                $"{recipientName} adlı alıcıya gönderdiğiniz mektubun faturası eklendi. Görüntülemek için dokunun.", "letter", letterId)
+        };
+
     public NotificationContent PointsEarned(string name, decimal points, decimal balance) => Email(NotificationType.PointsEarned, EmailTemplateKey.PointsEarned,
         new() { ["Ad"] = FirstName(name), ["Puan"] = points.ToString("N2", Tr), ["Bakiye"] = balance.ToString("N2", Tr) },
         $"{Site}/puanlarim",

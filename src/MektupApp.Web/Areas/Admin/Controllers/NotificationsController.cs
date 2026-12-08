@@ -108,7 +108,8 @@ public class NotificationsController(NotificationAdminService notifications, Pas
     public static readonly NotificationType[] Types =
     [
         NotificationType.Welcome, NotificationType.OrderPaid, NotificationType.LetterShipped, NotificationType.LetterDelivered,
-        NotificationType.OrderCancelled, NotificationType.PointsEarned, NotificationType.ReferralPointsEarned
+        NotificationType.OrderCancelled, NotificationType.PointsEarned, NotificationType.ReferralPointsEarned,
+        NotificationType.InvoiceAdded
     ];
 
     /// <summary>Anlık bildirim gönderilebilen türler (hoş geldiniz yok: cihaz kaydı girişten sonra yapılır).</summary>

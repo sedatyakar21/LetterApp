@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/models.dart';
 import '../../state/session.dart';
@@ -70,6 +71,37 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Fatura kısa süreli bir bağlantıyla telefonun tarayıcısında / PDF görüntüleyicisinde açılır.
+  Future<void> _openInvoice(LetterInvoice invoice) => _run(() async {
+        final url = await AppScope.read(context).api.invoiceLink(widget.letterId, invoice.id);
+        if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication) && mounted) {
+          showMessage(context, 'Fatura açılamadı. Lütfen tekrar deneyin.', error: true);
+        }
+      });
+
+  Widget _invoices(Letter l) => SectionCard(
+        title: l.invoices.length > 1 ? 'Faturalar' : 'Fatura',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (l.invoices.isEmpty)
+            Text('Faturanız hazırlanınca burada görünecek.', style: TextStyle(color: Brand.muted)),
+          for (final inv in l.invoices)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                  switch (inv.format) {
+                    'PDF' => Icons.picture_as_pdf_outlined,
+                    'Görsel' => Icons.image_outlined,
+                    _ => Icons.receipt_long_outlined,
+                  },
+                  color: Brand.navy),
+              title: Text(inv.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${inv.format} · ${dateText(inv.addedAt)} · görüntülemek için dokunun'),
+              trailing: const Icon(Icons.open_in_new, size: 20),
+              onTap: _busy ? null : () => _openInvoice(inv),
+            ),
+        ]),
+      );
 
   Future<void> _edit() async {
     final outcome = await Navigator.of(context)
@@ -422,6 +454,10 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
             if (l.pointsToEarn > 0) InfoRow('Kazanılacak puan', number(l.pointsToEarn)),
           ]),
         ),
+      ],
+      if (l.invoices.isNotEmpty || l.invoicePending) ...[
+        const SizedBox(height: 12),
+        _invoices(l),
       ],
       if (l.canReview || l.review != null) ...[
         const SizedBox(height: 12),

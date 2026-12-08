@@ -13,7 +13,9 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 /// Ödemeden sonra açılan mektup ekranı: dar telefon, tablet ve büyük yazı boyutunda taşma olmamalı.
-Map<String, dynamic> _letter(String status, {Map<String, dynamic>? pending, int photos = 0, bool editable = false}) => {
+Map<String, dynamic> _letter(String status,
+        {Map<String, dynamic>? pending, int photos = 0, bool editable = false, bool invoice = false}) =>
+    {
       'id': 'x',
       'senderName': 'Deniz Uzunsoyadlıgiller',
       'senderAddress': {'line': 'Yeni Mahalle Uzunca Cadde No:128 Daire 17', 'district': 'Silivri', 'city': 'İstanbul', 'postalCode': ''},
@@ -64,6 +66,11 @@ Map<String, dynamic> _letter(String status, {Map<String, dynamic>? pending, int 
       'documents': [
         {'id': 'd', 'fileName': 'cok-uzun-dosya-adi-olan-vekaletname-ve-dilekce-belgesi.pdf', 'isPdf': true, 'url': '/d', 'pageCount': 3}
       ],
+      'invoices': [
+        if (invoice)
+          {'id': 'f', 'fileName': 'BMK2026000000123-e-arsiv-fatura.pdf', 'isPdf': true, 'url': '/f', 'addedAt': '2026-12-02T09:00:00'}
+      ],
+      'invoicePending': !invoice && status == 'Paid',
     };
 
 Map<String, dynamic> _config() => {
@@ -114,7 +121,7 @@ void main() {
     ('7 fotoğraf', _letter('Paid', photos: 7)),
     ('30 fotoğraf', _letter('Paid', photos: 30)),
     ('taslak 7 fotoğraf', _letter('Draft', photos: 7, editable: true)),
-    ('ödendi', _letter('Paid')), ('havale bekliyor', _letter('AwaitingPayment', pending: bank, photos: 4))
+    ('ödendi', _letter('Paid')), ('faturalı', _letter('Delivered', invoice: true)), ('havale bekliyor', _letter('AwaitingPayment', pending: bank, photos: 4))
   ]) {
     for (final width in [280.0, 320.0, 390.0, 820.0]) {
       for (final scale in [1.0, 1.5, 2.0]) {
@@ -137,6 +144,10 @@ void main() {
           ));
           await tester.pumpAndSettle();
           expect(find.textContaining('Muhammed'), findsWidgets);
+          // Faturalı siparişte fatura listelenir; ödenmiş ama faturasızda "hazırlanınca görünecek" bilgisi çıkar.
+          // (Büyük yazıda kart ekranın altında kalır; tembel liste onu kurmaz.)
+          if (scale == 1.0 && (json['invoices'] as List).isNotEmpty) expect(find.textContaining('e-arsiv-fatura.pdf'), findsOneWidget);
+          if (scale == 1.0 && json['invoicePending'] == true) expect(find.textContaining('hazırlanınca burada görünecek'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }

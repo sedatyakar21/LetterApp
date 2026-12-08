@@ -17,4 +17,7 @@ public sealed record LetterShipped(
 
 public sealed record LetterDelivered(Guid LetterId, Guid CustomerId) : DomainEvent;
 
+/// <summary>Yönetim siparişe fatura ekledi (müşteriye anlık bildirim).</summary>
+public sealed record LetterInvoiceAdded(Guid LetterId, Guid CustomerId, Guid InvoiceId) : DomainEvent;
+
 public sealed record LetterCancelledAfterPayment(Guid LetterId, Guid CustomerId, decimal RefundAmount, decimal PointsUsed) : DomainEvent;

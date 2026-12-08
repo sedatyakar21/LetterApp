@@ -227,6 +227,18 @@ public sealed class LetterService(
         return stream is null ? null : (stream, document.OriginalFileName);
     }
 
+    /// <summary>Siparişin faturası: müşteri yalnızca kendi mektubununkini, yönetici hepsini açabilir.</summary>
+    public async Task<(Stream Stream, string FileName)?> OpenInvoiceAsync(Guid letterId, Guid invoiceId, Guid customerId, bool isAdmin, CancellationToken ct = default)
+    {
+        var letter = isAdmin
+            ? await letters.GetAsync(letterId, ct) ?? throw new AppException("Mektup bulunamadı.")
+            : await LoadOwnedAsync(letterId, customerId, ct);
+        var invoice = letter.Invoices.FirstOrDefault(i => i.Id == invoiceId);
+        if (invoice is null) return null;
+        var stream = await fileStorage.OpenAsync(invoice.StorageKey, ct);
+        return stream is null ? null : (stream, invoice.OriginalFileName);
+    }
+
     public async Task<QuoteDto> GetQuoteAsync(Guid letterId, Guid customerId, PaymentMethod method, bool usePoints,
         CancellationToken ct = default, string? couponCode = null,
         MektupApp.Domain.Campaigns.CheckoutChannel channel = MektupApp.Domain.Campaigns.CheckoutChannel.Web)

@@ -68,6 +68,22 @@
                             }
                         </li>
                     }
+                    @if (Model.Invoices.Count > 0)
+                    {
+                        <li class="list-group-item" id="fatura"><strong>Fatura@(Model.Invoices.Count > 1 ? "lar" : ""):</strong>
+                            @foreach (var inv in Model.Invoices)
+                            {
+                                <div>
+                                    <a target="_blank" rel="noopener" asp-action="Invoice" asp-route-id="@Model.Id" asp-route-invoiceId="@inv.Id">@inv.Icon @inv.FileName</a>
+                                    <span class="text-muted">· @inv.Format · @inv.AddedAt.ToTurkeyTime().ToString("dd.MM.yyyy")</span>
+                                </div>
+                            }
+                        </li>
+                    }
+                    else if (Model.CanAttachInvoice && Model.Status != LetterStatus.Cancelled)
+                    {
+                        <li class="list-group-item"><strong>Fatura:</strong> <span class="text-muted">Hazırlanınca burada görünecek.</span></li>
+                    }
                     @if (Model.PointsToEarn > 0 && Model.Status != LetterStatus.Cancelled)
                     {
                         <li class="list-group-item">

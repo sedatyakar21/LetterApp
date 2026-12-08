@@ -83,6 +83,45 @@ public class LetterTests
     }
 
     [Fact]
+    public void Invoice_can_only_be_attached_to_a_paid_order()
+    {
+        var letter = NewDraft();
+        Assert.False(letter.CanAttachInvoice);
+        Assert.Throws<DomainException>(() => letter.AddInvoice("f.pdf", "fatura.pdf"));
+
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        var invoice = letter.AddInvoice("f.pdf", "fatura.pdf");
+        Assert.True(invoice.IsPdf);
+        Assert.Single(letter.Invoices);
+        // Müşteriye bildirim için olay.
+        Assert.Contains(letter.DomainEvents, e => e is LetterInvoiceAdded a && a.InvoiceId == invoice.Id && a.CustomerId == letter.CustomerId);
+        Assert.Equal("XML", letter.AddInvoice("x.xml", "e-fatura.XML").Format);
+        Assert.Equal("HTML", letter.AddInvoice("h.html", "e-arsiv.html").Format);
+        letter.RemoveInvoice(letter.Invoices.Last().Id);
+        letter.RemoveInvoice(letter.Invoices.Last().Id);
+
+        // Fatura eklemek siparişin durumunu değiştirmez.
+        Assert.Equal(LetterStatus.Paid, letter.Status);
+        letter.StartProduction();
+        letter.Ship("RR123456789TR");
+        letter.AddInvoice("f2.png", "iade.png");
+        Assert.Equal(2, letter.Invoices.Count);
+
+        Assert.Same(invoice, letter.RemoveInvoice(invoice.Id));
+        Assert.Single(letter.Invoices);
+        Assert.Throws<DomainException>(() => letter.RemoveInvoice(invoice.Id));
+    }
+
+    [Fact]
+    public void Invoice_count_is_limited()
+    {
+        var letter = NewDraft();
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        for (var i = 0; i < Letter.MaxInvoices; i++) letter.AddInvoice($"f{i}.pdf", "fatura.pdf");
+        Assert.Throws<DomainException>(() => letter.AddInvoice("x.pdf", "x.pdf"));
+    }
+
+    [Fact]
     public void Soldier_recipient_requires_unit_detail()
     {
         Assert.Throws<DomainException>(() => new Recipient("Mehmet", RecipientType.Soldier, null, Address));

@@ -129,6 +129,13 @@ class BiMektupApi {
 
   Future<Letter> removeDocument(String id, String documentId) async =>
       Letter.fromJson(await client.delete('/api/mobile/letters/$id/documents/$documentId'));
+
+  /// Faturayı telefonun tarayıcısında / PDF görüntüleyicisinde açmak için kısa süreli bağlantı (tam adres).
+  Future<String> invoiceLink(String id, String invoiceId) async {
+    final j = await client.post('/api/mobile/letters/$id/invoices/$invoiceId/link') as Map<String, dynamic>;
+    return client.absolute(j['url'] as String);
+  }
+
   Future<Letter> review(String id, int rating, String comment) async =>
       Letter.fromJson(await client.post('/api/mobile/letters/$id/review', {'rating': rating, 'comment': comment}));
 

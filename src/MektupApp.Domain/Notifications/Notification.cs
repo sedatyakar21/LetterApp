@@ -30,7 +30,9 @@ public enum NotificationType
     /// <summary>Yöneticiye günlük: önceki gün kayıt formunu doldurup onay kodunu girmeyenlerin listesi.</summary>
     [Display(Name = "Onaylanmamış üyelikler (günlük)")] AdminUnconfirmedDaily = 512,
     /// <summary>Yöneticinin elle gönderdiği anlık bildirim (tüm üyelere ya da seçilen üyelere duyuru).</summary>
-    [Display(Name = "Duyuru")] Announcement = 1024
+    [Display(Name = "Duyuru")] Announcement = 1024,
+    /// <summary>Yönetim siparişe fatura ekledi (yalnızca anlık bildirim).</summary>
+    [Display(Name = "Fatura eklendi")] InvoiceAdded = 2048
 }
 
 public enum NotificationStatus
@@ -156,7 +158,11 @@ public sealed class NotificationSettings : AggregateRoot
     /// <summary>Anlık bildirimler: cihaz kaydı girişten sonra yapıldığı için "hoş geldiniz" yok.</summary>
     public const NotificationType DefaultPush =
         NotificationType.OrderPaid | NotificationType.LetterShipped | NotificationType.LetterDelivered |
-        NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned;
+        NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned |
+        NotificationType.InvoiceAdded;
+
+    /// <summary>Yalnızca anlık bildirimle gönderilen türler (SMS / e-posta metni yok).</summary>
+    public const NotificationType PushOnlyTypes = NotificationType.InvoiceAdded;
 
     public const NotificationType AdminTypeMask =
         NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedDaily;
@@ -201,6 +207,7 @@ public sealed class NotificationSettings : AggregateRoot
     }
 
     public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
+        (channel == NotificationChannel.Push || (PushOnlyTypes & type) == 0) &&
         (channel switch
         {
             NotificationChannel.Sms => SmsTypes,

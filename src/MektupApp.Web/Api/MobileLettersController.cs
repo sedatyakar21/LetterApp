@@ -1,4 +1,4 @@
-﻿using MektupApp.Application.Abstractions;
+using MektupApp.Application.Abstractions;
 using MektupApp.Application.Letters;
 using MektupApp.Application.Payments;
 using MektupApp.Application.Reviews;
@@ -7,6 +7,7 @@ using MektupApp.Domain.Letters;
 using MektupApp.Domain.Payments;
 using MektupApp.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 
@@ -113,7 +114,28 @@ public sealed record LetterApiDto(
     /// <summary>Zarfta gönderen kutusunun altına yazılış tarihi basılsın mı.</summary>
     bool DateOnEnvelope = false,
     /// <summary>Zarfa basılan yazılış tarihi (yyyy-MM-dd, Türkiye saatiyle oluşturulduğu gün).</summary>
-    string? WrittenOn = null);
+    string? WrittenOn = null)
+{
+    /// <summary>Yönetimin siparişe eklediği faturalar (Url: yetkili istekle indirilir).</summary>
+    public IReadOnlyList<InvoiceApiDto> Invoices { get; init; } = [];
+    /// <summary>Sipariş verildi ama henüz fatura eklenmedi ("hazırlanınca görünecek" bilgisi için).</summary>
+    public bool InvoicePending { get; init; }
+}
+
+/// <param name="Format">PDF, HTML, XML ya da Görsel.</param>
+public sealed record InvoiceApiDto(Guid Id, string FileName, bool IsPdf, string Url, DateTime AddedAt, string Format);
+
+/// <param name="Url">Sitenin köküne göre yol (uygulama tam adrese çevirir).</param>
+public sealed record InvoiceLinkDto(string Url);
+
+/// <summary>Fatura indirme bağlantısının imzası (ASP.NET Data Protection, süreli).</summary>
+public static class InvoiceLinks
+{
+    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    public static ITimeLimitedDataProtector Protector(IDataProtectionProvider provider) =>
+        provider.CreateProtector("MektupApp.InvoiceLink.v1").ToTimeLimitedDataProtector();
+}
 
 /// <param name="PageCount">Basılacak yaprak sayısı (PDF sayfa sayısı, görsel 1).</param>
 public sealed record DocumentApiDto(Guid Id, string FileName, bool IsPdf, string Url, int PageCount = 1);
@@ -280,6 +302,48 @@ public sealed class MobileLettersController(
         return await DetailsAsync(id, ct);
     }
 
+    [HttpGet("{id:guid}/invoices/{invoiceId:guid}")]
+    public async Task<IActionResult> Invoice(Guid id, Guid invoiceId, CancellationToken ct)
+    {
+        var file = await letters.OpenInvoiceAsync(id, invoiceId, CustomerId, isAdmin: false, ct);
+        return file is null ? NotFound() : InvoiceFiles.Serve(this, file.Value.Stream, file.Value.FileName);
+    }
+
+    /// <summary>
+    /// Faturayı telefonun tarayıcısında / PDF görüntüleyicisinde açmak için 10 dakika geçerli, imzalı bağlantı.
+    /// (Dış uygulama Bearer token gönderemez; bağlantı yalnızca bu müşterinin bu faturasını açar.)
+    /// </summary>
+    [HttpPost("{id:guid}/invoices/{invoiceId:guid}/link")]
+    public async Task<InvoiceLinkDto> InvoiceLink(Guid id, Guid invoiceId,
+        [FromServices] IDataProtectionProvider dataProtection, CancellationToken ct)
+    {
+        var letter = await letters.GetAsync(id, CustomerId, ct);
+        if (letter.Invoices.All(i => i.Id != invoiceId)) throw new AppException("Fatura bulunamadı.");
+        var token = InvoiceLinks.Protector(dataProtection)
+            .Protect($"{id:N}.{invoiceId:N}.{CustomerId:N}", InvoiceLinks.Lifetime);
+        return new InvoiceLinkDto(Url.Action(nameof(InvoiceByLink), new { t = token })!);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("invoice-file")]
+    public async Task<IActionResult> InvoiceByLink(string? t,
+        [FromServices] IDataProtectionProvider dataProtection, CancellationToken ct)
+    {
+        string payload;
+        try { payload = InvoiceLinks.Protector(dataProtection).Unprotect(t ?? ""); }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return Content("Fatura bağlantısının süresi doldu. Lütfen uygulamadan faturaya yeniden dokunun.", "text/plain; charset=utf-8");
+        }
+        var parts = payload.Split('.');
+        if (parts.Length != 3 || !Guid.TryParse(parts[0], out var letterId) || !Guid.TryParse(parts[1], out var invoiceId)
+            || !Guid.TryParse(parts[2], out var customerId))
+            return NotFound();
+
+        var file = await letters.OpenInvoiceAsync(letterId, invoiceId, customerId, isAdmin: false, ct);
+        return file is null ? NotFound() : InvoiceFiles.Serve(this, file.Value.Stream, file.Value.FileName);
+    }
+
     [HttpGet("{id:guid}/documents/{documentId:guid}")]
     public async Task<IActionResult> Document(Guid id, Guid documentId, CancellationToken ct)
     {
@@ -420,7 +484,11 @@ public sealed class MobileLettersController(
             l.Style.Size.ToString(),
             l.FormattedContent is null ? null : l.ContentHtml,
             l.DateOnEnvelope,
-            l.WrittenOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+            l.WrittenOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
+        {
+            Invoices = l.Invoices.Select(i => new InvoiceApiDto(i.Id, i.FileName, i.IsPdf, $"/api/mobile/letters/{l.Id}/invoices/{i.Id}", i.AddedAt, i.Format)).ToList(),
+            InvoicePending = l.Invoices.Count == 0 && l.CanAttachInvoice && l.Status != LetterStatus.Cancelled
+        };
     }
 
     /// <summary>Simülasyon formu sitenin kendi sayfasıdır (çerez ister); uygulama onun yerine kendi ekranını gösterir.</summary>
