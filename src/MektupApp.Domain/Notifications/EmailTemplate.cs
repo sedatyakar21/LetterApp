@@ -21,7 +21,8 @@ public enum EmailTemplateKey
     AdminNewOrder = 14,
     AdminNewBankTransferOrder = 15,
     Test = 16,
-    AdminUnconfirmedDaily = 17
+    AdminUnconfirmedDaily = 17,
+    BankTransferInstructions = 18
 }
 
 /// <summary>

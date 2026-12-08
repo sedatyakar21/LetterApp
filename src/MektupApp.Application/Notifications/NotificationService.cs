@@ -292,14 +292,25 @@ public sealed class NotificationEventHandlers(
     NotificationService service,
     NotificationTemplates templates,
     ICustomerRepository customers,
-    ILetterRepository letters) :
+    ILetterRepository letters,
+    MektupApp.Application.Payments.PaymentService payments) :
     IDomainEventHandler<CustomerRegistered>,
+    IDomainEventHandler<BankTransferOrderPlaced>,
     IDomainEventHandler<LetterPaid>,
     IDomainEventHandler<LetterShipped>,
     IDomainEventHandler<LetterDelivered>,
     IDomainEventHandler<LetterCancelledAfterPayment>,
     IDomainEventHandler<LetterInvoiceAdded>
 {
+    /// <summary>Havale siparişi oluştu: müşteriye hesap bilgileri, tutar, sipariş no ve son gün.</summary>
+    public async Task HandleAsync(BankTransferOrderPlaced e, CancellationToken ct)
+    {
+        var bank = await payments.GetBankTransferInstructionsAsync(e.LetterId, e.CustomerId, ct);
+        if (bank is null) return; // sipariş bu arada kapandı / değişti
+        await WithLetterAsync(e.LetterId, e.CustomerId, (name, letter) => templates.BankTransferInstructions(name,
+            letter.Recipient.FullName, bank.BankName, bank.AccountHolder, bank.Iban, bank.Amount, bank.Reference, bank.DueAt, letter.Id), ct);
+    }
+
     public Task HandleAsync(LetterInvoiceAdded e, CancellationToken ct) =>
         WithLetterAsync(e.LetterId, e.CustomerId, (_, letter) => templates.InvoiceAdded(letter.Recipient.FullName, letter.Id), ct);
 

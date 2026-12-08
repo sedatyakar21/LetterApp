@@ -107,7 +107,8 @@ public class NotificationsController(NotificationAdminService notifications, Pas
     /// <summary>Ayarlarda gösterilen türler (sıra ekrandaki sıradır).</summary>
     public static readonly NotificationType[] Types =
     [
-        NotificationType.Welcome, NotificationType.OrderPaid, NotificationType.LetterShipped, NotificationType.LetterDelivered,
+        NotificationType.Welcome, NotificationType.BankTransferInstructions, NotificationType.OrderPaid,
+        NotificationType.LetterShipped, NotificationType.LetterDelivered,
         NotificationType.OrderCancelled, NotificationType.PointsEarned, NotificationType.ReferralPointsEarned,
         NotificationType.InvoiceAdded
     ];

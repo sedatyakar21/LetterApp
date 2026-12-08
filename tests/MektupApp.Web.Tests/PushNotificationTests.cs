@@ -196,6 +196,48 @@ public class PushNotificationTests
     }
 
     [Fact]
+    public async Task Bank_transfer_instructions_go_by_email_and_push_but_never_sms()
+    {
+        var (service, store, customer, devices) = Notifications();
+        devices.Add(PushDevice.Register(customer.Id, "tok-a", PushPlatform.Android, null));
+        // SMS işaretlense bile gitmez (IBAN ve uzun bilgi SMS'e uygun değil).
+        store.Settings.Update(NotificationSettings.DefaultSms | NotificationType.BankTransferInstructions, NotificationSettings.DefaultEmail);
+        var letterId = Guid.NewGuid();
+        var due = new DateTime(2026, 12, 11, 11, 30, 0, DateTimeKind.Utc); // 14:30 Türkiye
+
+        await service.EnqueueAsync(customer.Id, Templates.BankTransferInstructions(customer.FullName, "Mehmet Kaya",
+            "Ziraat Bankası", "BiMektubum Ltd. Şti.", "TR33 0006 1005 1978 6457 8413 26", 289.75m, "SY548640", due, letterId));
+
+        Assert.DoesNotContain(store.Added, n => n.Channel == NotificationChannel.Sms);
+        var email = Assert.Single(store.Added, n => n.Channel == NotificationChannel.Email);
+        Assert.Contains("SY548640", email.Subject);
+        foreach (var text in new[] { "TR33 0006 1005 1978 6457 8413 26", "289,75 ₺", "SY548640", "11.12.2026 14:30", "Ziraat Bankası", "BiMektubum Ltd. Şti." })
+        {
+            Assert.Contains(text, email.Body);
+            Assert.Contains(System.Net.WebUtility.HtmlEncode(text), email.HtmlBody);
+        }
+        Assert.Contains($"/mektup/{letterId}/odeme", email.HtmlBody);
+
+        var push = Assert.Single(store.Added, n => n.Channel == NotificationChannel.Push);
+        Assert.Equal(NotificationType.BankTransferInstructions, push.Type);
+        Assert.Contains("SY548640", push.Subject);
+        foreach (var text in new[] { "TR33 0006 1005 1978 6457 8413 26", "289,75 ₺", "SY548640", "11.12.2026 14:30" })
+            Assert.Contains(text, push.Body);
+        var data = JsonSerializer.Deserialize<Dictionary<string, string>>(push.PushData!)!;
+        Assert.Equal("letter", data["screen"]);
+        Assert.Equal(letterId.ToString(), data["letterId"]);
+    }
+
+    [Fact]
+    public void Bank_transfer_instructions_are_on_by_default_for_email_and_push()
+    {
+        var s = NotificationSettings.CreateDefault();
+        Assert.True(s.IsEnabled(NotificationChannel.Email, NotificationType.BankTransferInstructions));
+        Assert.True(s.IsEnabled(NotificationChannel.Push, NotificationType.BankTransferInstructions));
+        Assert.False(s.IsEnabled(NotificationChannel.Sms, NotificationType.BankTransferInstructions));
+    }
+
+    [Fact]
     public async Task Shipped_without_letter_opens_tracking_screen()
     {
         var (service, store, customer, devices) = Notifications();

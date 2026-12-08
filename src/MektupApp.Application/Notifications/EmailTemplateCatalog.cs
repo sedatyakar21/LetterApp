@@ -61,6 +61,20 @@ public static class EmailTemplateCatalog
                 "Mektubunuz ilk iş gününde basılıp zarflanacak ve kayıtlı posta ile gönderilecek. Postaya verildiğinde takip kodunuzu ayrıca ileteceğiz.",
                 "Siparişi Görüntüle")),
 
+        new(EmailTemplateKey.BankTransferInstructions, CustomerGroup, "Havale bilgileri",
+            "Müşteri havale / EFT ile sipariş oluşturduğunda: gönderilecek hesap, tutar, açıklamaya yazılacak sipariş no ve son gün.",
+            [Ad, Alici, new("Tutar", "Gönderilecek tutar", "289,75 ₺"),
+             new("Banka", "Banka adı", "Ziraat Bankası"), new("HesapSahibi", "Hesap sahibi", "BiMektubum Ltd. Şti."),
+             new("Iban", "IBAN", "TR33 0006 1005 1978 6457 8413 26"),
+             new("SiparisNo", "Havale açıklamasına yazılacak sipariş no", "SY548640", Highlight: true),
+             new("SonGun", "Havalenin son günü", "11.12.2026 14:30")],
+            new("Havale bilgileriniz – sipariş {SiparisNo}", "Havale bilgileriniz 🏦",
+                "Merhaba {Ad}, **{Alici}** adlı alıcıya mektubunuzun siparişi oluşturuldu. Ödemeniz hesabımıza geçince mektubunuz basıma alınacak.\n\n" +
+                "Banka: {Banka}\nHesap sahibi: {HesapSahibi}\nIBAN: **{Iban}**\nTutar: **{Tutar}**\n\n" +
+                "Havale açıklamasına yalnızca sipariş numaranızı yazın:\n{SiparisNo}\n\n" +
+                "Son gün: **{SonGun}**. Bu tarihe kadar hesabımıza geçmeyen sipariş iptal olur ve mektubunuz taslaklarınıza döner.",
+                "Siparişi Görüntüle")),
+
         new(EmailTemplateKey.LetterShipped, CustomerGroup, "Mektup postaya verildi",
             "Mektup postaya verilip takip kodu girildiğinde.",
             [Ad, Alici, new("TakipKodu", "Posta takip kodu", "RR123456789TR", Highlight: true)],

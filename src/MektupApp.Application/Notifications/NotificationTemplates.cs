@@ -80,6 +80,23 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
                 : $"{recipientName} adlı alıcıya mektubunuz iptal edildi.",
             letterId is null ? "letters" : "letter", letterId) };
 
+    /// <summary>Havale siparişi oluştu: hesap bilgileri, tutar, açıklamaya yazılacak sipariş no ve son gün (e-posta + anlık; SMS yok).</summary>
+    public NotificationContent BankTransferInstructions(string name, string recipientName, string bankName, string accountHolder,
+        string iban, decimal amount, string orderNo, DateTime dueAtUtc, Guid letterId)
+    {
+        var due = MektupApp.Domain.Common.TurkeyTime.FromUtc(dueAtUtc).ToString("dd.MM.yyyy HH:mm", Tr);
+        return Email(NotificationType.BankTransferInstructions, EmailTemplateKey.BankTransferInstructions,
+            new()
+            {
+                ["Ad"] = FirstName(name), ["Alici"] = recipientName, ["Tutar"] = Money(amount), ["Banka"] = bankName,
+                ["HesapSahibi"] = accountHolder, ["Iban"] = iban, ["SiparisNo"] = orderNo, ["SonGun"] = due
+            },
+            $"{Site}/mektup/{letterId}/odeme")
+            with { Push = Push(NotificationType.BankTransferInstructions, $"Havale bilgileriniz 🏦 #{orderNo}",
+                $"{Money(amount)} tutarını {due} tarihine kadar {iban} ({bankName}) hesabına gönderin. Açıklamaya {orderNo} yazın.",
+                "letter", letterId) };
+    }
+
     /// <summary>Siparişe fatura eklendi: yalnızca anlık bildirim (dokununca mektup detayı açılır).</summary>
     public NotificationContent InvoiceAdded(string recipientName, Guid letterId) =>
         new(NotificationType.InvoiceAdded, "", "", "", "")

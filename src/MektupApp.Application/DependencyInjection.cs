@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventHandler<LetterDelivered>, Notifications.NotificationEventHandlers>();
         services.AddScoped<IDomainEventHandler<LetterCancelledAfterPayment>, Notifications.NotificationEventHandlers>();
         services.AddScoped<IDomainEventHandler<LetterInvoiceAdded>, Notifications.NotificationEventHandlers>();
+        services.AddScoped<IDomainEventHandler<BankTransferOrderPlaced>, Notifications.NotificationEventHandlers>();
         // Yöneticiye e-posta: yeni üyelik, yeni sipariş (ödenen ya da havale bekleyen).
         services.AddScoped<IDomainEventHandler<MektupApp.Domain.Customers.CustomerRegistered>, Notifications.AdminNotificationHandlers>();
         services.AddScoped<IDomainEventHandler<LetterPaid>, Notifications.AdminNotificationHandlers>();

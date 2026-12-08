@@ -32,7 +32,9 @@ public enum NotificationType
     /// <summary>Yöneticinin elle gönderdiği anlık bildirim (tüm üyelere ya da seçilen üyelere duyuru).</summary>
     [Display(Name = "Duyuru")] Announcement = 1024,
     /// <summary>Yönetim siparişe fatura ekledi (yalnızca anlık bildirim).</summary>
-    [Display(Name = "Fatura eklendi")] InvoiceAdded = 2048
+    [Display(Name = "Fatura eklendi")] InvoiceAdded = 2048,
+    /// <summary>Müşteriye: havale siparişi oluştu; IBAN, tutar, açıklamaya yazılacak sipariş no ve son gün (SMS yok).</summary>
+    [Display(Name = "Havale bilgileri")] BankTransferInstructions = 4096
 }
 
 public enum NotificationStatus
@@ -153,16 +155,20 @@ public sealed class NotificationSettings : AggregateRoot
 
     public const NotificationType DefaultEmail =
         NotificationType.Welcome | NotificationType.OrderPaid | NotificationType.LetterShipped | NotificationType.LetterDelivered |
-        NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned;
+        NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned |
+        NotificationType.BankTransferInstructions;
 
     /// <summary>Anlık bildirimler: cihaz kaydı girişten sonra yapıldığı için "hoş geldiniz" yok.</summary>
     public const NotificationType DefaultPush =
         NotificationType.OrderPaid | NotificationType.LetterShipped | NotificationType.LetterDelivered |
         NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned |
-        NotificationType.InvoiceAdded;
+        NotificationType.InvoiceAdded | NotificationType.BankTransferInstructions;
 
     /// <summary>Yalnızca anlık bildirimle gönderilen türler (SMS / e-posta metni yok).</summary>
     public const NotificationType PushOnlyTypes = NotificationType.InvoiceAdded;
+
+    /// <summary>SMS'i olmayan türler (yalnızca anlık olanlar ve uzun bilgi içeren havale bilgileri).</summary>
+    public const NotificationType NoSmsTypes = PushOnlyTypes | NotificationType.BankTransferInstructions;
 
     public const NotificationType AdminTypeMask =
         NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedDaily;
@@ -208,6 +214,7 @@ public sealed class NotificationSettings : AggregateRoot
 
     public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
         (channel == NotificationChannel.Push || (PushOnlyTypes & type) == 0) &&
+        (channel != NotificationChannel.Sms || (NoSmsTypes & type) == 0) &&
         (channel switch
         {
             NotificationChannel.Sms => SmsTypes,
