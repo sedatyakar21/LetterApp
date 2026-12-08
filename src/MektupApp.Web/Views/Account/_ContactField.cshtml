@@ -52,7 +52,7 @@
             }
             else
             {
-                <input type="tel" id="@(id)New" name="phone" class="form-control" required maxlength="20" autocomplete="tel"
+                <input type="tel" id="@(id)New" name="phone" class="form-control" required maxlength="14" inputmode="numeric" autocomplete="tel" data-phone-mask
                        placeholder="05XX XXX XX XX" value="@(Model.Entered ?? p?.Destination)" />
                 <div class="form-text">Onay kodu yeni numaraya SMS ile gönderilir.</div>
             }

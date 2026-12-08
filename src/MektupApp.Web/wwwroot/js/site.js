@@ -67,6 +67,37 @@
         panel.querySelectorAll(".wa-topics a").forEach(a => a.addEventListener("click", () => setOpen(false)));
     }
 
+    // ---------- Cep telefonu maskesi: [data-phone-mask] → "0532 111 22 33" ----------
+    // Yalnızca rakam alınır; "+90" / "90" öneki atılır, başta 0 yoksa eklenir, en fazla 11 rakam.
+    function phoneDigits(value) {
+        let d = value.replace(/\D/g, "");
+        if (d.length > 11 && d.startsWith("90")) d = d.slice(2);
+        if (d.length > 0 && d[0] !== "0") d = "0" + d;
+        return d.slice(0, 11);
+    }
+    function formatPhone(d) {
+        const parts = [d.slice(0, 4), d.slice(4, 7), d.slice(7, 9), d.slice(9, 11)];
+        return parts.filter(Boolean).join(" ");
+    }
+    document.querySelectorAll("input[data-phone-mask]").forEach(input => {
+        input.setAttribute("inputmode", "numeric");
+        input.setAttribute("maxlength", "14");
+        const apply = () => {
+            const caret = input.selectionStart ?? input.value.length;
+            const before = phoneDigits(input.value.slice(0, caret)).length; // imlecin solundaki rakam sayısı
+            const formatted = formatPhone(phoneDigits(input.value));
+            if (formatted === input.value) return;
+            input.value = formatted;
+            // İmleç aynı rakamın arkasında kalsın.
+            let pos = 0, seen = 0;
+            while (pos < formatted.length && seen < before) { if (/\d/.test(formatted[pos])) seen++; pos++; }
+            if (document.activeElement === input) input.setSelectionRange(pos, pos);
+        };
+        input.addEventListener("input", apply);
+        // Yapıştırılan "+90 (532) 111-22-33" gibi değerler de düzelir; sayfa hata ile dönerse girilen değer biçimlenir.
+        if (input.value) apply();
+    });
+
     // ---------- Görünürken belirme ----------
     const items = document.querySelectorAll("[data-reveal]");
     if (reduceMotion || !("IntersectionObserver" in window) || items.length === 0) return;

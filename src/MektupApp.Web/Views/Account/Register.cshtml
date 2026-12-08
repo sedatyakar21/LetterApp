@@ -22,7 +22,8 @@
         </div>
         <div class="mb-3">
             <label asp-for="Phone" class="form-label"></label>
-            <input asp-for="Phone" class="form-control" placeholder="05XX XXX XX XX" autocomplete="tel" />
+            <input asp-for="Phone" class="form-control" placeholder="05XX XXX XX XX" autocomplete="tel" inputmode="numeric" maxlength="14" data-phone-mask
+                   data-val-regex="Geçerli bir cep telefonu numarası girin (05XX XXX XX XX)." data-val-regex-pattern="^0 ?5\d{2} ?\d{3} ?\d{2} ?\d{2}$" />
             <div class="form-text">Takip kodunuz bu numaraya SMS ile gönderilir.</div>
             <span asp-validation-for="Phone" class="text-danger small"></span>
         </div>
