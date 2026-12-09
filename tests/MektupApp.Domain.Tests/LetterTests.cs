@@ -217,7 +217,7 @@ public class LetterTests
     [Fact]
     public void Pricing_adds_extras_and_mobile_surcharge()
     {
-        var letter = NewDraft(new string('a', LetterPages.CharsPerPage * 2 + 1)); // 3 sayfa
+        var letter = NewDraft(new string('a', 83 * 56)); // Klasik/Orta: 56 satır = 25 + 30 + 1 → 3 sayfa
         letter.ChangeStyle(LetterStyle.Default with { Paper = "Pink" });
         letter.ChooseScent(new LetterScent(Guid.NewGuid(), "Lavanta"));
         letter.SetPostcards([new Postcard(Guid.NewGuid(), "Gül Bahçesi", "Aşk")]);

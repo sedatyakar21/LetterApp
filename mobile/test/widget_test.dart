@@ -45,17 +45,44 @@ Map<String, dynamic> _config() => {
     };
 
 void main() {
-  group('AppSettings.pageCount (sunucudaki LetterPages kuralıyla aynı)', () {
+  group('AppSettings.pageCount (eski sunucu: karakter sayısıyla kaba tahmin)', () {
     final s = AppSettings.fromJson(_config());
 
-    test('boş metin 1 sayfa', () => expect(s.pageCount(''), 1));
+    test('boş metin 1 sayfa', () => expect(s.pageCount('', 'Serif', 'Medium'), 1));
     test('2200 karakter 1 sayfa, 2201 karakter 2 sayfa', () {
-      expect(s.pageCount('a' * 2200), 1);
-      expect(s.pageCount('a' * 2201), 2);
+      expect(s.pageCount('a' * 2200, 'Serif', 'Medium'), 1);
+      expect(s.pageCount('a' * 2201, 'Serif', 'Medium'), 2);
     });
-    test('her satır sonu 60 karakter sayılır', () {
-      // 2100 karakter + 2 satır sonu (2×60) = 2222 → 2 sayfa
-      expect(s.pageCount('${'a' * 1050}\n\n${'a' * 1048}'), 2);
+  });
+
+  group('AppSettings.pageCount (sunucudaki LetterPages kuralıyla aynı)', () {
+    final s = AppSettings.fromJson({
+      ..._config(),
+      'pageLayout': {
+        'firstPageLines': 25,
+        'otherPageLines': 30,
+        'charsPerLine': {
+          'Serif': {'Small': 98, 'Medium': 83, 'Large': 69},
+          'Handwriting': {'Small': 96, 'Medium': 81, 'Large': 67},
+        },
+      },
+    });
+
+    test('boş metin 1 sayfa', () => expect(s.pageCount('', 'Serif', 'Medium'), 1));
+    test('ilk sayfaya 25 satır, sonrakilere 30 satır sığar', () {
+      expect(s.pageCount(List.filled(25, 'a').join('\n'), 'Serif', 'Medium'), 1);
+      expect(s.pageCount(List.filled(26, 'a').join('\n'), 'Serif', 'Medium'), 2);
+      expect(s.pageCount(List.filled(55, 'a').join('\n'), 'Serif', 'Medium'), 2);
+      expect(s.pageCount(List.filled(56, 'a').join('\n'), 'Serif', 'Medium'), 3);
+    });
+    test('uzun paragraf yazı boyutuna göre satırlara bölünür', () {
+      // 83 × 25 karakter: Orta boyutta tam 25 satır (1 sayfa), Büyük boyutta 31 satır (2 sayfa).
+      expect(s.pageCount('a' * (83 * 25), 'Serif', 'Medium'), 1);
+      expect(s.pageCount('a' * (83 * 25), 'Serif', 'Large'), 2);
+    });
+    test('boş satır da bir satır sayılır, sondaki satır sonları sayılmaz', () {
+      expect(s.pageCount('${List.filled(25, 'a').join('\n')}\n\n\n', 'Serif', 'Medium'), 1);
+      expect(s.pageCount(List.filled(13, 'a').join('\n\n'), 'Serif', 'Medium'), 1); // 25 satır
     });
     test('etiket bulunamazsa değerin kendisi döner', () => expect(s.label(s.paperColors, 'Pink'), 'Pink'));
     test('kokular yönetim panelindeki listeden gelir', () {

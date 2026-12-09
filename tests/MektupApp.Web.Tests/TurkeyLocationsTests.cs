@@ -16,10 +16,12 @@ public class TurkeyLocationsTests
     private static TurkeyLocations L => Data.Value;
 
     [Fact]
-    public void Has_81_provinces_and_973_districts()
+    public void Has_81_provinces_and_973_districts_plus_abroad()
     {
-        Assert.Equal(81, L.Provinces.Count);
-        Assert.Equal(973, L.Provinces.Sum(p => p.Districts.Count));
+        // 81 il + "Yurtdışı" (tek ilçesi "Yurtdışı").
+        Assert.Equal(82, L.Provinces.Count);
+        Assert.Equal(974, L.Provinces.Sum(p => p.Districts.Count));
+        Assert.Equal(["Yurtdışı"], L.Find("yurtdisi")!.Districts);
         Assert.Equal(39, L.Find("İstanbul")!.Districts.Count);
         Assert.Equal(25, L.Find("Ankara")!.Districts.Count);
     }

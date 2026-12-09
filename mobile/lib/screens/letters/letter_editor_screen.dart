@@ -504,7 +504,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
   // ---------------- 1. Mektup ----------------
 
   Widget _contentStep(AppSettings s) {
-    final pages = s.pageCount(_content.text);
+    final pages = s.pageCount(_content.text, _draft.font, _draft.textSize);
     final p = s.prices;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Kağıt ve zarf rengi mektubun hemen üstünde (sitedeki formla aynı): kâğıdın rengi yazarken görülür.
@@ -1241,7 +1241,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         recipientLine: d.recipientAddress.line,
         recipientPlace: place(d.recipientAddress),
         weightGrams: s.weights?.estimate(
-          letterSheets: s.pageCount(d.content),
+          letterSheets: s.pageCount(d.content, d.font, d.textSize),
           photos: _photos.length,
           postcards: d.postcardIds.length,
           documentSheets: _documents.fold(0, (sum, x) => sum + x.pageCount),

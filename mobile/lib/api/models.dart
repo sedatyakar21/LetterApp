@@ -120,6 +120,30 @@ class LetterPalette {
   static int? envelope(String code) => _envelope[code];
 }
 
+/// Sunucudaki LetterPages kuralı: her paragraf seçilen yazı tipi ve boyutunda kaç satır tutuyorsa o kadar
+/// satır sayılır; ilk sayfaya (adres bloğu yüzünden) [firstPageLines], sonrakilere [otherPageLines] satır sığar.
+class PageLayout {
+  PageLayout.fromJson(Map<String, dynamic> j)
+      : firstPageLines = j['firstPageLines'] as int,
+        otherPageLines = j['otherPageLines'] as int,
+        charsPerLine = (j['charsPerLine'] as Map<String, dynamic>).map((font, sizes) =>
+            MapEntry(font, (sizes as Map<String, dynamic>).map((size, n) => MapEntry(size, n as int))));
+
+  final int firstPageLines, otherPageLines;
+
+  /// Yazı tipi ("Serif") → yazı boyutu ("Medium") → satır başına karakter.
+  final Map<String, Map<String, int>> charsPerLine;
+
+  int pageCount(String content, String? font, String? size) {
+    final perLine = charsPerLine[font]?[size] ?? charsPerLine['Serif']?['Medium'] ?? 83;
+    final body = content.replaceAll('\r', '').replaceFirst(RegExp(r'\n+$'), '');
+    final lines = body.isEmpty
+        ? 1
+        : body.split('\n').fold<int>(0, (n, p) => n + (p.isEmpty ? 1 : (p.length / perLine).ceil()));
+    return lines <= firstPageLines ? 1 : 1 + ((lines - firstPageLines) / otherPageLines).ceil();
+  }
+}
+
 /// Formdaki seçenekler, fiyatlar ve sınırlar (/api/mobile/config).
 class AppSettings {
   AppSettings.fromJson(Map<String, dynamic> j)
@@ -144,6 +168,7 @@ class AppSettings {
         maxContentLength = j['maxContentLength'] as int,
         charsPerPage = j['charsPerPage'] as int,
         charsPerLineBreak = j['charsPerLineBreak'] as int,
+        pageLayout = j['pageLayout'] == null ? null : PageLayout.fromJson(j['pageLayout'] as Map<String, dynamic>),
         minPasswordLength = j['minPasswordLength'] as int,
         loyaltyEnabled = j['loyaltyEnabled'] as bool,
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
@@ -174,8 +199,13 @@ class AppSettings {
   final bool loyaltyEnabled, mobilePaymentAvailable, paymentSimulation;
   final Support support;
 
-  /// Sunucudaki sayfa sayısı kuralının aynısı (fiyat tahmini için).
-  int pageCount(String content) {
+  /// Baskı yerleşimine göre sayfa kuralı (eski sunucuda yok; o zaman karakter sayısıyla kaba tahmin).
+  final PageLayout? pageLayout;
+
+  /// Sunucudaki sayfa sayısı kuralının aynısı (fiyat ve ağırlık tahmini için).
+  int pageCount(String content, String? font, String? size) {
+    final layout = pageLayout;
+    if (layout != null) return layout.pageCount(content, font, size);
     if (content.isEmpty) return 1;
     final breaks = '\n'.allMatches(content).length;
     final weighted = content.length + breaks * charsPerLineBreak;

@@ -129,7 +129,7 @@ Canlı ortamda ortam değişkeni adları `Authentication__Google__ClientId` ve `
 
 Mektup formunda (alıcı ve gönderen) ve "adres değiştir" ekranında il ve ilçe açılır listeden seçilir; yeni mektupta alıcı türü varsayılan olarak **Cezaevi** gelir.
 
-- Veri: `src/MektupApp.Web/wwwroot/data/il-ilce.json` (81 il, 973 ilçe). Liste Türkçe alfabeye göre sıralanır (`TurkeyLocations`); mobil uygulama aynı veriyi `/api/mobile/locations` üzerinden alır.
+- Veri: `src/MektupApp.Web/wwwroot/data/il-ilce.json` (81 il, 973 ilçe ve "Yurtdışı" kaydı). Liste Türkçe alfabeye göre sıralanır (`TurkeyLocations`); mobil uygulama aynı veriyi `/api/mobile/locations` üzerinden alır.
 - Site: listeler sunucuda doldurulur, il değişince ilçeler `wwwroot/js/address-picker.js` ile yenilenir. Mobilde il ve ilçe aramalı seçim ekranından seçilir.
 - Eski kayıtlar: Türkçe karaktersiz yazılmış değerler listedeki yazıma eşlenir ("Istanbul / Kadikoy" → "İstanbul / Kadıköy"). Listede hiç olmayan bir değer silinmez, seçili ek seçenek olarak kalır.
 - Yeni ilçe kurulursa yalnızca JSON dosyasını güncellemek yeterlidir.

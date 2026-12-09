@@ -83,7 +83,7 @@ public sealed class Letter : AggregateRoot
     /// <summary>Fatura yalnızca siparişe dönüşmüş (ödemesi alınmış) mektuba eklenebilir.</summary>
     public bool CanAttachInvoice => Status is not (LetterStatus.Draft or LetterStatus.AwaitingPayment);
 
-    public int PageCount => LetterPages.Count(Content);
+    public int PageCount => LetterPages.Count(Content, Style.Font, Style.Size);
     public bool IsEditable => Status == LetterStatus.Draft;
     public bool CanChangeAddress => Status is LetterStatus.Draft or LetterStatus.Paid or LetterStatus.InProduction;
     public bool CanCancel => Status is LetterStatus.Draft or LetterStatus.Paid;
@@ -688,17 +688,58 @@ public sealed class LetterStatusChange : Entity
     public DateTime At { get; private set; }
 }
 
-/// <summary>Sayfa sayısı hesaplama kuralı (fiyatlandırmada kullanılır).</summary>
+/// <summary>
+/// Sayfa sayısı hesaplama kuralı (fiyat, ağırlık ve yazdırma özeti). Yönetim → Yazdır'daki A4 baskıyla aynı
+/// yerleşimi taklit eder: her paragraf (satır sonuyla ayrılan parça) seçilen yazı tipi ve boyutunda kaç satır
+/// tutuyorsa o kadar satır sayılır; boş satır da bir satırdır. İlk sayfada üstte adres bloğu olduğu için
+/// daha az satır sığar. Değerler baskı sayfasında ölçülmüştür (satır yüksekliği her yazı tipinde aynı).
+/// Web editörü (letter-editor.js) ve mobil uygulama aynı kuralı /api/mobile/config'teki PageLayout ile uygular.
+/// </summary>
 public static class LetterPages
 {
+    public const int FirstPageLines = 25;
+    public const int OtherPageLines = 30;
+
+    /// <summary>Eski mobil sürümler için (config'te zorunlu alan); yeni hesapta kullanılmaz.</summary>
     public const int CharsPerPage = 2200;
+    /// <summary>Eski mobil sürümler için (config'te zorunlu alan); yeni hesapta kullanılmaz.</summary>
     public const int CharsPerLineBreak = 60;
 
-    public static int Count(string? content)
+    /// <summary>Bir baskı satırına sığan ortalama karakter sayısı.</summary>
+    public static int CharsPerLine(LetterFont font, TextSize size) => (font, size) switch
     {
-        if (string.IsNullOrEmpty(content)) return 1;
-        var lineBreaks = content.Count(c => c == '\n');
-        var weighted = content.Length + lineBreaks * CharsPerLineBreak;
-        return Math.Max(1, (int)Math.Ceiling(weighted / (double)CharsPerPage));
+        (LetterFont.Serif, TextSize.Small) => 98,
+        (LetterFont.Serif, TextSize.Large) => 69,
+        (LetterFont.Serif, _) => 83,
+        (LetterFont.Sans, TextSize.Small) => 109,
+        (LetterFont.Sans, TextSize.Large) => 76,
+        (LetterFont.Sans, _) => 92,
+        (LetterFont.Handwriting, TextSize.Small) => 96,
+        (LetterFont.Handwriting, TextSize.Large) => 67,
+        (LetterFont.Handwriting, _) => 81,
+        _ => 83
+    };
+
+    /// <summary>İstemcilere gönderilen tablo: yazı tipi → yazı boyutu → satır başına karakter.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> CharsPerLineTable() =>
+        Enum.GetValues<LetterFont>().ToDictionary(f => f.ToString(),
+            f => (IReadOnlyDictionary<string, int>)Enum.GetValues<TextSize>().ToDictionary(s => s.ToString(), s => CharsPerLine(f, s)));
+
+    /// <summary>Metnin baskıda tuttuğu satır sayısı.</summary>
+    public static int Lines(string? content, LetterFont font, TextSize size)
+    {
+        var text = (content ?? string.Empty).Replace("\r", string.Empty).TrimEnd('\n');
+        if (text.Length == 0) return 1;
+        var perLine = CharsPerLine(font, size);
+        var lines = 0;
+        foreach (var paragraph in text.Split('\n'))
+            lines += Math.Max(1, (int)Math.Ceiling(paragraph.Length / (double)perLine));
+        return lines;
+    }
+
+    public static int Count(string? content, LetterFont font, TextSize size)
+    {
+        var lines = Lines(content, font, size);
+        return lines <= FirstPageLines ? 1 : 1 + (int)Math.Ceiling((lines - FirstPageLines) / (double)OtherPageLines);
     }
 }

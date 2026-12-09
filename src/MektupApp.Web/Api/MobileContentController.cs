@@ -44,7 +44,17 @@ public sealed record MobileConfigDto(
     bool PaymentSimulation,
     SupportDto Support,
     PaperWeights? Weights = null,
-    IReadOnlyList<OptionDto>? TextSizes = null);
+    IReadOnlyList<OptionDto>? TextSizes = null,
+    PageLayoutDto? PageLayout = null);
+
+/// <summary>
+/// Sayfa sayısı kuralı (sunucudaki LetterPages ile aynı): paragraf başına, seçilen yazı tipi ve boyutunda
+/// kaç satır tuttuğu; ilk sayfaya FirstPageLines, sonrakilere OtherPageLines satır sığar.
+/// Eski uygulama sürümleri bunun yerine CharsPerPage / CharsPerLineBreak ile kaba tahmin yapar.
+/// </summary>
+/// <param name="CharsPerLine">Yazı tipi ("Serif") → yazı boyutu ("Medium") → satır başına karakter.</param>
+public sealed record PageLayoutDto(int FirstPageLines, int OtherPageLines,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> CharsPerLine);
 
 public sealed record CampaignCardApiDto(
     Guid Id, string Title, string Slug, string Summary, string? BadgeText, string? CouponCode,
@@ -108,7 +118,8 @@ public sealed class MobileContentController(
             new SupportDto(s.WhatsAppEnabled ? s.Digits : null, s.WhatsAppDisplay, s.Email, s.Hours),
             // Kontrol adımındaki zarfa yazılan tahmini ağırlık için birim ağırlıklar (Yönetim → Ağırlıklar).
             await weights.GetCurrentAsync(ct),
-            Options<TextSize>());
+            Options<TextSize>(),
+            new PageLayoutDto(LetterPages.FirstPageLines, LetterPages.OtherPageLines, LetterPages.CharsPerLineTable()));
     }
 
     /// <summary>81 il ve ilçeleri (adres formundaki açılır listeler için), Türkçe alfabeye göre sıralı.</summary>

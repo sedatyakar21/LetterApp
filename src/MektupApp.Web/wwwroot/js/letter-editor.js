@@ -173,11 +173,15 @@
         el.classList.add(prefix + value);
     }
 
-    // Domain'deki LetterPages.Count ile aynı kural.
+    // Domain'deki LetterPages.Count ile aynı kural: her paragraf seçilen yazı tipi / boyutunda kaç satır
+    // tutuyorsa o kadar satır; ilk sayfaya (adres bloğu yüzünden) daha az satır sığar.
     function pageCount(text) {
-        if (!text) return 1;
-        const breaks = (text.match(/\n/g) || []).length;
-        return Math.max(1, Math.ceil((text.length + breaks * 60) / cfg.charsPerPage));
+        const layout = cfg.pageLayout;
+        const font = enumNames.Font[field("Font").value], size = enumNames.Size[field("Size").value];
+        const perLine = layout.charsPerLine[font]?.[size] || 83;
+        const body = (text || "").replace(/\r/g, "").replace(/\n+$/, "");
+        const lines = body ? body.split("\n").reduce((n, p) => n + Math.max(1, Math.ceil(p.length / perLine)), 0) : 1;
+        return lines <= layout.firstPageLines ? 1 : 1 + Math.ceil((lines - layout.firstPageLines) / layout.otherPageLines);
     }
 
     const selectedPostcards = () => [...form.querySelectorAll('input[type="checkbox"][name="PostcardIds"]:checked')];

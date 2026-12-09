@@ -640,7 +640,12 @@
     <script>
         window.letterEditor = {
             prices: @Json.Serialize(prices),
-            charsPerPage: @LetterPages.CharsPerPage,
+            // Sayfa sayısı kuralı (Domain'deki LetterPages ile aynı; baskı yerleşimine göre).
+            pageLayout: {
+                firstPageLines: @LetterPages.FirstPageLines,
+                otherPageLines: @LetterPages.OtherPageLines,
+                charsPerLine: @Json.Serialize(LetterPages.CharsPerLineTable())
+            },
             maxContentLength: @Letter.MaxContentLength,
             photoCount: @Model.PhotoCount,
             documentCount: @Model.DocumentCount,

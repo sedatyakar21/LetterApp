@@ -30,7 +30,7 @@ public class WeightTests
     public void Letter_uses_pages_photos_postcard_and_document_sheets()
     {
         var letter = Letter.CreateDraft(Guid.NewGuid(), "Ali", Address, new Recipient("Veli", RecipientType.Standard, null, Address));
-        letter.WriteContent(new string('a', LetterPages.CharsPerPage + 1)); // 2 sayfa
+        letter.WriteContent(new string('a', 83 * 26)); // Klasik/Orta: 26 satır → 2 sayfa
         letter.AddPhoto("p.jpg", "p.jpg");
         letter.SetPostcards([new Postcard(Guid.NewGuid(), "Gül Bahçesi", "Aşk")]);
         letter.AddDocument("d1.pdf", "d1.pdf", pageCount: 3);
