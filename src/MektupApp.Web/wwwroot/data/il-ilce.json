@@ -79,5 +79,6 @@
   {"name":"Karabük","districts":["Eflani","Eskipazar","Merkez","Ovacık","Safranbolu","Yenice"]},
   {"name":"Kilis","districts":["Elbeyli","Merkez","Musabeyli","Polateli"]},
   {"name":"Osmaniye","districts":["Bahçe","Düziçi","Hasanbeyli","Kadirli","Merkez","Sumbas","Toprakkale"]},
-  {"name":"Düzce","districts":["Akçakoca","Cumayeri","Çilimli","Gölyaka","Gümüşova","Kaynaşlı","Merkez","Yığılca"]}
+  {"name":"Düzce","districts":["Akçakoca","Cumayeri","Çilimli","Gölyaka","Gümüşova","Kaynaşlı","Merkez","Yığılca"]},
+  {"name":"Yurtdışı","districts":["Yurtdışı"]}
 ]

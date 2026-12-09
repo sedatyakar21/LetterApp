@@ -6,9 +6,11 @@
     const pickers = document.querySelectorAll("[data-address-picker]");
     if (!pickers.length) return;
 
+    // İl/ilçe listesi sunucunun yüklediği listeden gelir (il açılır listesiyle aynı kaynak). Statik
+    // /data/il-ilce.json yayın sırasında önbelleklenip sıkıştırıldığı için sunucuda elle değişince eski kalır.
     let geo = null;
     function loadGeo() {
-        geo ??= fetch("/data/il-ilce.json")
+        geo ??= fetch("/api/mobile/locations")
             .then(r => r.ok ? r.json() : [])
             .then(list => new Map(list.map(p => [p.name, p.districts.slice().sort((a, b) => a.localeCompare(b, "tr"))])))
             .catch(() => new Map());

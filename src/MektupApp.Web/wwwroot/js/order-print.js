@@ -41,12 +41,12 @@
 
     function fits(box) { return box.scrollHeight <= box.clientHeight + 1; }
 
-    // Altbilgi: "[gönderen → alıcı] Sayfa[n]" (her mektubun sayfaları 1'den başlar).
+    // Altbilgi: "[gönderen → alıcı] Sayfa[n/toplam]" (her mektubun sayfaları 1'den başlar; toplam o mektubun sayfa sayısı).
     function numberPages(pages) {
         pages.forEach((p, i) => {
             const foot = p.querySelector(".letter-foot");
             foot.dataset.base ??= foot.textContent.trim();
-            foot.textContent = `${foot.dataset.base} Sayfa[${i + 1}]`;
+            foot.textContent = `${foot.dataset.base} Sayfa[${i + 1}/${pages.length}]`;
         });
     }
 
