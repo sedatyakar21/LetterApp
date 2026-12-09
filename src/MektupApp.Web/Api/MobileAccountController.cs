@@ -24,6 +24,9 @@ public sealed record PhoneChangeRequest(string? Phone, string? CurrentPassword);
 
 public sealed record ContactCodeRequest(string? Code);
 
+/// <param name="CurrentPassword">Şifreli hesaplarda zorunlu; Google ile açılmış (şifresiz) hesapta boş.</param>
+public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+
 /// <param name="Password">Şifreli hesaplarda zorunlu.</param>
 /// <param name="ConfirmWord">Şifresiz (Google) hesaplarda "SİL".</param>
 public sealed record DeleteAccountRequest(string? Password, string? ConfirmWord);
@@ -86,6 +89,19 @@ public sealed class MobileAccountController(AccountService accounts, LoyaltyServ
 
     private static PendingContactApiDto ToApi(PendingContactChangeDto p) =>
         new(p.Kind.ToString(), p.Destination, p.ExpiresAt, p.RemainingAttempts);
+
+    // ---------------- Şifre değiştirme ----------------
+
+    /// <summary>
+    /// Şifre değiştirir (Google ile açılmış hesapta CurrentPassword boş bırakılır, ilk şifre belirlenir). Diğer cihazlardaki
+    /// oturumlar kapanır; bu cihaz için yeni token döner ({ tokenType, accessToken, expiresIn, refreshToken }).
+    /// </summary>
+    [HttpPost("password"), Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(PasswordResetRateLimit.Policy)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest req, CancellationToken ct)
+    {
+        var customer = await accounts.ChangePasswordAsync(CustomerId, req.CurrentPassword, req.NewPassword, null, ct);
+        return SignIn(CustomerSignIn.CreatePrincipal(customer, MobileApi.Scheme), MobileApi.Scheme);
+    }
 
     // ---------------- Hesabı silme ----------------
 

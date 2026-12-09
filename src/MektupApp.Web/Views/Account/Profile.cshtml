@@ -7,6 +7,7 @@
     // Hatalı bir denemeden dönüldüyse ilgili form açık ve girilen değerle gelir.
     var errorKind = TempData["ContactKind"] as string;
     var enteredValue = TempData["ContactValue"] as string;
+    var passwordOpen = TempData["PasswordOpen"] is true;
     ContactFieldModel Field(MektupApp.Domain.Customers.ContactChangeKind kind, string current) => new()
     {
         Kind = kind, Current = current, HasPassword = Model.HasPassword,
@@ -63,6 +64,54 @@
             </div>
         </div>
     }
+
+    <div class="card mb-3" id="sifre">
+        <div class="card-body">
+            <details @(passwordOpen ? "open" : "")>
+                <summary class="d-flex justify-content-between align-items-center gap-2" style="list-style:none;cursor:pointer">
+                    <span>
+                        <span class="h6 d-block mb-1">🔒 Şifre</span>
+                        <span class="small text-muted">
+                            @(Model.HasPassword
+                                ? "Şifrenizi değiştirdiğinizde diğer cihazlardaki oturumlarınız kapanır."
+                                : "Hesabınız Google ile oluşturuldu. Şifre belirlerseniz e-posta ve şifrenizle de giriş yapabilirsiniz.")
+                        </span>
+                    </span>
+                    <span class="btn btn-sm btn-outline-primary flex-shrink-0">@(Model.HasPassword ? "Şifremi Değiştir" : "Şifre Belirle")</span>
+                </summary>
+                <form asp-action="ChangePassword" method="post" class="mt-3">
+                    @if (passwordOpen && TempData.Peek("Error") is string passwordError)
+                    {
+                        <div class="alert alert-danger small py-2" role="alert">@passwordError</div>
+                    }
+                    <input type="email" name="username" value="@Model.Email" autocomplete="username" hidden readonly />
+                    @if (Model.HasPassword)
+                    {
+                        <div class="mb-2">
+                            <label class="form-label small" for="currentPassword">Mevcut şifre</label>
+                            <input type="password" class="form-control" id="currentPassword" name="currentPassword" required autocomplete="current-password" />
+                        </div>
+                    }
+                    <div class="mb-2">
+                        <label class="form-label small" for="newPassword">Yeni şifre</label>
+                        <input type="password" class="form-control" id="newPassword" name="newPassword" required
+                               minlength="@MektupApp.Application.Customers.AccountService.MinPasswordLength" autocomplete="new-password" />
+                        <div class="form-text">En az @MektupApp.Application.Customers.AccountService.MinPasswordLength karakter.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small" for="newPasswordRepeat">Yeni şifre (tekrar)</label>
+                        <input type="password" class="form-control" id="newPasswordRepeat" name="newPasswordRepeat" required
+                               minlength="@MektupApp.Application.Customers.AccountService.MinPasswordLength" autocomplete="new-password" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">@(Model.HasPassword ? "Şifremi Değiştir" : "Şifremi Belirle")</button>
+                    @if (Model.HasPassword)
+                    {
+                        <a asp-controller="PasswordReset" asp-action="Forgot" asp-route-email="@Model.Email" class="small ms-2">Mevcut şifremi hatırlamıyorum</a>
+                    }
+                </form>
+            </details>
+        </div>
+    </div>
 
     <div class="card mb-3">
         <div class="card-body">

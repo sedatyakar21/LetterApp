@@ -84,6 +84,11 @@ class BiMektupApi {
 
   Future<Me> cancelContactChange(String kind) async => Me.fromJson(await client.post('/api/mobile/me/$kind/cancel', {}));
 
+  /// Şifre değiştirir (Google ile açılmış hesapta [currentPassword] null: ilk şifre belirlenir). Diğer cihazlardaki
+  /// oturumlar kapanır; bu cihazın oturumu sunucunun döndürdüğü yeni token ile sürer.
+  Future<void> changePassword(String? currentPassword, String newPassword) async => client.saveTokens(
+      await client.post('/api/mobile/me/password', {'currentPassword': currentPassword, 'newPassword': newPassword}));
+
   /// Hesap silme bilgisi: şifre gerekir mi, engelleyen sipariş var mı.
   Future<AccountDeletionInfo> accountDeletionInfo() async =>
       AccountDeletionInfo.fromJson(await client.get('/api/mobile/me/deletion'));

@@ -211,6 +211,34 @@ public class AccountController(AccountService accounts, ContactChangeService con
         return RedirectToAction(nameof(Profile));
     }
 
+    // ---------------- Şifre değiştirme ----------------
+
+    /// <summary>
+    /// Şifre değiştirir (Google ile açılmış hesapta ilk şifreyi belirler). Diğer cihaz / tarayıcılardaki oturumlar kapanır;
+    /// bu tarayıcıdaki oturum yeni şifreyle yenilenir.
+    /// </summary>
+    [Authorize, HttpPost("hesabim/sifre"), EnableRateLimiting(PasswordResetRateLimit.Policy)]
+    public async Task<IActionResult> ChangePassword(string? currentPassword, string? newPassword, string? newPasswordRepeat,
+        CancellationToken ct)
+    {
+        try
+        {
+            var hadPassword = (await accounts.GetAccountAsync(CurrentUserId, ct))?.HasPassword ?? true;
+            await SignInAsync(await accounts.ChangePasswordAsync(CurrentUserId, currentPassword, newPassword, newPasswordRepeat, ct));
+            TempData["Success"] = hadPassword
+                ? "Şifreniz değiştirildi. Diğer cihazlardaki oturumlarınız kapatıldı."
+                : "Şifreniz oluşturuldu. Artık e-posta adresiniz ve şifrenizle de giriş yapabilirsiniz.";
+        }
+        catch (Exception ex) when (ex is AppException or DomainException)
+        {
+            // Hata: form açık gelir ve sayfa şifre bölümüne kayar (mesaj sayfanın üstünde de görünür).
+            TempData["Error"] = ex.Message;
+            TempData["PasswordOpen"] = true;
+            return RedirectToAction(nameof(Profile), null, "sifre");
+        }
+        return RedirectToAction(nameof(Profile));
+    }
+
     [Authorize, HttpPost("hesabim/google/kaldir")]
     public async Task<IActionResult> UnlinkGoogle(CancellationToken ct)
     {

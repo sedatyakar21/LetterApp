@@ -219,7 +219,10 @@ public sealed class Customer : AggregateRoot
     public void ChangePasswordHash(string passwordHash)
     {
         PasswordHash = Guard.Required(passwordHash, "Şifre", 500);
-        PasswordChangedAt = DateTime.UtcNow;
+        // Milisaniyeye yuvarlanır: oturumun açılış anı milisaniye hassasiyetinde tutulduğu için, şifre değişiminin hemen
+        // ardından yeniden açılan oturum (Hesabım → şifre değiştir) değişimden "önce" sayılmasın.
+        var now = DateTime.UtcNow;
+        PasswordChangedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerMillisecond, DateTimeKind.Utc);
     }
 
     /// <summary>Hesabı askıya alır; kullanıcı giriş yapamaz ve açık oturumu sonlanır.</summary>

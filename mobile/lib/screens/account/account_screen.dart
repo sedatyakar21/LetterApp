@@ -111,6 +111,22 @@ class AccountScreen extends StatelessWidget {
               _contactRow(context, me, kind: 'phone', title: 'Cep Telefonu', value: me.phone),
               const Divider(height: 1),
               _infoRow('Üyelik tarihi', dateText(me.memberSince)),
+              const Divider(height: 1),
+              _infoRow(
+                'Şifre',
+                me.hasPassword ? '••••••••' : 'Belirlenmedi (Google ile giriş)',
+                action: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    foregroundColor: Brand.burgundy,
+                    side: BorderSide(color: Brand.burgundy),
+                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
+                  onPressed: () => showDialog<void>(context: context, builder: (_) => ChangePasswordDialog(me: me)),
+                  child: Text(me.hasPassword ? '🔒 Değiştir' : '🔒 Belirle'),
+                ),
+              ),
             ]),
           ),
           const SizedBox(height: 12),
@@ -254,6 +270,136 @@ class AccountScreen extends StatelessWidget {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// Şifre değiştirme (Google ile açılmış hesapta mevcut şifre sorulmaz, ilk şifre belirlenir).
+/// Diğer cihazlardaki oturumlar kapanır; bu cihaz yeni token ile oturumda kalır.
+class ChangePasswordDialog extends StatefulWidget {
+  const ChangePasswordDialog({super.key, required this.me});
+  final Me me;
+
+  @override
+  State<ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
+  final _form = GlobalKey<FormState>();
+  final _current = TextEditingController();
+  final _new = TextEditingController();
+  final _repeat = TextEditingController();
+  bool _busy = false;
+  bool _show = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _new.dispose();
+    _repeat.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final session = AppScope.read(context);
+    try {
+      await session.api.changePassword(widget.me.hasPassword ? _current.text : null, _new.text);
+      await session.refreshMe();
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showMessage(context, widget.me.hasPassword
+          ? 'Şifreniz değiştirildi. Diğer cihazlardaki oturumlarınız kapatıldı.'
+          : 'Şifreniz oluşturuldu. Artık e-posta adresiniz ve şifrenizle de giriş yapabilirsiniz.');
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final min = AppScope.read(context).settings?.minPasswordLength ?? 8;
+    final hasPassword = widget.me.hasPassword;
+    final toggle = IconButton(
+      tooltip: _show ? 'Şifreyi gizle' : 'Şifreyi göster',
+      icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+      onPressed: () => setState(() => _show = !_show),
+    );
+    return AlertDialog(
+      title: Text(hasPassword ? 'Şifre değiştir' : 'Şifre belirle'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: AutofillGroup(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_error != null) ...[
+                Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                const SizedBox(height: 10),
+              ],
+              if (hasPassword) ...[
+                TextFormField(
+                  controller: _current,
+                  obscureText: !_show,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(labelText: 'Mevcut şifre', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: toggle),
+                  validator: (v) => (v ?? '').isEmpty ? 'Mevcut şifrenizi girin.' : null,
+                ),
+                const SizedBox(height: 10),
+              ] else ...[
+                Text('Hesabınız Google ile oluşturuldu. Şifre belirlerseniz e-posta adresiniz ve şifrenizle de giriş yapabilirsiniz.',
+                    style: TextStyle(color: Brand.muted, fontSize: 13)),
+                const SizedBox(height: 10),
+              ],
+              TextFormField(
+                controller: _new,
+                obscureText: !_show,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: InputDecoration(
+                  labelText: 'Yeni şifre',
+                  helperText: 'En az $min karakter',
+                  prefixIcon: const Icon(Icons.key_outlined),
+                  suffixIcon: hasPassword ? null : toggle,
+                ),
+                validator: (v) {
+                  final value = v ?? '';
+                  if (value.length < min) return 'Şifre en az $min karakter olmalıdır.';
+                  if (hasPassword && value == _current.text) return 'Yeni şifre mevcut şifrenizle aynı olamaz.';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _repeat,
+                obscureText: !_show,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: const InputDecoration(labelText: 'Yeni şifre (tekrar)', prefixIcon: Icon(Icons.key_outlined)),
+                validator: (v) => v != _new.text ? 'Şifreler birbiriyle aynı değil.' : null,
+              ),
+              if (hasPassword) ...[
+                const SizedBox(height: 8),
+                Text('Şifrenizi değiştirdiğinizde diğer cihazlardaki oturumlarınız kapanır.',
+                    style: TextStyle(color: Brand.muted, fontSize: 12)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          child: _busy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : Text(hasPassword ? 'Değiştir' : 'Kaydet'),
+        ),
+      ],
     );
   }
 }

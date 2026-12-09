@@ -258,6 +258,30 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         return referrer;
     }
 
+    /// <summary>
+    /// Hesabım'dan şifre değiştirme. Şifreli hesapta mevcut şifre doğrulanır; Google ile açılmış (şifresiz) hesapta
+    /// mevcut şifre istenmez, hesaba ilk şifre eklenir. Diğer cihazlardaki oturumlar kapanır; çağıran, bu oturumu
+    /// dönen bilgilerle yeniden açmalıdır.
+    /// </summary>
+    public async Task<AuthenticatedCustomer> ChangePasswordAsync(Guid customerId, string? currentPassword, string? newPassword,
+        string? newPasswordRepeat, CancellationToken ct = default)
+    {
+        var c = await customers.GetAsync(customerId, ct);
+        if (c is not { IsActive: true }) throw new AppException("Üyelik bulunamadı.");
+        if (c.HasPassword && (string.IsNullOrEmpty(currentPassword) || !hasher.Verify(c.PasswordHash, currentPassword)))
+            throw new AppException("Mevcut şifreniz hatalı.");
+        if (string.IsNullOrEmpty(newPassword) || newPassword.Length < MinPasswordLength)
+            throw new AppException($"Yeni şifre en az {MinPasswordLength} karakter olmalıdır.");
+        if (newPasswordRepeat is not null && newPasswordRepeat != newPassword)
+            throw new AppException("Yeni şifreler birbiriyle aynı değil.");
+        if (c.HasPassword && newPassword == currentPassword)
+            throw new AppException("Yeni şifre mevcut şifrenizle aynı olamaz.");
+
+        c.ChangePasswordHash(hasher.Hash(newPassword));
+        await unitOfWork.SaveChangesAsync(ct);
+        return ToAuth(c);
+    }
+
     /// <summary>Üye doğum tarihini bir kez girer; sonradan yalnızca yönetici değiştirebilir.</summary>
     public async Task SetBirthDateAsync(Guid customerId, DateOnly birthDate, CancellationToken ct = default)
     {
