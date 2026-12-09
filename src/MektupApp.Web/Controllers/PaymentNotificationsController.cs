@@ -1,5 +1,6 @@
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Payments;
+using MektupApp.Infrastructure.Payments;
 using MektupApp.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +13,12 @@ namespace MektupApp.Web.Controllers;
 /// </summary>
 public class PaymentNotificationsController(
     PaymentService payments,
-    IPaymentProvider provider,
+    IPaymentProviders providers,
     ILogger<PaymentNotificationsController> logger) : Controller
 {
+    /// <summary>Simülasyon sayfaları yalnızca aktif sağlayıcı simülasyonken açılır.</summary>
+    private IPaymentProvider provider => providers.Active;
+
     /// <summary>
     /// PayTR "Bildirim URL" (Mağaza Paneli → Destek &amp; Kurulum → Ayarlar): https://alanadiniz/odeme/paytr/bildirim
     /// Kurallar (PayTR): giriş istemez, oturum kullanmaz, hash doğrulanır, yanıt sadece "OK" metnidir;
@@ -25,8 +29,10 @@ public class PaymentNotificationsController(
     [HttpPost("odeme/paytr/bildirim")]
     public async Task<IActionResult> PayTrNotification(CancellationToken ct)
     {
+        // Aktif sağlayıcı değiştirilmiş olsa da PayTR'nin geç gelen bildirimi işlenir.
+        if (providers.Get(PaymentProviderCatalog.PayTr) is not { } payTr) return NotFound();
         var form = (await Request.ReadFormAsync(ct)).ToDictionary(k => k.Key, v => v.Value.ToString());
-        var notification = provider.VerifyNotification(form);
+        var notification = payTr.VerifyNotification(form);
         if (notification is null)
         {
             // Hash tutmuyor: istek PayTR'den gelmiyor olabilir. İşlem yapma; PayTR'ye de "OK" deme.
@@ -54,7 +60,8 @@ public class PaymentNotificationsController(
 
     /// <summary>
     /// Ortak ödeme sayfalarının dönüş adresi (callbackUrl; ödeme başlarken otomatik verilir):
-    /// PTT Akıllı Esnaf → /odeme/ptt/donus, iyzico → /odeme/iyzico/donus (iyzico "token" alanını POST eder).
+    /// PTT Akıllı Esnaf → /odeme/ptt/donus, iyzico → /odeme/iyzico/donus (iyzico "token" alanını POST eder),
+    /// Garanti BBVA → /odeme/garanti/donus (sonuç sayfası "n" parametresinde base64url).
     /// Sonuç müşterinin tarayıcısıyla gelir, bu yüzden formdaki sonuca güvenilmez: ödeme sağlayıcıya sorgulanır
     /// (ConfirmReturnAsync). Ardından müşteri ödeme sonucu sayfasına (next) yönlenir.
     /// Oturum çerezi gerekmez (istek sağlayıcının sayfasından gelir).
@@ -64,12 +71,27 @@ public class PaymentNotificationsController(
     [EnableRateLimiting(PasswordResetRateLimit.PaymentReturnPolicy)]
     [AcceptVerbs("GET", "POST", Route = "odeme/ptt/donus")]
     [AcceptVerbs("GET", "POST", Route = "odeme/iyzico/donus")]
-    public async Task<IActionResult> PttReturn(string? oid, string? next, CancellationToken ct)
+    [AcceptVerbs("GET", "POST", Route = "odeme/garanti/donus")]
+    public async Task<IActionResult> PttReturn(string? oid, string? next, string? n, CancellationToken ct)
     {
+        // Garanti: sonuç sayfası yüzde kodlamasız taşınır (bkz. GarantiPaymentProvider.ReturnUrl).
+        next ??= GarantiPaymentProvider.DecodeNext(n);
+
+        // Dönüş adresi hangi sağlayıcınınsa sonuç ona sorulur (aktif sağlayıcı bu arada değiştirilmiş olabilir).
+        var path = Request.Path.Value ?? string.Empty;
+        var key = path.Contains("/garanti/", StringComparison.OrdinalIgnoreCase) ? PaymentProviderCatalog.Garanti
+            : path.Contains("/iyzico/", StringComparison.OrdinalIgnoreCase) ? PaymentProviderCatalog.Iyzico
+            : PaymentProviderCatalog.PttAkilliEsnaf;
+        if (providers.Get(key) is not { } provider)
+        {
+            logger.LogWarning("{Key} dönüşü geldi ama sağlayıcı sunucuda tanımlı değil: {Oid}", key, oid);
+            return Redirect(SafeLocalUrl(next));
+        }
+
         var data = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (Request.HasFormContentType)
-            foreach (var (key, value) in await Request.ReadFormAsync(ct))
-                data[key] = value.ToString();
+            foreach (var (field, value) in await Request.ReadFormAsync(ct))
+                data[field] = value.ToString();
         if (!string.IsNullOrWhiteSpace(oid)) data.TryAdd("oid", oid);
 
         PaymentNotification? notification = null;
@@ -102,6 +124,43 @@ public class PaymentNotificationsController(
         }
 
         return Redirect(SafeLocalUrl(next));
+    }
+
+    /// <summary>
+    /// Garanti BBVA ortak ödeme sayfasına geçiş: banka sayfası bir POST formuyla açılır, bu sayfa imzalı formu
+    /// (tutar sunucudaki ödeme kaydından) hazırlayıp tarayıcıyla bankaya otomatik gönderir. Oturum gerekmez
+    /// (mobil uygulama içi tarayıcı); yalnızca bekleyen Garanti ödemesi için çalışır.
+    /// </summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(PasswordResetRateLimit.PaymentReturnPolicy)]
+    [HttpGet("odeme/garanti/yonlendir/{oid}")]
+    public async Task<IActionResult> GarantiRedirect(string oid, string? next, CancellationToken ct)
+    {
+        if (providers.Get(PaymentProviderCatalog.Garanti) is not GarantiPaymentProvider garanti) return NotFound();
+        var checkout = await payments.GetOpenCheckoutAsync(oid, garanti.Name, ct);
+        if (checkout is null)
+            // Deneme kapanmış (ödendi / süresi doldu / yenisi başlatıldı): müşteri sonuç sayfasına döner.
+            return Redirect(SafeLocalUrl(next));
+
+        var resultUrl = SafeLocalUrl(next);
+        if (resultUrl.StartsWith('/')) resultUrl = $"{Request.Scheme}://{Request.Host}{resultUrl}";
+        var form = garanti.BuildForm(checkout.MerchantOid, checkout.Amount, checkout.Email,
+            HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1", resultUrl);
+
+        var enc = System.Text.Encodings.Web.HtmlEncoder.Default;
+        var html = new System.Text.StringBuilder()
+            .Append("<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+            .Append("<meta name=\"robots\" content=\"noindex\"><title>Güvenli ödeme sayfasına yönlendiriliyor…</title></head>")
+            .Append("<body style=\"font-family:sans-serif;text-align:center;padding:3rem 1rem;color:#333\">")
+            .Append("<p>Garanti BBVA güvenli ödeme sayfasına yönlendiriliyorsunuz…</p>")
+            .Append("<form id=\"garanti\" method=\"post\" action=\"").Append(enc.Encode(form.ActionUrl)).Append("\">");
+        foreach (var (name, value) in form.Fields)
+            html.Append("<input type=\"hidden\" name=\"").Append(enc.Encode(name)).Append("\" value=\"").Append(enc.Encode(value)).Append("\">");
+        html.Append("<noscript><button type=\"submit\">Ödeme sayfasına devam et</button></noscript></form>")
+            .Append("<script>document.getElementById('garanti').submit();</script></body></html>");
+
+        Response.Headers.CacheControl = "no-store";
+        return Content(html.ToString(), "text/html; charset=utf-8");
     }
 
     /// <summary>Açık yönlendirmeyi önler: yalnızca göreli adres veya bu sitenin adresi kabul edilir.</summary>

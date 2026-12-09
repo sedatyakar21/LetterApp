@@ -71,6 +71,9 @@ public sealed record PaymentRowDto(
 public sealed record BankTransferInstructionsDto(string BankName, string AccountHolder, string Iban, decimal Amount,
     string Reference, string? Note, DateTime DueAt, decimal Discount);
 
+/// <summary>Sağlayıcının ödeme sayfasına gönderilecek açık deneme (tutar sunucudaki kayıttan gelir).</summary>
+public sealed record ProviderCheckoutDto(string MerchantOid, decimal Amount, string Email);
+
 public enum PaymentCompletion { Paid, Failed, AlreadyProcessed, LateSuccessRefunded, LateSuccessRefundFailed, Unknown }
 
 /// <summary>
@@ -87,11 +90,14 @@ public sealed class PaymentService(
     ILoyaltyAccountRepository loyaltyAccounts,
     LoyaltyService loyalty,
     CheckoutCalculator checkout,
-    IPaymentProvider provider,
+    IPaymentProviders providers,
     IBankTransferSettingsRepository bankTransfers,
     IUnitOfWork unitOfWork)
 {
     public const string PointsOnlyProvider = "MektupPuan";
+
+    /// <summary>Yeni ödemelerde kullanılan (yönetimden seçilen) sağlayıcı.</summary>
+    private IPaymentProvider provider => providers.Active;
 
     public string ProviderName => provider.Name;
     public bool ProviderIsSimulation => provider.IsSimulation;
@@ -268,8 +274,9 @@ public sealed class PaymentService(
         {
             // Sonucu tarayıcıyla dönen sağlayıcıda (PTT) müşteri dönüş sayfasına gelmeden çıkmış olabilir:
             // kapatmadan önce sağlayıcıya sorulur; para çekildiyse ödeme tamamlanır.
-            if (!payment.IsBankTransfer && payment.Provider == provider.Name
-                && await provider.QueryAsync(payment.MerchantOid, ct) is { Success: true } paid)
+            // Sorgu, ödemeyi alan sağlayıcıya yapılır (yönetimden sağlayıcı değiştirilmiş olabilir).
+            if (!payment.IsBankTransfer && providers.ForPayment(payment.Provider) is { } owner
+                && await owner.QueryAsync(payment.MerchantOid, ct) is { Success: true } paid)
             {
                 await CompleteAsync(paid, ct);
                 continue;
@@ -327,6 +334,18 @@ public sealed class PaymentService(
         return (payment, letter);
     }
 
+    /// <summary>
+    /// Sağlayıcının ödeme sayfasına yönlendirmek için açık ödeme denemesi (giriş gerektirmez: mobil uygulama içi
+    /// tarayıcıda oturum çerezi yoktur). Yalnızca bekleyen ve verilen sağlayıcıya ait deneme döner.
+    /// </summary>
+    public async Task<ProviderCheckoutDto?> GetOpenCheckoutAsync(string merchantOid, string providerName, CancellationToken ct = default)
+    {
+        var p = await payments.GetByMerchantOidAsync(merchantOid, ct);
+        if (p is not { IsPending: true } || p.Provider != providerName) return null;
+        var customer = await customers.GetAsync(p.CustomerId, ct);
+        return new ProviderCheckoutDto(p.MerchantOid, p.Amount, customer?.Email.Value ?? string.Empty);
+    }
+
     public async Task<PaymentStatusDto?> GetStatusAsync(string merchantOid, Guid customerId, CancellationToken ct = default)
     {
         var p = await payments.GetByMerchantOidAsync(merchantOid, ct);
@@ -381,7 +400,10 @@ public sealed class PaymentService(
         payment.RecordLateSuccess(n.TotalAmount, n.IsTest);
         await unitOfWork.SaveChangesAsync(ct);
 
-        var refund = await provider.RefundAsync(payment.MerchantOid, payment.RefundableAmount, ct);
+        var owner = providers.ForPayment(payment.Provider);
+        var refund = owner is null
+            ? new PaymentRefundResult(false, $"{payment.Provider} sağlayıcısının bilgileri sunucuda tanımlı değil; iade elle yapılmalı.")
+            : await owner.RefundAsync(payment.MerchantOid, payment.RefundableAmount, ct);
         if (refund.Succeeded) payment.MarkRefunded(payment.RefundableAmount);
         else payment.MarkRefundFailed(refund.Error ?? "İade yapılamadı.");
         await unitOfWork.SaveChangesAsync(ct);
@@ -409,13 +431,15 @@ public sealed class PaymentService(
 }
 
 /// <summary>Ödemesi alınmış mektup iptal edilince, ödeme sağlayıcısında iade başlatır.</summary>
-public sealed class PaymentRefundHandler(IPaymentRepository payments, IPaymentProvider provider, IUnitOfWork unitOfWork)
+public sealed class PaymentRefundHandler(IPaymentRepository payments, IPaymentProviders providers, IUnitOfWork unitOfWork)
     : IDomainEventHandler<LetterCancelledAfterPayment>
 {
     public async Task HandleAsync(LetterCancelledAfterPayment e, CancellationToken ct)
     {
         var payment = await payments.GetSucceededForLetterAsync(e.LetterId, ct);
-        if (payment is null || payment.RefundableAmount <= 0 || payment.Provider != provider.Name) return;
+        if (payment is null || payment.RefundableAmount <= 0) return;
+        // İade, ödemeyi alan sağlayıcıdan yapılır (o sırada aktif olan başka olabilir). Puan / havale ödemelerinin sağlayıcısı yoktur.
+        if (providers.ForPayment(payment.Provider) is not { } provider) return;
 
         var refund = await provider.RefundAsync(payment.MerchantOid, payment.RefundableAmount, ct);
         if (refund.Succeeded) payment.MarkRefunded(payment.RefundableAmount);

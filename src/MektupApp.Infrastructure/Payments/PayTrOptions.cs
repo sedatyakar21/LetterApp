@@ -9,7 +9,12 @@ public sealed class PaymentOptions
 {
     public const string Section = "Payment";
 
-    /// <summary>"Simulation" (varsayılan, gerçek tahsilat yok), "PayTR", "PttAkilliEsnaf" veya "Iyzico".</summary>
+    /// <summary>
+    /// Varsayılan sağlayıcı: "Simulation" (gerçek tahsilat yok), "PayTR", "PttAkilliEsnaf", "Iyzico" veya "Garanti".
+    /// Bilgileri tanımlı tüm sağlayıcılar yüklenir; yeni ödemelerde hangisinin kullanılacağı Yönetim → Ödeme Altyapısı'ndan
+    /// seçilir. Orada seçim yapılmadıysa (ya da seçilenin bilgileri silindiyse) bu değer kullanılır.
+    /// Simülasyon yalnızca bu değer "Simulation" iken seçilebilir.
+    /// </summary>
     public string Provider { get; set; } = "Simulation";
 
     /// <summary>Sonucu gelmeyen ödeme denemesi bu süreden sonra kapatılır (PayTR timeout_limit'ten uzun olmalı).</summary>
@@ -19,13 +24,65 @@ public sealed class PaymentOptions
 
     public PttAkilliEsnafOptions PttAkilliEsnaf { get; set; } = new();
 
-    public bool UsePayTr => Provider.Equals("PayTR", StringComparison.OrdinalIgnoreCase);
-
-    public bool UsePttAkilliEsnaf => Provider.Equals("PttAkilliEsnaf", StringComparison.OrdinalIgnoreCase);
-
     public IyzicoOptions Iyzico { get; set; } = new();
 
-    public bool UseIyzico => Provider.Equals("Iyzico", StringComparison.OrdinalIgnoreCase);
+    public GarantiOptions Garanti { get; set; } = new();
+}
+
+/// <summary>
+/// Garanti BBVA sanal POS, Ortak Ödeme Sayfası (dev.garantibbva.com.tr). Üye işyeri no, terminal no, provizyon / iade
+/// kullanıcı şifreleri ve 3D güvenlik anahtarı (StoreKey) Garanti Sanal POS Yönetim Ekranı'nda tanımlanır.
+/// Şifreleri ve StoreKey'i appsettings.json'a yazmayın: Payment__Garanti__ProvisionPassword,
+/// Payment__Garanti__RefundPassword, Payment__Garanti__StoreKey ortam değişkenleri veya user-secrets.
+/// </summary>
+public sealed class GarantiOptions
+{
+    public const string TestGatewayUrl = "https://sanalposprovtest.garantibbva.com.tr/servlet/gt3dengine";
+    public const string TestApiUrl = "https://sanalposprovtest.garantibbva.com.tr/VPServlet";
+
+    /// <summary>Ortak ödeme sayfası (form POST). Canlı: https://sanalposprov.garanti.com.tr/servlet/gt3dengine</summary>
+    public string GatewayUrl { get; set; } = TestGatewayUrl;
+
+    /// <summary>XML servisi (sorgulama / iptal / iade). Canlı: https://sanalposprov.garanti.com.tr/VPServlet</summary>
+    public string ApiUrl { get; set; } = TestApiUrl;
+
+    /// <summary>Üye işyeri numarası.</summary>
+    public string MerchantId { get; set; } = string.Empty;
+
+    /// <summary>Terminal numarası (8–9 hane).</summary>
+    public string TerminalId { get; set; } = string.Empty;
+
+    /// <summary>terminaluserid / UserID alanı (genelde PROVAUT ya da işyerinin kullanıcı adı).</summary>
+    public string TerminalUserId { get; set; } = "PROVAUT";
+
+    /// <summary>Satış (ortak ödeme sayfası) ve sorgulama kullanıcısı: PROVAUT ya da PROVOOS.</summary>
+    public string ProvisionUserId { get; set; } = "PROVAUT";
+    public string ProvisionPassword { get; set; } = string.Empty;
+
+    /// <summary>İptal / iade kullanıcısı: PROVRFN. Şifresi boşsa ProvisionPassword kullanılır.</summary>
+    public string RefundUserId { get; set; } = "PROVRFN";
+    public string RefundPassword { get; set; } = string.Empty;
+
+    /// <summary>3D güvenlik anahtarı (Sanal POS Yönetim Ekranı → Ayarlar → 3D Secure Ayarları).</summary>
+    public string StoreKey { get; set; } = string.Empty;
+
+    /// <summary>"3D_OOS_PAY": ortak ödeme sayfası + 3D Secure (önerilen) · "OOS_PAY": 3D'siz ortak ödeme sayfası.</summary>
+    public string SecurityLevel { get; set; } = "3D_OOS_PAY";
+
+    /// <summary>Ödeme sayfasında görünen firma adı.</summary>
+    public string CompanyName { get; set; } = "BiMektubum";
+
+    public string Lang { get; set; } = "tr";
+
+    /// <summary>949: Türk lirası.</summary>
+    public int Currency { get; set; } = 949;
+
+    /// <summary>Boş: tek çekim.</summary>
+    public string InstallmentCount { get; set; } = string.Empty;
+
+    public int HttpTimeoutSeconds { get; set; } = 20;
+
+    public bool IsTest => GatewayUrl.Contains("test", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>

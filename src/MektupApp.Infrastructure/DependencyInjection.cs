@@ -120,8 +120,9 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Payment:Provider = "PayTR" ise PayTR, "PttAkilliEsnaf" ise PTT Akıllı Esnaf sanal POS, "Iyzico" ise iyzico, değilse simülasyon. Süresi dolan ödeme denemeleri
-    /// her iki durumda da arka planda kapatılır.
+    /// Bilgileri tanımlı tüm ödeme sağlayıcıları (iyzico, Garanti BBVA, PayTR, PTT Akıllı Esnaf) kaydedilir; yeni ödemelerde
+    /// hangisinin kullanılacağı Yönetim → Ödeme Altyapısı'ndan seçilir (seçim yoksa Payment:Provider). Süresi dolan ödeme
+    /// denemeleri arka planda kapatılır.
     /// </summary>
     private static void AddPaymentProvider(IServiceCollection services, IConfiguration config)
     {
@@ -132,43 +133,69 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IBankTransferSettingsRepository, BankTransferSettingsRepository>();
 
-        if (payment.UsePayTr)
-        {
-            var p = payment.PayTR;
-            if (string.IsNullOrWhiteSpace(p.MerchantId) || string.IsNullOrWhiteSpace(p.MerchantKey) || string.IsNullOrWhiteSpace(p.MerchantSalt))
-                throw new InvalidOperationException(
-                    "Payment:Provider = PayTR ama Payment:PayTR:MerchantId / MerchantKey / MerchantSalt tanımlı değil. " +
-                    "Bilgileri user-secrets veya ortam değişkeni ile verin (Payment__PayTR__MerchantKey vb.).");
+        services.AddScoped<IPaymentProviderSettingsRepository, PaymentProviderSettingsRepository>();
 
-            services.AddHttpClient<IPaymentProvider, PayTrPaymentProvider>(c =>
-                c.Timeout = TimeSpan.FromSeconds(Math.Max(5, p.HttpTimeoutSeconds)));
+        // Bilgileri tanımlı her sağlayıcı kaydedilir; hangisinin yeni ödemelerde kullanılacağı yönetimden seçilir.
+        var entries = new List<(string Key, Type Type)>();
+        var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        var iyzico = payment.Iyzico;
+        if (!string.IsNullOrWhiteSpace(iyzico.ApiKey) && !string.IsNullOrWhiteSpace(iyzico.SecretKey))
+        {
+            services.AddHttpClient<IyzicoPaymentProvider>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, iyzico.HttpTimeoutSeconds)));
+            entries.Add((PaymentProviderCatalog.Iyzico, typeof(IyzicoPaymentProvider)));
         }
-        else if (payment.UsePttAkilliEsnaf)
-        {
-            var p = payment.PttAkilliEsnaf;
-            if (!long.TryParse(p.ClientId, out _) || string.IsNullOrWhiteSpace(p.ApiUser) || string.IsNullOrWhiteSpace(p.ApiPass))
-                throw new InvalidOperationException(
-                    "Payment:Provider = PttAkilliEsnaf ama Payment:PttAkilliEsnaf:ClientId (sayı) / ApiUser / ApiPass tanımlı değil. " +
-                    "ApiPass'i user-secrets veya ortam değişkeni ile verin (Payment__PttAkilliEsnaf__ApiPass).");
+        else errors[PaymentProviderCatalog.Iyzico] = "Payment:Iyzico:ApiKey / SecretKey tanımlı değil (Payment__Iyzico__ApiKey, Payment__Iyzico__SecretKey).";
 
-            services.AddHttpClient<IPaymentProvider, PttAkilliEsnafPaymentProvider>(c =>
-                c.Timeout = TimeSpan.FromSeconds(Math.Max(5, p.HttpTimeoutSeconds)));
+        var garanti = payment.Garanti;
+        if (!string.IsNullOrWhiteSpace(garanti.MerchantId) && !string.IsNullOrWhiteSpace(garanti.TerminalId)
+            && !string.IsNullOrWhiteSpace(garanti.ProvisionPassword) && !string.IsNullOrWhiteSpace(garanti.StoreKey))
+        {
+            services.AddHttpClient<GarantiPaymentProvider>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, garanti.HttpTimeoutSeconds)));
+            entries.Add((PaymentProviderCatalog.Garanti, typeof(GarantiPaymentProvider)));
         }
-        else if (payment.UseIyzico)
-        {
-            var p = payment.Iyzico;
-            if (string.IsNullOrWhiteSpace(p.ApiKey) || string.IsNullOrWhiteSpace(p.SecretKey))
-                throw new InvalidOperationException(
-                    "Payment:Provider = Iyzico ama Payment:Iyzico:ApiKey / SecretKey tanımlı değil. " +
-                    "Anahtarları appsettings.json → Payment:Iyzico bölümüne ya da ortam değişkeni olarak (Payment__Iyzico__ApiKey, Payment__Iyzico__SecretKey) girin.");
+        else errors[PaymentProviderCatalog.Garanti] = "Payment:Garanti:MerchantId / TerminalId / ProvisionPassword / StoreKey tanımlı değil " +
+                                                      "(Payment__Garanti__ProvisionPassword, Payment__Garanti__StoreKey).";
 
-            services.AddHttpClient<IPaymentProvider, IyzicoPaymentProvider>(c =>
-                c.Timeout = TimeSpan.FromSeconds(Math.Max(5, p.HttpTimeoutSeconds)));
+        var payTr = payment.PayTR;
+        if (!string.IsNullOrWhiteSpace(payTr.MerchantId) && !string.IsNullOrWhiteSpace(payTr.MerchantKey) && !string.IsNullOrWhiteSpace(payTr.MerchantSalt))
+        {
+            services.AddHttpClient<PayTrPaymentProvider>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, payTr.HttpTimeoutSeconds)));
+            entries.Add((PaymentProviderCatalog.PayTr, typeof(PayTrPaymentProvider)));
+        }
+        else errors[PaymentProviderCatalog.PayTr] = "Payment:PayTR:MerchantId / MerchantKey / MerchantSalt tanımlı değil (Payment__PayTR__MerchantKey vb.).";
+
+        var ptt = payment.PttAkilliEsnaf;
+        if (long.TryParse(ptt.ClientId, out _) && !string.IsNullOrWhiteSpace(ptt.ApiUser) && !string.IsNullOrWhiteSpace(ptt.ApiPass))
+        {
+            services.AddHttpClient<PttAkilliEsnafPaymentProvider>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, ptt.HttpTimeoutSeconds)));
+            entries.Add((PaymentProviderCatalog.PttAkilliEsnaf, typeof(PttAkilliEsnafPaymentProvider)));
+        }
+        else errors[PaymentProviderCatalog.PttAkilliEsnaf] = "Payment:PttAkilliEsnaf:ClientId (sayı) / ApiUser / ApiPass tanımlı değil (Payment__PttAkilliEsnaf__ApiPass).";
+
+        // Varsayılan (yönetimden seçim yapılmadıysa): Payment:Provider. Simülasyon yalnızca varsayılan simülasyonsa seçilebilir,
+        // böylece canlı sunucuda yanlışlıkla "ücretsiz" ödemeye geçilemez.
+        string defaultKey;
+        if (payment.Provider.Equals(PaymentProviderCatalog.Simulation, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(payment.Provider))
+        {
+            services.AddSingleton<SimulatedPaymentProvider>();
+            entries.Add((PaymentProviderCatalog.Simulation, typeof(SimulatedPaymentProvider)));
+            defaultKey = PaymentProviderCatalog.Simulation;
         }
         else
         {
-            services.AddSingleton<IPaymentProvider, SimulatedPaymentProvider>();
+            defaultKey = entries.Select(e => e.Key).FirstOrDefault(k => k.Equals(payment.Provider, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException(errors.TryGetValue(payment.Provider, out var why)
+                    ? $"Payment:Provider = {payment.Provider} ama {why}"
+                    : $"Payment:Provider = {payment.Provider} tanınmıyor (Iyzico, Garanti, PayTR, PttAkilliEsnaf veya Simulation).");
         }
+
+        services.AddSingleton(new PaymentProviderCatalog(entries, defaultKey));
+        services.AddSingleton<PaymentProviderSelection>();
+        services.AddScoped<IPaymentProviders, PaymentProviders>();
+        // Yeni ödemelerde kullanılacak (yönetimden seçilen) sağlayıcı.
+        services.AddScoped(sp => sp.GetRequiredService<IPaymentProviders>().Active);
+        services.AddHostedService<PaymentProviderSelectionRefresher>();
 
         services.AddHostedService<PaymentExpiryService>();
     }

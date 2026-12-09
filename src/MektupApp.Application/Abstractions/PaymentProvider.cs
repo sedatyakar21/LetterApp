@@ -3,7 +3,7 @@ namespace MektupApp.Application.Abstractions;
 // Ödeme sağlayıcısı portu. Ödeme asenkrondur: müşteri sağlayıcının formunda (PayTR iFrame) öder,
 // kesin sonuç sağlayıcının sunucumuza gönderdiği bildirimle gelir. Müşterinin geri yönlendirildiği
 // "başarılı / başarısız" sayfaları sonuç kabul edilmez.
-// Uygulamaları Infrastructure'da: PayTrPaymentProvider, PttAkilliEsnafPaymentProvider ve SimulatedPaymentProvider.
+// Uygulamaları Infrastructure'da: PayTr, PttAkilliEsnaf, Iyzico, Garanti ve Simulated PaymentProvider.
 
 /// <param name="City">Gönderen adresinin ili (iyzico alıcı / fatura adresi için).</param>
 /// <param name="CustomerId">Müşterinin kalıcı kimliği (iyzico alıcı kimliği).</param>
@@ -34,6 +34,39 @@ public sealed record PaymentNotification(
     bool IsTest);
 
 public sealed record PaymentRefundResult(bool Succeeded, string? Error);
+
+/// <summary>Yönetim ekranında seçilebilecek, bilgileri tanımlı bir ödeme sağlayıcısı.</summary>
+/// <param name="Key">Kalıcı anahtar ("Iyzico", "Garanti", "PayTR", "PttAkilliEsnaf", "Simulation").</param>
+public sealed record PaymentProviderOption(string Key, string Name, string EnvironmentLabel, bool IsSimulation);
+
+/// <summary>Aktif sağlayıcı seçimi (yönetimden değiştirilir).</summary>
+public sealed record PaymentProviderSelectionDto(
+    string ActiveKey,
+    IReadOnlyList<PaymentProviderOption> Available,
+    DateTime? UpdatedAt,
+    string? UpdatedBy,
+    string? Warning);
+
+/// <summary>
+/// Tanımlı ödeme sağlayıcıları. Yeni ödemeler <see cref="Active"/> ile başlar (yönetimden seçilen); başlamış bir
+/// ödemenin sonucu, sorgusu ve iadesi ise ödemeyi alan sağlayıcıyla yapılır (<see cref="ForPayment"/>), böylece
+/// sağlayıcı değiştirilse de açık ödemeler ve iadeler doğru yere gider.
+/// </summary>
+public interface IPaymentProviders
+{
+    IPaymentProvider Active { get; }
+
+    /// <summary>Anahtarla (ör. "Garanti"); tanımlı değilse null.</summary>
+    IPaymentProvider? Get(string key);
+
+    /// <summary>Ödeme kaydındaki sağlayıcı adıyla (Payment.Provider, ör. "Garanti BBVA"); tanımlı değilse null.</summary>
+    IPaymentProvider? ForPayment(string providerName);
+
+    Task<PaymentProviderSelectionDto> GetSelectionAsync(CancellationToken ct = default);
+
+    /// <summary>Yeni ödemeler için sağlayıcıyı değiştirir (kalıcı).</summary>
+    Task SelectAsync(string key, string updatedBy, CancellationToken ct = default);
+}
 
 public interface IPaymentProvider
 {

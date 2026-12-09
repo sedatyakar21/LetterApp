@@ -68,6 +68,28 @@ internal sealed class BankTransferSettingsRepository(AppDbContext db) : IBankTra
     public void Add(BankTransferSettings settings) => db.Set<BankTransferSettings>().Add(settings);
 }
 
+internal sealed class PaymentProviderSettingsConfiguration : IEntityTypeConfiguration<PaymentProviderSettings>
+{
+    public void Configure(EntityTypeBuilder<PaymentProviderSettings> b)
+    {
+        b.ToTable("PaymentProviderSettings");
+        b.HasKey(s => s.Id);
+        b.Property(s => s.Id).ValueGeneratedNever();
+        b.Ignore(s => s.DomainEvents);
+        b.Property(s => s.ActiveProvider).HasMaxLength(PaymentProviderSettings.MaxKeyLength).IsRequired();
+        b.Property(s => s.UpdatedBy).HasMaxLength(200);
+    }
+}
+
+internal sealed class PaymentProviderSettingsRepository(AppDbContext db) : IPaymentProviderSettingsRepository
+{
+    public async Task<PaymentProviderSettings?> GetAsync(CancellationToken ct = default) =>
+        db.Set<PaymentProviderSettings>().Local.FirstOrDefault(s => s.Id == PaymentProviderSettings.SingletonId)
+        ?? await db.Set<PaymentProviderSettings>().FirstOrDefaultAsync(s => s.Id == PaymentProviderSettings.SingletonId, ct);
+
+    public void Add(PaymentProviderSettings settings) => db.Set<PaymentProviderSettings>().Add(settings);
+}
+
 internal sealed class PaymentRepository(AppDbContext db) : IPaymentRepository
 {
     public Task<Payment?> GetByMerchantOidAsync(string merchantOid, CancellationToken ct = default) =>

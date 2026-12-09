@@ -1,0 +1,75 @@
+@model MektupApp.Application.Abstractions.PaymentProviderSelectionDto
+@{
+    ViewData["Title"] = "Ödeme Altyapısı";
+    var active = Model.Available.FirstOrDefault(p => p.Key.Equals(Model.ActiveKey, StringComparison.OrdinalIgnoreCase));
+}
+
+<h1 class="h4 mb-1">Ödeme Altyapısı</h1>
+<p class="text-muted small mb-3">
+    Kart ile ödemelerin hangi sanal POS / ödeme sağlayıcısıyla alınacağını seçin. Değişiklik hemen geçerli olur ve
+    <strong>yalnızca yeni ödemeleri</strong> etkiler: o anda ödeme sayfasında olan müşterinin ödemesi ve sonraki iadeler,
+    ödemeyi alan sağlayıcıyla tamamlanır.
+    @if (Model.UpdatedAt is { } at && Model.UpdatedBy is not null)
+    {
+        <br />@:Son değişiklik: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy
+    }
+</p>
+
+@if (Model.Warning is not null)
+{
+    <div class="alert alert-warning small">@Model.Warning</div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <form asp-action="Index" method="post">
+            <section class="admin-card p-3 mb-3">
+                <h2 class="h6">Kart ödemesi sağlayıcısı</h2>
+                @foreach (var p in Model.Available)
+                {
+                    var isActive = p.Key.Equals(Model.ActiveKey, StringComparison.OrdinalIgnoreCase);
+                    var id = "provider-" + p.Key;
+                    <div class="form-check border rounded p-2 ps-5 mb-2 @(isActive ? "border-primary bg-light" : "")">
+                        <input class="form-check-input" type="radio" name="provider" id="@id" value="@p.Key" @(isActive ? "checked" : "") />
+                        <label class="form-check-label d-block" for="@id">
+                            <span class="fw-semibold">@p.Name</span>
+                            @if (isActive)
+                            {
+                                <span class="badge bg-success ms-1">Aktif</span>
+                            }
+                            <span class="d-block small text-muted">@p.EnvironmentLabel</span>
+                            @if (p.IsSimulation)
+                            {
+                                <span class="d-block small text-danger">Gerçek tahsilat yapılmaz; yalnızca geliştirme / deneme içindir.</span>
+                            }
+                        </label>
+                    </div>
+                }
+                @if (Model.Available.Count <= 1)
+                {
+                    <p class="small text-muted mb-0">
+                        Şu an sunucuda yalnızca bir sağlayıcının bilgileri tanımlı. Diğerlerinin burada görünmesi için bilgilerini
+                        sunucu ayarlarına (ortam değişkenleri) ekleyip uygulamayı yeniden başlatın.
+                    </p>
+                }
+            </section>
+            <button type="submit" class="btn btn-primary" @(Model.Available.Count <= 1 ? "disabled" : "")>Kaydet</button>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        <section class="admin-card p-3">
+            <h2 class="h6">Nasıl çalışır?</h2>
+            <ul class="small mb-0 ps-3">
+                <li>Şu an kart ödemeleri <strong>@(active?.Name ?? Model.ActiveKey)</strong> ile alınıyor.</li>
+                <li>Listede yalnızca bilgileri sunucuda tanımlı sağlayıcılar görünür. Bilgiler (anahtar, şifre) güvenlik için
+                    buradan değil, sunucu ayarlarından girilir:
+                    <span class="font-monospace">Payment__Iyzico__ApiKey</span>,
+                    <span class="font-monospace">Payment__Garanti__StoreKey</span> vb.</li>
+                <li>Sağlayıcı değişince açık kalan ödeme denemeleri yine kendi sağlayıcısına sorularak kapatılır; ödemesi
+                    alınmış siparişin iptalinde iade, parayı çeken sağlayıcıdan yapılır.</li>
+                <li>Havale / EFT ve MektupPuan ödemeleri bu seçimden etkilenmez.</li>
+            </ul>
+        </section>
+    </div>
+</div>
