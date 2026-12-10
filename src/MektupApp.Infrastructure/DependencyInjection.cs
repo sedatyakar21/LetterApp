@@ -155,7 +155,7 @@ public static class DependencyInjection
             entries.Add((PaymentProviderCatalog.Garanti, typeof(GarantiPaymentProvider)));
         }
         else errors[PaymentProviderCatalog.Garanti] = "Payment:Garanti:MerchantId / TerminalId / ProvisionPassword / StoreKey tanımlı değil " +
-                                                      "(Payment__Garanti__ProvisionPassword, Payment__Garanti__StoreKey).";
+                                                      "(appsettings.json veya Payment__Garanti__ProvisionPassword, Payment__Garanti__StoreKey).";
 
         var payTr = payment.PayTR;
         if (!string.IsNullOrWhiteSpace(payTr.MerchantId) && !string.IsNullOrWhiteSpace(payTr.MerchantKey) && !string.IsNullOrWhiteSpace(payTr.MerchantSalt))

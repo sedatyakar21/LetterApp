@@ -32,8 +32,8 @@ public sealed class PaymentOptions
 /// <summary>
 /// Garanti BBVA sanal POS, Ortak Ödeme Sayfası (dev.garantibbva.com.tr). Üye işyeri no, terminal no, provizyon / iade
 /// kullanıcı şifreleri ve 3D güvenlik anahtarı (StoreKey) Garanti Sanal POS Yönetim Ekranı'nda tanımlanır.
-/// Şifreleri ve StoreKey'i appsettings.json'a yazmayın: Payment__Garanti__ProvisionPassword,
-/// Payment__Garanti__RefundPassword, Payment__Garanti__StoreKey ortam değişkenleri veya user-secrets.
+/// Şifreler ve StoreKey appsettings.json'daki Payment:Garanti bölümünden okunur (gerçek değerler git'e gönderilmez);
+/// Payment__Garanti__* ortam değişkenleri veya user-secrets varsa onlar önceliklidir.
 /// </summary>
 public sealed class GarantiOptions
 {

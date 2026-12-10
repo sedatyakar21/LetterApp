@@ -63,9 +63,9 @@
             <ul class="small mb-0 ps-3">
                 <li>Şu an kart ödemeleri <strong>@(active?.Name ?? Model.ActiveKey)</strong> ile alınıyor.</li>
                 <li>Listede yalnızca bilgileri sunucuda tanımlı sağlayıcılar görünür. Bilgiler (anahtar, şifre) güvenlik için
-                    buradan değil, sunucu ayarlarından girilir:
-                    <span class="font-monospace">Payment__Iyzico__ApiKey</span>,
-                    <span class="font-monospace">Payment__Garanti__StoreKey</span> vb.</li>
+                    buradan değil, sunucu ayarlarından girilir: sunucudaki
+                    <span class="font-monospace">appsettings.json</span> (ör. Payment → Garanti → StoreKey) ya da
+                    <span class="font-monospace">Payment__Garanti__StoreKey</span> gibi ortam değişkenleri.</li>
                 <li>Sağlayıcı değişince açık kalan ödeme denemeleri yine kendi sağlayıcısına sorularak kapatılır; ödemesi
                     alınmış siparişin iptalinde iade, parayı çeken sağlayıcıdan yapılır.</li>
                 <li>Havale / EFT ve MektupPuan ödemeleri bu seçimden etkilenmez.</li>
