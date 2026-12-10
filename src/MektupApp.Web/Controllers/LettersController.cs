@@ -390,9 +390,12 @@ public class LettersController(LetterService letters, AccountService accounts, P
     /// bildirim gelene kadar sayfa kendini yeniler.
     /// </summary>
     [HttpGet("mektup/{id:guid}/odeme/sonuc")]
+    [AllowAnonymous]
     public async Task<IActionResult> PaymentResult(Guid id, string oid, int? cerceve, CancellationToken ct)
     {
-        // Ödeme formu Mektup Yaz ekranında çerçeve içindeyse: çerçeveden çıkıp sonucu sayfanın tamamında göster.
+        // Ödeme formu çerçeve içindeyse: çerçeveden çıkıp sonucu sayfanın tamamında göster. Bu adım oturumsuz çalışır:
+        // banka dönüşü başka siteden (bankadan) geldiği için çerçevedeki istekte oturum çerezi gönderilmez; sayfanın
+        // tamamındaki istekte gönderilir. Sonuç bilgisi aşağıda, oturum açıkken gösterilir.
         if (cerceve == 1)
         {
             var target = JsonSerializer.Serialize(Url.Action(nameof(PaymentResult), new { id, oid }));
@@ -400,9 +403,18 @@ public class LettersController(LetterService letters, AccountService accounts, P
                 $"<p style=\"font-family:sans-serif\">Ödeme sonucu açılıyor…</p><script>window.top.location.replace({target});</script>",
                 "text/html; charset=utf-8");
         }
+        if (User.Identity?.IsAuthenticated != true) return Challenge();
 
         var status = await payments.GetStatusAsync(oid, CustomerId, ct);
         if (status is null || status.LetterId != id) return NotFound();
+
+        // Başarısız / süresi dolmuş deneme (kart reddi, 3D hatası, banka sayfasında süre bitti): müşteri doğrudan
+        // Ödeme sekmesine döner, yeni ödeme formu açılır; neden üstte gösterilir. Tahsilat yoktur.
+        if (status.Status is Domain.Payments.PaymentStatus.Failed or Domain.Payments.PaymentStatus.Expired)
+        {
+            TempData["Error"] = $"Ödeme tamamlanamadı: {status.FailureReason ?? "ödeme onaylanmadı"}. Kartınızdan tahsilat yapılmadı; tekrar deneyebilirsiniz.";
+            return Redirect(Url.Action(nameof(Edit), new { id })! + "#odeme");
+        }
 
         // Para çekildi ama deneme artık geçerli değildi (mektup ödeme sırasında değişti / süre doldu): mektuba
         // işlenmedi, iade edildi. Sonuç sayfası bunu açıklar; FailureReason yalnızca bu durumda doludur.
