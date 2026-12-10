@@ -15,9 +15,17 @@
     const toTop = document.getElementById("toTop");
     let ticking = false;
 
+    // Menü yapışkan (sticky) olduğu için incelince sayfa yüksekliği ve kaydırma konumu değişir. Tek eşik (ör. 12 px)
+    // olursa incelme konumu eşiğin altına iter, menü geri büyür, konum yine eşiği aşar: sayfa titrer. Bu yüzden
+    // incelme ve büyüme eşikleri arasında menünün boy farkından geniş bir aralık bırakılır.
+    const SHRINK_AT = 64, EXPAND_AT = 8;
+
     function onScroll() {
         const y = window.scrollY;
-        header?.classList.toggle("scrolled", y > 12);
+        if (header) {
+            if (y > SHRINK_AT) header.classList.add("scrolled");
+            else if (y < EXPAND_AT) header.classList.remove("scrolled");
+        }
         toTop?.classList.toggle("show", y > 600);
         if (!reduceMotion) parallax(y);
         ticking = false;
