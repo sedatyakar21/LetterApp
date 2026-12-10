@@ -442,8 +442,9 @@ public class LettersController(LetterService letters, AccountService accounts, P
     {
         await payments.AbandonAsync(id, CustomerId, ct);
         if (WantsJson) return Ok(new { abandoned = true });
-        TempData["Success"] = "Ödemeden vazgeçildi. Mektubunuzu düzenleyebilir veya tekrar ödeyebilirsiniz.";
-        return RedirectToAction(nameof(Checkout), new { id });
+        TempData["Success"] = "Ödemeden vazgeçildi. Aşağıdan başka bir ödeme yöntemi seçebilir ya da mektubunuzu düzenleyebilirsiniz.";
+        // Müşteri doğrudan Mektup Yaz ekranının Ödeme sekmesine döner (yöntem seçimi orada).
+        return Redirect(Url.Action(nameof(Edit), new { id })! + "#odeme");
     }
 
     [HttpPost("mektup/{id:guid}/iptal")]

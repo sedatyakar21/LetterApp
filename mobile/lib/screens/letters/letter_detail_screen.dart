@@ -135,17 +135,38 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
     if (!await confirm(context,
         title: 'Ödemeden vazgeçilsin mi?',
         message: 'Mektubunuz tekrar düzenlenebilir hale gelir; ayrılan puanlar iade edilir.',
-        ok: 'Vazgeç')) {
+        ok: 'Evet, vazgeç',
+        cancel: 'Hayır')) {
       return;
     }
     await _run(() async => _show(await AppScope.read(context).api.abandonPayment(widget.letterId)));
+  }
+
+  /// Havale siparişinden vazgeçip başka yöntemle ödeme: sipariş geri alınır ve doğrudan ödeme ekranı açılır
+  /// (yöntem seçimi kartla başlar; müşteri mektup detayında kalıp yeniden "Ödemeye geç"e basmak zorunda kalmaz).
+  Future<void> _switchFromBankTransfer() async {
+    if (!await confirm(context,
+        title: 'Başka yöntemle ödensin mi?',
+        message: 'Havale siparişiniz geri alınır ve ödeme ekranı açılır; ayrılan puanlar iade edilir. '
+            'Havaleyi zaten gönderdiyseniz vazgeçmeyin.',
+        ok: 'Evet, yöntem seç',
+        cancel: 'Hayır')) {
+      return;
+    }
+    var abandoned = false;
+    await _run(() async {
+      _show(await AppScope.read(context).api.abandonPayment(widget.letterId));
+      abandoned = true;
+    });
+    if (abandoned && mounted) await _checkout();
   }
 
   Future<void> _cancel() async {
     if (!await confirm(context,
         title: 'Mektup iptal edilsin mi?',
         message: 'Ödemeniz iade edilir ve mektup gönderilmez. Bu işlem geri alınamaz.',
-        ok: 'İptal et',
+        ok: 'Evet, iptal et',
+        cancel: 'Hayır',
         danger: true)) {
       return;
     }
@@ -516,7 +537,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
             dueAt: bank.dueAt,
           ),
           const SizedBox(height: 12),
-          OutlinedButton(onPressed: _busy ? null : _abandon, child: const Text('Vazgeç, başka yöntemle öde')),
+          OutlinedButton(onPressed: _busy ? null : _switchFromBankTransfer, child: const Text('Vazgeç, başka yöntemle öde')),
         ]),
       );
     }

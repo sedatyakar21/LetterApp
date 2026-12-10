@@ -795,7 +795,10 @@
         $("payRecipient").textContent = [field("RecipientName").value.trim(), addressText("RecipientAddress")].filter(Boolean).join(" — ");
         // Yönetimde açık olan yöntemler; tek yöntem açıksa seçim gösterilmez.
         const available = { Card: q.cardPaymentAvailable !== false, Mobile: q.mobilePaymentAvailable, BankTransfer: q.bankTransferAvailable };
-        $("payMethods").classList.toggle("d-none", Object.values(available).filter(Boolean).length < 2);
+        const methodCount = Object.values(available).filter(Boolean).length;
+        $("payMethods").classList.toggle("d-none", methodCount < 2);
+        // Tek açık yöntem havaleyse müşteri neden başka yöntem göremediğini bilsin.
+        $("payOnlyBank").hidden = !(methodCount === 1 && q.method === "BankTransfer" && q.amountToPay > 0);
         $("payMethods").querySelectorAll("[data-method]").forEach(b => {
             const m = b.dataset.method;
             b.classList.toggle("d-none", !available[m]);

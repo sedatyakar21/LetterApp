@@ -181,6 +181,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     child: Text('Şu an çevrimiçi ödeme alınamıyor. Lütfen daha sonra tekrar deneyin.',
                         style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600)),
                   ),
+                // Tek açık yöntem havaleyse seçim gösterilmez; müşteri neden başka yöntem göremediğini bilsin.
+                if (q.availableMethods.length == 1 && q.method == 'BankTransfer' && q.amountToPay > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text('Şu anda yalnızca Havale / EFT ile ödeme alınabiliyor.',
+                        style: TextStyle(color: Brand.muted, fontWeight: FontWeight.w600)),
+                  ),
                 if (q.availableMethods.length > 1) ...[
                 SectionCard(
                   title: 'Ödeme yöntemi',

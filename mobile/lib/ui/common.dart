@@ -23,14 +23,17 @@ void showMessage(BuildContext context, String text, {bool error = false}) {
     ));
 }
 
-Future<bool> confirm(BuildContext context, {required String title, required String message, String ok = 'Evet', bool danger = false}) async {
+/// Onay penceresi. [cancel] düğmesi işlemi yapmadan kapatır; onay düğmesi "Vazgeç" gibi bir şey söylüyorsa
+/// iki düğme aynı görünmesin diye [cancel] verilmelidir (ör. "Hayır").
+Future<bool> confirm(BuildContext context,
+    {required String title, required String message, String ok = 'Evet', String cancel = 'Vazgeç', bool danger = false}) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(cancel)),
         FilledButton(
           style: danger ? FilledButton.styleFrom(backgroundColor: Theme.of(c).colorScheme.error) : null,
           onPressed: () => Navigator.pop(c, true),
