@@ -41,7 +41,12 @@ public sealed class GarantiPaymentProvider(HttpClient http, IOptions<PaymentOpti
     public string EnvironmentLabel => _o.IsTest ? "Garanti BBVA · Test ortamı" : "Garanti BBVA · Canlı";
     public bool IsSimulation => false;
     public bool SupportsMobilePayment => false;
-    public bool OpensInFrame => false;
+
+    /// <summary>
+    /// Banka sayfası ödeme adımında çerçevede açılır (müşteri sipariş özetini görmeye devam eder); yönlendirme
+    /// sayfası çerçevenin içinde bankaya POST eder, dönüş (cerceve=1) çerçeveden çıkıp sonucu tam sayfada gösterir.
+    /// </summary>
+    public bool OpensInFrame => true;
 
     private string Mode => _o.IsTest ? "TEST" : "PROD";
 

@@ -838,6 +838,7 @@
         $("payFrameBox").classList.add("d-none");
         $("payFreeBox").classList.add("d-none");
         $("payBankBox").classList.add("d-none");
+        $("payFrameFallback").classList.add("d-none");
         $("payFrame").removeAttribute("src");
     }
 
@@ -888,8 +889,11 @@
                 await loadResizer();
                 frame.addEventListener("load", () => window.iFrameResize?.({}, "#payFrame"), { once: true });
             } else if (!started.formUrl.startsWith("/")) {
-                // PTT Akıllı Esnaf ortak ödeme sayfası yüksekliğini bildirmez; banka 3D sayfasına yer bırakılır.
+                // PTT Akıllı Esnaf / Garanti ortak ödeme sayfası yüksekliğini bildirmez; banka 3D sayfasına yer bırakılır.
                 frame.style.minHeight = "640px";
+                // Tarayıcı banka sayfasını çerçevede açamazsa müşteri aynı ödemeyi tam sayfada sürdürebilir.
+                $("payFrameOpen").href = started.formUrl;
+                $("payFrameFallback").classList.remove("d-none");
             }
             frame.src = started.formUrl;
             $("payFrameBox").classList.remove("d-none");

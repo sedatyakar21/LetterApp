@@ -66,7 +66,8 @@ public class GarantiPaymentProviderTests
         Assert.True(result.Succeeded);
         Assert.Equal($"https://mektupapp.example/odeme/garanti/yonlendir/{Oid}?next={Uri.EscapeDataString(ResultUrl)}", result.FormUrl);
         Assert.Empty(handler.Requests);
-        Assert.False(Create().OpensInFrame);
+        // Banka sayfası ödeme adımında çerçevede açılır (sipariş özeti görünür kalır).
+        Assert.True(Create().OpensInFrame);
     }
 
     [Fact]

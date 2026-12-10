@@ -319,7 +319,9 @@ public class LettersController(LetterService letters, AccountService accounts, P
             result = await payments.StartAsync(new StartPaymentCommand(
                 id, CustomerId, method, usePoints,
                 HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1",
-                oid => Url.Action(nameof(PaymentResult), "Letters", new { id, oid, cerceve = embedded ? 1 : (int?)null }, Request.Scheme)!,
+                // Ödeme sayfası (Güvenli Ödeme) çerçevesinde açılan sağlayıcılarda da dönüş çerçeveden çıkmalı.
+                oid => Url.Action(nameof(PaymentResult), "Letters",
+                    new { id, oid, cerceve = embedded || payments.ProviderOpensInFrame ? 1 : (int?)null }, Request.Scheme)!,
                 coupon), ct);
         }
         catch (Exception ex) when (embedded && ex is DomainException or AppException)

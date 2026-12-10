@@ -82,8 +82,8 @@ public interface IPaymentProvider
     bool SupportsMobilePayment { get; }
 
     /// <summary>
-    /// Ödeme formu sitenin içinde çerçevede (iframe) açılabilir mi? false: müşteri formun sayfasına tam sayfa yönlenir
-    /// (iyzico ortak ödeme sayfası), ödeme sonrası sitemize geri döner.
+    /// Ödeme formu sitenin içinde çerçevede (iframe) açılabilir mi (PayTR, PTT Akıllı Esnaf, Garanti BBVA)?
+    /// false: müşteri formun sayfasına tam sayfa yönlenir (iyzico ortak ödeme sayfası), ödeme sonrası sitemize geri döner.
     /// </summary>
     bool OpensInFrame => true;
 

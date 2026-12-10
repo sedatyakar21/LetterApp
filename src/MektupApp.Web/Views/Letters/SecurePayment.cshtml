@@ -14,7 +14,7 @@
         </form>
     </div>
     <p class="small text-muted">
-        🔒 Kart bilgileriniz @(Payments.ProviderName)'@(isPayTr ? "nin" : "ın") güvenli ödeme sayfasında alınır; bize iletilmez.
+        🔒 Kart bilgileriniz @Payments.ProviderName güvenli ödeme sayfasında alınır; bize iletilmez.
         Ödeme tamamlandığında otomatik olarak yönlendirileceksiniz.
     </p>
 
@@ -28,9 +28,10 @@
     }
     else
     {
-        @* PTT Akıllı Esnaf ortak ödeme sayfası: {BaseUrl}/threeDSecure/{threeDSessionId}; banka 3D sayfası da bu çerçevede açılır. *@
+        @* PTT Akıllı Esnaf / Garanti BBVA ortak ödeme sayfası; banka 3D sayfası da bu çerçevede açılır. *@
         <iframe src="@Model.FormUrl" title="@Payments.ProviderName güvenli ödeme sayfası"
                 style="width: 100%; min-height: 640px; border: 0;"></iframe>
+        <p class="small text-muted mt-2">Ödeme sayfası görünmüyorsa <a href="@Model.FormUrl" target="_top">tam sayfada açın</a>.</p>
     }
     <div class="text-center mt-3"><partial name="_PaymentLogos" /></div>
 </div>
