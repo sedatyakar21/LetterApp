@@ -1,0 +1,89 @@
+@using Microsoft.Extensions.Options
+@inject IOptions<SupportOptions> SupportOptionsAccessor
+@inject MektupApp.Application.Customers.AccountDeletionOptions DeletionOptions
+@{
+    ViewData["Title"] = "Hesap ve Veri Silme";
+    ViewData["Description"] = "BiMektubum hesabınızı ve verilerinizi nasıl silebileceğiniz: uygulamadan ve web sitesinden silme adımları, silinen ve saklanan veriler.";
+    var s = SupportOptionsAccessor.Value;
+    var days = Math.Max(1, DeletionOptions.FingerprintRetentionDays);
+    var fingerprintPeriod = days % 365 == 0 ? $"{days / 365} yıl" : $"{days} gün";
+}
+@* Google Play'deki "hesap silme bağlantısı" bu sayfayı gösterir: giriş gerektirmez, silme adımlarını ve saklanan verileri anlatır.
+   Silinen / saklanan listesi AccountDeletionService ve AccountEraser ile aynı tutulmalıdır. *@
+<div class="container py-4" style="max-width: 820px">
+    <h1 class="h3 mb-2">Hesap ve Veri Silme</h1>
+    <p class="text-muted">
+        Bu sayfa <strong>BiMektubum</strong> mobil uygulaması (Android) ve bimektubum.com web sitesi için geçerlidir.
+        Hesabınızı istediğiniz zaman kendiniz silebilirsiniz. Hesabınız silindiğinde aşağıda "Silinen veriler" başlığında sayılan bilgiler kalıcı olarak silinir.
+    </p>
+
+    <div class="row g-3 my-2">
+        <div class="col-md-6">
+            <div class="feature h-100">
+                <h2 class="h6">📱 Mobil uygulamadan</h2>
+                <ol class="small mb-0 ps-3">
+                    <li>BiMektubum uygulamasını açın ve hesabınıza giriş yapın.</li>
+                    <li>Alt menüden <strong>Hesabım</strong>'a dokunun.</li>
+                    <li>Sayfanın altındaki <strong>Hesabımı sil</strong> düğmesine dokunun.</li>
+                    <li>Şifrenizi girin (Google ile kayıt olduysanız <strong>SİL</strong> yazın), <strong>Hesabımı Kalıcı Olarak Sil</strong>'e dokunun ve <strong>Sil</strong> ile onaylayın.</li>
+                </ol>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="feature h-100">
+                <h2 class="h6">💻 Web sitesinden</h2>
+                <ol class="small mb-0 ps-3">
+                    <li><a asp-controller="Account" asp-action="Login">bimektubum.com</a> adresinde hesabınıza giriş yapın.</li>
+                    <li>Sağ üstten <strong>Hesabım</strong> sayfasına gidin.</li>
+                    <li>Sayfanın altındaki <strong>Hesabımı sil</strong> bağlantısına tıklayın.</li>
+                    <li>Şifrenizi girin (Google ile kayıt olduysanız <strong>SİL</strong> yazın) ve <strong>Hesabımı Kalıcı Olarak Sil</strong> düğmesine basın.</li>
+                </ol>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a class="btn btn-outline-danger btn-sm mt-3" asp-controller="Account" asp-action="DeleteAccount">Hesabımı silme sayfasına git</a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <p class="small">
+        Şifrenizi hatırlamıyorsanız önce <a asp-controller="PasswordReset" asp-action="Forgot">Şifremi unuttum</a> sayfasından yeni şifre alın.
+        Devam eden (henüz postaya verilmemiş) bir siparişiniz varsa, sipariş postaya verildikten sonra ya da siparişi iptal ederek hesabınızı silebilirsiniz.
+        Silme işlemi geri alınamaz; tamamlandığında e-posta adresinize bilgi gönderilir.
+    </p>
+
+    <h2 class="h5 mt-4">Silinen veriler</h2>
+    <ul class="small">
+        <li>Ad soyad, e-posta adresi, telefon numarası, doğum tarihi ve Google hesabı bağlantısı</li>
+        <li>Taslaklar, mektup metinleri, mektuplara eklenen fotoğraf ve belgeler</li>
+        <li>Özlem sayacı ve fotoğrafı</li>
+        <li>Yorumlar, blog yorumları ve iletişim formundan gönderilen mesajlar</li>
+        <li>Bildirim geçmişi ve anlık bildirim için kaydedilen cihaz bilgisi</li>
+        <li>MektupPuan bakiyesi</li>
+    </ul>
+
+    <h2 class="h5 mt-4">Saklanan veriler ve süreleri</h2>
+    <ul class="small">
+        <li>
+            <strong>Sipariş, ödeme ve fatura kayıtları</strong> (sipariş numarası, gönderen ve alıcı adı / adresi, tutar, takip kodu, fatura):
+            vergi mevzuatı gereği 5 yıl saklanır. Bu kayıtlarda mektup metni ve fotoğraflar
+            bulunmaz; hesabınız kapatıldığı için bu kayıtlara hesabınızla erişilemez.
+        </li>
+        <li>
+            <strong>Geri döndürülemez özet</strong>: e-posta adresinizin, telefon numaranızın ve (varsa) Google hesap kimliğinizin tek yönlü
+            özeti, aynı kişinin yeni üyelik kampanyalarından tekrar yararlanmasını önlemek için @fingerprintPeriod saklanır ve sonra otomatik silinir.
+            Bu özetten e-posta adresiniz veya telefon numaranız geri elde edilemez.
+        </li>
+    </ul>
+
+    <p class="small mt-4">
+        Kişisel verileriniz hakkında ayrıntılı bilgi:
+        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.PrivacyPolicySlug">Gizlilik Politikası</a>.
+        Sorularınız için <a asp-controller="Home" asp-action="Contact">İletişim</a> sayfamızdan
+        @if (!string.IsNullOrWhiteSpace(s.Email))
+        {
+            <text>ya da <a href="mailto:@s.Email">@s.Email</a> adresinden</text>
+        }
+        bize ulaşabilirsiniz.
+    </p>
+</div>

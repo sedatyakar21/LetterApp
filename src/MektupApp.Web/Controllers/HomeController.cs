@@ -78,6 +78,13 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
 
     private const string ContactSentMessage = "Mesajınız bize ulaştı. En kısa sürede e-posta ya da telefonla size dönüş yapacağız.";
 
+    /// <summary>
+    /// Herkese açık hesap silme bilgisi (Google Play "hesap silme bağlantısı" için): adımlar, silinen ve saklanan veriler.
+    /// Silme işleminin kendisi giriş gerektirir (hesabim/sil, mobilde Hesabım → Hesabımı sil).
+    /// </summary>
+    [HttpGet("hesap-silme")]
+    public IActionResult AccountDeletion() => View();
+
     /// <summary>Özlem sayacı: ayarlar ve arka plan fotoğrafı yalnızca ziyaretçinin tarayıcısında saklanır (sunucuya gönderilmez).</summary>
     [HttpGet("sayac")]
     public IActionResult Counter() => View();
