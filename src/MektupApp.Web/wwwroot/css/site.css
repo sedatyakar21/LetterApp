@@ -148,6 +148,30 @@ a:hover { color: var(--burgundy); }
     font-family: var(--font-serif); box-shadow: 0 4px 12px rgba(142, 34, 53, .2);
 }
 .feature { background: var(--surface); border: 1px solid var(--line); border-radius: .9rem; padding: 1.25rem; height: 100%; }
+/* İletişim: solda harita (istek üzerine yüklenir), sağda form */
+.contact-map { height: 100%; min-height: 380px; border-radius: .9rem; overflow: hidden; border: 1px solid var(--line);
+    background: linear-gradient(135deg, var(--paper-2), var(--soft-burgundy)); }
+.contact-map iframe { width: 100%; height: 100%; min-height: 380px; border: 0; display: block; }
+.contact-map-placeholder { height: 100%; min-height: 380px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 1.5rem; }
+.contact-form-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: .9rem; padding: clamp(1.25rem, 3vw, 2.25rem); height: 100%; }
+.contact-form-card h2 { font-family: var(--font-serif); }
+/* Sosyal medya düğmeleri (_SocialLinks): yuvarlak, üzerine gelince markanın rengi */
+.social-link { --social-bg: var(--surface); --social-cut: var(--social-bg); display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem;
+    border-radius: 50%; border: 1px solid var(--line); background: var(--social-bg); color: var(--navy);
+    transition: background-color .15s ease, color .15s ease, transform .15s ease; }
+.social-link:hover, .social-link:focus-visible { color: #fff; transform: translateY(-2px); border-color: transparent; }
+.social-link:hover { --social-bg: var(--hover-bg); --social-cut: var(--hover-bg); }
+.social-instagram { --hover-bg: #C13584; }
+.social-facebook { --hover-bg: #1877F2; }
+.social-x { --hover-bg: #000; }
+.social-youtube { --hover-bg: #FF0000; }
+.social-tiktok { --hover-bg: #111; }
+.social-linkedin { --hover-bg: #0A66C2; }
+.social-link:focus-visible { --social-bg: var(--hover-bg); --social-cut: var(--hover-bg); outline: 2px solid var(--burgundy); outline-offset: 2px; }
+/* Alt bilgide (koyu zemin): logolar beyaz; YouTube / LinkedIn'deki oyuklar zemin renginde */
+.site-footer .social-link { --social-bg: rgba(255, 255, 255, .08); --social-cut: var(--footer-bg, var(--navy-solid)); color: #fff; border-color: rgba(255, 255, 255, .2); }
+.site-footer .social-link:hover, .site-footer .social-link:focus-visible { --social-bg: var(--hover-bg); --social-cut: var(--hover-bg); color: #fff; }
 .feature-icon { font-size: 1.75rem; }
 .feature h3 { font-family: var(--font-serif); }
 .features-band { background: var(--paper-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

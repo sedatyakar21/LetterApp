@@ -15,6 +15,8 @@ public static class PasswordResetRateLimit
     public const string RegistrationPolicy = "registration";
     /// <summary>PTT Akıllı Esnaf ödeme dönüşü (anonim; her istek PTT'ye sorgu yapar).</summary>
     public const string PaymentReturnPolicy = "payment-return";
+    /// <summary>İletişim formu (anonim; her mesaj kaydedilir ve e-posta bildirimi gönderir).</summary>
+    public const string ContactPolicy = "contact";
     private const string Message = "Çok fazla deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.";
 
     public static IServiceCollection AddPasswordResetRateLimit(this IServiceCollection services) =>
@@ -31,6 +33,10 @@ public static class PasswordResetRateLimit
             o.AddPolicy(PaymentReturnPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
                 http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+            // İletişim formu (anonim): 15 dakikada 5 mesaj.
+            o.AddPolicy(ContactPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+                http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
             o.OnRejected = async (context, ct) =>
             {
                 var http = context.HttpContext;

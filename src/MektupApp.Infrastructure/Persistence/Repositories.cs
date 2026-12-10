@@ -104,6 +104,22 @@ internal sealed class OrderConfirmationRepository(AppDbContext db) : IOrderConfi
     public void Remove(OrderConfirmation confirmation) => Set.Remove(confirmation);
 }
 
+internal sealed class ContactMessageRepository(AppDbContext db) : MektupApp.Domain.Support.IContactMessageRepository
+{
+    private DbSet<MektupApp.Domain.Support.ContactMessage> Set => db.Set<MektupApp.Domain.Support.ContactMessage>();
+
+    public Task<MektupApp.Domain.Support.ContactMessage?> GetAsync(Guid id, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(m => m.Id == id, ct);
+
+    public async Task<IReadOnlyList<MektupApp.Domain.Support.ContactMessage>> ListAsync(bool openOnly, CancellationToken ct = default) =>
+        await Set.Where(m => !openOnly || m.ResolvedAt == null).OrderByDescending(m => m.CreatedAt).Take(500).ToListAsync(ct);
+
+    public Task<int> CountOpenAsync(CancellationToken ct = default) => Set.CountAsync(m => m.ResolvedAt == null, ct);
+
+    public void Add(MektupApp.Domain.Support.ContactMessage message) => Set.Add(message);
+    public void Remove(MektupApp.Domain.Support.ContactMessage message) => Set.Remove(message);
+}
+
 internal sealed class ScentRepository(AppDbContext db) : MektupApp.Domain.Scents.IScentRepository
 {
     private DbSet<MektupApp.Domain.Scents.ScentOption> Set => db.Set<MektupApp.Domain.Scents.ScentOption>();

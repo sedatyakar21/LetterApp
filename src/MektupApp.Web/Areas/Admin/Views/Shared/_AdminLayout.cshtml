@@ -1,6 +1,8 @@
 ﻿@inject MektupApp.Application.Reviews.ReviewService ReviewService
 @inject MektupApp.Application.Reviews.BlogCommentService BlogCommentService
+@inject MektupApp.Application.Support.ContactMessageService ContactMessageService
 @{
+    var openMessages = await ContactMessageService.CountOpenAsync();
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     string Active(string name) => controller == name ? "active" : "";
     var pendingComments = await ReviewService.CountPendingAsync() + await BlogCommentService.CountPendingAsync();
@@ -51,6 +53,9 @@
                 <a class="admin-link @Active("Seo")" asp-area="Admin" asp-controller="Seo" asp-action="Index">🔎 SEO</a>
                 <a class="admin-link @Active("Comments")" asp-area="Admin" asp-controller="Comments" asp-action="Index">
                     💬 Yorumlar @if (pendingComments > 0) { <span class="badge rounded-pill bg-warning text-dark ms-1" title="Onay bekleyen">@pendingComments</span> }
+                </a>
+                <a class="admin-link @Active("ContactMessages")" asp-area="Admin" asp-controller="ContactMessages" asp-action="Index">
+                    ✉️ İletişim Mesajları @if (openMessages > 0) { <span class="badge rounded-pill bg-warning text-dark ms-1" title="Bekleyen">@openMessages</span> }
                 </a>
                 <a class="admin-link @Active("Notifications")" asp-area="Admin" asp-controller="Notifications" asp-action="Index">🔔 Bildirimler</a>
                 <a class="admin-link @Active("EmailTemplates")" asp-area="Admin" asp-controller="EmailTemplates" asp-action="Index">✉️ E-posta Şablonları</a>

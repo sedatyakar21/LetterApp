@@ -27,6 +27,23 @@ public sealed class SupportOptions
     /// <summary>İletişim sayfasında gösterilen açık adres; boşsa gösterilmez.</summary>
     public string? Address { get; set; }
 
+    /// <summary>
+    /// İletişim sayfasındaki haritada aranacak konum (ör. "Elite Plaza Park, Ümraniye, İstanbul" ya da "41.02,29.11").
+    /// Boşsa adres kullanılır; ikisi de boşsa harita gösterilmez.
+    /// </summary>
+    public string? MapQuery { get; set; }
+
+    /// <summary>Haritada aranacak metin (adresin satırları virgülle birleştirilir).</summary>
+    public string? MapSearch => !string.IsNullOrWhiteSpace(MapQuery) ? MapQuery.Trim()
+        : string.IsNullOrWhiteSpace(Address) ? null
+        : string.Join(", ", Address.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+    /// <summary>Google Haritalar'da açma bağlantısı.</summary>
+    public string? MapLink => MapSearch is { } q ? $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(q)}" : null;
+
+    /// <summary>Sayfaya gömülen harita (anahtar gerektirmez). Ziyaretçi "Haritayı göster" deyince yüklenir.</summary>
+    public string? MapEmbedUrl => MapSearch is { } q ? $"https://www.google.com/maps?q={Uri.EscapeDataString(q)}&output=embed&hl=tr" : null;
+
     /// <summary>tel: bağlantısı için sadece rakamlar ve baştaki +.</summary>
     public string? PhoneLink => string.IsNullOrWhiteSpace(Phone) ? null
         : "tel:" + new string(Phone.Where((c, i) => char.IsDigit(c) || (c == '+' && i == 0)).ToArray());

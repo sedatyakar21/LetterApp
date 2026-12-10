@@ -149,6 +149,25 @@ internal sealed class OrderConfirmationConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class ContactMessageConfiguration : IEntityTypeConfiguration<MektupApp.Domain.Support.ContactMessage>
+{
+    public void Configure(EntityTypeBuilder<MektupApp.Domain.Support.ContactMessage> b)
+    {
+        b.ToTable("ContactMessages");
+        b.HasKey(m => m.Id);
+        b.Property(m => m.Id).ValueGeneratedNever();
+        b.Ignore(m => m.DomainEvents);
+        b.Ignore(m => m.IsResolved);
+        b.Property(m => m.Name).HasMaxLength(MektupApp.Domain.Support.ContactMessage.NameMax).IsRequired();
+        b.Property(m => m.Email).HasMaxLength(MektupApp.Domain.Support.ContactMessage.EmailMax).IsRequired();
+        b.Property(m => m.Phone).HasMaxLength(MektupApp.Domain.Support.ContactMessage.PhoneMax);
+        b.Property(m => m.Topic).HasConversion<string>().HasMaxLength(20);
+        b.Property(m => m.Body).HasMaxLength(MektupApp.Domain.Support.ContactMessage.BodyMax).IsRequired();
+        b.Property(m => m.Note).HasMaxLength(MektupApp.Domain.Support.ContactMessage.NoteMax);
+        b.HasIndex(m => new { m.ResolvedAt, m.CreatedAt });
+    }
+}
+
 internal sealed class ScentOptionConfiguration : IEntityTypeConfiguration<MektupApp.Domain.Scents.ScentOption>
 {
     public void Configure(EntityTypeBuilder<MektupApp.Domain.Scents.ScentOption> b)

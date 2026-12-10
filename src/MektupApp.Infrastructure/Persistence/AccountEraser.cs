@@ -20,6 +20,9 @@ internal sealed class AccountEraser(AppDbContext db) : IAccountEraser
         db.RemoveRange(await db.Set<PasswordResetRequest>().Where(r => r.CustomerId == customerId).ToListAsync(ct));
         db.RemoveRange(await db.Set<PendingRegistration>().Where(r => r.Email == email).ToListAsync(ct));
         db.RemoveRange(await db.Set<PushDevice>().Where(d => d.CustomerId == customerId).ToListAsync(ct));
+        // İletişim formundan gönderdiği mesajlar (üye olarak ya da aynı e-postayla).
+        db.RemoveRange(await db.Set<MektupApp.Domain.Support.ContactMessage>()
+            .Where(m => m.CustomerId == customerId || m.Email == email).ToListAsync(ct));
         // Yöneticiye giden "yeni üye" e-postası ve günlük onaysız üyelik raporu da üyenin iletişim bilgilerini içerir.
         db.RemoveRange(await db.Set<Notification>()
             .Where(n => n.CustomerId == customerId

@@ -1,30 +1,110 @@
+@model MektupApp.Web.Controllers.ContactForm
 @using Microsoft.Extensions.Options
+@using MektupApp.Domain.Support
 @inject IOptions<SupportOptions> SupportOptionsAccessor
+@inject MektupApp.Application.Seo.SeoService SeoSettings
 @{
+    var social = (await SeoSettings.GetAsync()).Social;
     ViewData["Title"] = "İletişim";
-    ViewData["Description"] = "BiMektubum ile iletişime geçin: WhatsApp destek hattı, e-posta ve çalışma saatlerimiz.";
+    ViewData["Description"] = "BiMektubum ile iletişime geçin: iletişim formu, WhatsApp destek hattı, e-posta ve çalışma saatlerimiz.";
     var s = SupportOptionsAccessor.Value;
     var name = User.Identity?.IsAuthenticated == true ? User.Identity.Name : null;
     var waMessage = "Merhaba BiMektubum, " + (name is null ? "" : $"\nAd Soyad: {name}");
+    var hasMap = s.MapEmbedUrl is not null;
 }
 
 <section class="hero">
-    <div class="container py-5" style="max-width: 900px">
+    <div class="container py-5" style="max-width: 1100px">
         <h1>İletişim</h1>
         <p class="lead mt-3 mb-0">Sorularınız, önerileriniz ya da siparişinizle ilgili her konuda bize ulaşabilirsiniz.</p>
     </div>
 </section>
 
-<section class="container py-5" style="max-width: 900px">
-    <div class="row g-3" data-reveal-group="90">
+<section class="container py-5" style="max-width: 1100px">
+    <div class="row g-4 align-items-stretch">
+        @if (hasMap)
+        {
+            <div class="col-lg-5" data-reveal>
+                @* Google Haritalar kendi çerezlerini kullandığı için harita ziyaretçi isteyince yüklenir. *@
+                <div class="contact-map" id="contactMap">
+                    <div class="contact-map-placeholder">
+                        <div class="fs-1" aria-hidden="true">📍</div>
+                        @if (!string.IsNullOrWhiteSpace(s.CompanyName)) { <div class="fw-semibold">@s.CompanyName</div> }
+                        @if (!string.IsNullOrWhiteSpace(s.Address)) { <address class="small mb-3" style="white-space: pre-line">@s.Address</address> }
+                        <button type="button" class="btn btn-primary" data-map-load="@s.MapEmbedUrl">Haritayı göster</button>
+                        <a class="btn btn-link btn-sm mt-1" href="@s.MapLink" target="_blank" rel="noopener">Google Haritalar'da aç ↗</a>
+                        <p class="small text-muted mt-2 mb-0">Harita Google tarafından sunulur; gösterdiğinizde Google çerezleri kullanılabilir.</p>
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="@(hasMap ? "col-lg-7" : "col-lg-8 mx-auto")" data-reveal>
+            <div class="contact-form-card" id="iletisim-formu">
+                <h2 class="h3">Bize yazın</h2>
+                <p class="text-muted">Formu doldurun, mesajınızı okuyup e-posta ya da telefonla size dönelim.</p>
+                <form asp-action="Contact" method="post" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Name" class="form-label small"></label>
+                            <input asp-for="Name" class="form-control" autocomplete="name" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label small"></label>
+                            <input asp-for="Email" class="form-control" autocomplete="email" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Phone" class="form-label small"></label>
+                            <input asp-for="Phone" class="form-control" type="tel" autocomplete="tel" inputmode="tel" placeholder="05XX XXX XX XX" />
+                            <span asp-validation-for="Phone" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Topic" class="form-label small"></label>
+                            <select asp-for="Topic" class="form-select" asp-items="Html.GetEnumSelectList<ContactTopic>()">
+                                <option value="">Konu seçin</option>
+                            </select>
+                            <span asp-validation-for="Topic" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Message" class="form-label small"></label>
+                            <textarea asp-for="Message" class="form-control" rows="5"
+                                      placeholder="Siparişinizle ilgiliyse sipariş numaranızı da yazabilirsiniz."></textarea>
+                            <span asp-validation-for="Message" class="text-danger small"></span>
+                        </div>
+                        @* Botlar için gizli alan: ekranda ve ekran okuyucuda görünmez. *@
+                        <div class="visually-hidden" aria-hidden="true">
+                            <label for="Website">Web siteniz</label>
+                            <input asp-for="Website" tabindex="-1" autocomplete="off" />
+                        </div>
+                    </div>
+                    <p class="small text-muted mt-3 mb-3">
+                        Bilgileriniz yalnızca mesajınıza yanıt vermek için kullanılır. Ayrıntı:
+                        <a asp-controller="Legal" asp-action="Show" asp-route-slug="@MektupApp.Domain.Legal.LegalDocument.PrivacyPolicySlug" target="_blank">Gizlilik Politikası</a>
+                    </p>
+                    <button type="submit" class="btn btn-primary px-4">Gönder</button>
+                </form>
+                @if (social.All().Any())
+                {
+                    <div class="border-top mt-4 pt-3 d-flex flex-wrap align-items-center gap-3">
+                        <span class="small fw-semibold">Bizi takip edin</span>
+                        <partial name="_SocialLinks" model="social" />
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mt-2" data-reveal-group="90">
         @if (s.WhatsAppEnabled)
         {
-            <div class="col-md-6" data-reveal>
+            <div class="col-md-6 col-lg-3" data-reveal>
                 <div class="feature">
                     <div class="fs-3" aria-hidden="true">💬</div>
                     <h2 class="h6 mt-2">WhatsApp destek</h2>
                     <p class="text-muted small">En hızlı yanıt için WhatsApp'tan yazın.</p>
-                    <a class="btn btn-success" href="@s.WhatsAppLink(waMessage)" target="_blank" rel="noopener">
+                    <a class="btn btn-success btn-sm" href="@s.WhatsAppLink(waMessage)" target="_blank" rel="noopener">
                         WhatsApp'tan yazın@(s.WhatsAppDisplay is null ? "" : $" · {s.WhatsAppDisplay}")
                     </a>
                 </div>
@@ -32,28 +112,28 @@
         }
         @if (!string.IsNullOrWhiteSpace(s.Email))
         {
-            <div class="col-md-6" data-reveal>
+            <div class="col-md-6 col-lg-3" data-reveal>
                 <div class="feature">
                     <div class="fs-3" aria-hidden="true">✉️</div>
                     <h2 class="h6 mt-2">E-posta</h2>
                     <p class="text-muted small">Ayrıntılı sorularınız için e-posta gönderebilirsiniz.</p>
-                    <a class="btn btn-outline-primary" href="mailto:@s.Email">@s.Email</a>
+                    <a class="btn btn-outline-primary btn-sm text-break" href="mailto:@s.Email">@s.Email</a>
                 </div>
             </div>
         }
         @if (s.PhoneLink is { } tel)
         {
-            <div class="col-md-6" data-reveal>
+            <div class="col-md-6 col-lg-3" data-reveal>
                 <div class="feature">
                     <div class="fs-3" aria-hidden="true">📞</div>
                     <h2 class="h6 mt-2">Telefon</h2>
-                    <a class="btn btn-outline-primary" href="@tel">@s.Phone</a>
+                    <a class="btn btn-outline-primary btn-sm" href="@tel">@s.Phone</a>
                 </div>
             </div>
         }
         @if (!string.IsNullOrWhiteSpace(s.Hours))
         {
-            <div class="col-md-6" data-reveal>
+            <div class="col-md-6 col-lg-3" data-reveal>
                 <div class="feature">
                     <div class="fs-3" aria-hidden="true">🕘</div>
                     <h2 class="h6 mt-2">Çalışma saatleri</h2>
@@ -62,9 +142,9 @@
                 </div>
             </div>
         }
-        @if (!string.IsNullOrWhiteSpace(s.Address) || !string.IsNullOrWhiteSpace(s.CompanyName))
+        @if (!hasMap && (!string.IsNullOrWhiteSpace(s.Address) || !string.IsNullOrWhiteSpace(s.CompanyName)))
         {
-            <div class="col-md-6" data-reveal>
+            <div class="col-md-6 col-lg-3" data-reveal>
                 <div class="feature">
                     <div class="fs-3" aria-hidden="true">📍</div>
                     <h2 class="h6 mt-2">Adres</h2>
@@ -89,3 +169,22 @@
         }
     </div>
 </section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Harita: düğmeye basılınca Google Haritalar çerçevesi yüklenir.
+        document.querySelector("[data-map-load]")?.addEventListener("click", e => {
+            const frame = document.createElement("iframe");
+            frame.src = e.currentTarget.dataset.mapLoad;
+            frame.title = "Adresimiz haritada";
+            frame.loading = "lazy";
+            frame.referrerPolicy = "no-referrer-when-downgrade";
+            frame.allowFullscreen = true;
+            document.getElementById("contactMap").replaceChildren(frame);
+        });
+        // Form hatayla geri döndüyse forma kaydır.
+        if (document.querySelector("#iletisim-formu .field-validation-error, #iletisim-formu .validation-summary-errors"))
+            document.getElementById("iletisim-formu").scrollIntoView({ block: "start" });
+    </script>
+}

@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<Postcards.PostcardService>();
         services.AddScoped<Scents.ScentService>();
         services.AddScoped<Letters.OrderConfirmationService>();
+        services.AddScoped<Support.ContactMessageService>();
         services.AddScoped<Letters.LetterColorService>();
         services.AddScoped<Payments.BankTransferService>();
         services.AddSingleton<Seo.SeoCache>();

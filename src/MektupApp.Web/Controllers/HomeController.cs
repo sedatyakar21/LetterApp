@@ -1,8 +1,15 @@
+using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
+using System.Security.Claims;
 using MektupApp.Application.Pricing;
+using MektupApp.Application.Support;
+using MektupApp.Domain.Common;
+using MektupApp.Domain.Support;
 using MektupApp.Web.Infrastructure;
 using MektupApp.Web.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace MektupApp.Web.Controllers;
 
@@ -36,7 +43,40 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
     public IActionResult About() => View();
 
     [HttpGet("iletisim")]
-    public IActionResult Contact() => View();
+    public IActionResult Contact() => View(new ContactForm
+    {
+        // Giriş yapmış üyede ad ve e-posta hazır gelir (değiştirilebilir).
+        Name = User.Identity?.IsAuthenticated == true ? User.Identity.Name ?? "" : "",
+        Email = User.FindFirstValue(ClaimTypes.Email) ?? ""
+    });
+
+    /// <summary>İletişim formu: mesaj kaydedilir (Yönetim → İletişim Mesajları), destek adresine e-postayla bildirilir.</summary>
+    [HttpPost("iletisim"), ValidateAntiForgeryToken, EnableRateLimiting(PasswordResetRateLimit.ContactPolicy)]
+    public async Task<IActionResult> Contact(ContactForm form, [FromServices] ContactMessageService messages,
+        [FromServices] IOptions<SupportOptions> support, CancellationToken ct)
+    {
+        // Gizli alan doluysa otomatik gönderimdir: kaydedilmez, ama başarılı gibi görünür.
+        if (!string.IsNullOrEmpty(form.Website))
+        {
+            TempData["Success"] = ContactSentMessage;
+            return RedirectToAction(nameof(Contact));
+        }
+        if (!ModelState.IsValid) return View(form);
+        try
+        {
+            await messages.SendAsync(new SendContactMessageCommand(form.Name, form.Email, form.Phone, form.Topic!.Value, form.Message,
+                User.ViewerId()), support.Value.Email, ct);
+        }
+        catch (DomainException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View(form);
+        }
+        TempData["Success"] = ContactSentMessage;
+        return RedirectToAction(nameof(Contact));
+    }
+
+    private const string ContactSentMessage = "Mesajınız bize ulaştı. En kısa sürede e-posta ya da telefonla size dönüş yapacağız.";
 
     /// <summary>Özlem sayacı: ayarlar ve arka plan fotoğrafı yalnızca ziyaretçinin tarayıcısında saklanır (sunucuya gönderilmez).</summary>
     [HttpGet("sayac")]
@@ -50,4 +90,28 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() =>
         View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+}
+
+/// <summary>İletişim sayfasındaki form.</summary>
+public sealed class ContactForm
+{
+    [Required(ErrorMessage = "Adınızı ve soyadınızı yazın."), StringLength(ContactMessage.NameMax), Display(Name = "Adınız ve soyadınız")]
+    public string Name { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "E-posta adresinizi yazın."), EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi yazın."),
+     StringLength(ContactMessage.EmailMax), Display(Name = "E-posta adresiniz")]
+    public string Email { get; set; } = string.Empty;
+
+    [StringLength(ContactMessage.PhoneMax), Display(Name = "Telefon numaranız (isteğe bağlı)")]
+    public string? Phone { get; set; }
+
+    [Required(ErrorMessage = "Lütfen bir konu seçin."), Display(Name = "Konu")]
+    public ContactTopic? Topic { get; set; }
+
+    [Required(ErrorMessage = "Mesajınızı yazın."), StringLength(ContactMessage.BodyMax, ErrorMessage = "Mesaj en fazla {1} karakter olabilir."),
+     Display(Name = "Mesajınız")]
+    public string Message { get; set; } = string.Empty;
+
+    /// <summary>Gizli alan (botlar doldurur); insanlar görmez.</summary>
+    public string? Website { get; set; }
 }

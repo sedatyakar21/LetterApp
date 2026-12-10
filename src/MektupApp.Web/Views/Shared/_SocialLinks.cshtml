@@ -1,0 +1,50 @@
+﻿@model MektupApp.Domain.Seo.SocialLinks
+@* Sosyal medya hesapları (Yönetim → SEO → Sosyal medya). Boş olanlar gösterilmez; bağlantılar yeni sekmede açılır. *@
+@{
+    var items = new (string? Url, string Name, string Key)[]
+    {
+        (Model.Instagram, "Instagram", "instagram"), (Model.Facebook, "Facebook", "facebook"), (Model.X, "X", "x"),
+        (Model.YouTube, "YouTube", "youtube"), (Model.TikTok, "TikTok", "tiktok"), (Model.LinkedIn, "LinkedIn", "linkedin")
+    }.Where(i => !string.IsNullOrWhiteSpace(i.Url) && Uri.TryCreate(i.Url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http").ToList();
+}
+@if (items.Count > 0)
+{
+    <ul class="social-links list-unstyled d-flex flex-wrap gap-2 mb-0">
+        @foreach (var i in items)
+        {
+            <li>
+                <a class="social-link social-@i.Key" href="@i.Url" target="_blank" rel="noopener me" aria-label="@i.Name (yeni sekmede açılır)" title="@i.Name">
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                        @switch (i.Key)
+                        {
+                            case "instagram":
+                                <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2" />
+                                <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2" />
+                                <circle cx="17.3" cy="6.7" r="1.3" fill="currentColor" />
+                                break;
+                            case "facebook":
+                                <path fill="currentColor" d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.6 1.6-1.6h1.7V4.4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.3H7.4V14h2.8v8z" />
+                                break;
+                            case "x":
+                                <path fill="currentColor" d="M4 3.5h4.6l4.1 5.7 4.8-5.7h2.3l-6.1 7.2 6.8 9.8h-4.6l-4.5-6.3-5.4 6.3H3.7l6.7-7.8zm3 1.6 9.9 13.8h1.6L8.6 5.1z" />
+                                break;
+                            case "youtube":
+                                <rect x="2" y="5.5" width="20" height="13" rx="4" fill="currentColor" />
+                                <path d="M10 9v6l5.2-3z" fill="var(--social-cut, #fff)" />
+                                break;
+                            case "tiktok":
+                                <path fill="currentColor" d="M14.2 3h3c.2 1.9 1.4 3.4 3.3 3.7v3c-1.3 0-2.4-.3-3.3-.9v6.3c0 3.2-2.6 5.6-5.7 5.6S5.8 18.3 5.8 15.2s2.6-5.7 5.8-5.7c.3 0 .6 0 .9.1v3.1c-.3-.1-.6-.2-.9-.2-1.4 0-2.6 1.2-2.6 2.6s1.2 2.6 2.6 2.6 2.6-1.1 2.6-2.6z" />
+                                break;
+                            default:
+                                <rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor" />
+                                <rect x="6.5" y="10" width="2.4" height="7.5" fill="var(--social-cut, #fff)" />
+                                <circle cx="7.7" cy="7.3" r="1.45" fill="var(--social-cut, #fff)" />
+                                <path d="M11 10h2.3v1.1c.4-.7 1.3-1.3 2.6-1.3 2.1 0 2.8 1.3 2.8 3.4v4.3h-2.4v-3.8c0-1-.3-1.7-1.2-1.7-1 0-1.6.7-1.6 1.8v3.7H11z" fill="var(--social-cut, #fff)" />
+                                break;
+                        }
+                    </svg>
+                </a>
+            </li>
+        }
+    </ul>
+}

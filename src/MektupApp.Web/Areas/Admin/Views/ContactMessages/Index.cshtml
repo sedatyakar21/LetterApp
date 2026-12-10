@@ -1,0 +1,57 @@
+@model MektupApp.Web.Areas.Admin.Controllers.ContactMessagesIndexViewModel
+@{
+    ViewData["Title"] = "İletişim Mesajları";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0">İletişim Mesajları</h1>
+        <div class="small text-muted">
+            İletişim sayfasındaki formdan gelenler (en yeni üstte). Müşteriye e-posta ya da telefonla yanıt verip "Yanıtlandı" olarak işaretleyin.
+        </div>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Süzgeç">
+        <a asp-action="Index" class="btn @(Model.OpenOnly ? "btn-primary" : "btn-outline-primary")">Bekleyenler</a>
+        <a asp-action="Index" asp-route-tumu="true" class="btn @(Model.OpenOnly ? "btn-outline-primary" : "btn-primary")">Tümü</a>
+    </div>
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="admin-card p-4 text-center text-muted">@(Model.OpenOnly ? "Bekleyen mesaj yok." : "Henüz mesaj yok.")</div>
+}
+@foreach (var m in Model.Items)
+{
+    <div class="admin-card p-3 mb-3 @(m.IsResolved ? "opacity-75" : "")">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div>
+                <span class="badge bg-info text-dark">@m.Topic.DisplayName()</span>
+                @if (m.IsResolved) { <span class="badge bg-success">Yanıtlandı</span> } else { <span class="badge bg-warning text-dark">Bekliyor</span> }
+                <div class="fw-semibold mt-1">
+                    @m.Name
+                    @if (m.CustomerId is { } cid) { <a asp-controller="Customers" asp-action="Details" asp-route-id="@cid" class="small fw-normal">(üye)</a> }
+                </div>
+                <div class="small">
+                    <a href="mailto:@m.Email?subject=@Uri.EscapeDataString("BiMektubum: " + m.Topic.DisplayName())">@m.Email</a>
+                    @if (m.Phone is not null) { <span> · <a href="tel:@m.Phone">@m.Phone</a></span> }
+                </div>
+            </div>
+            <div class="small text-muted text-end">@m.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</div>
+        </div>
+        <p class="mt-2 mb-2" style="white-space: pre-line">@m.Body</p>
+        <div class="d-flex flex-wrap gap-2 align-items-start">
+            <form asp-action="Note" asp-route-id="@m.Id" method="post" class="d-flex gap-1 flex-grow-1" style="min-width: 260px">
+                <input name="note" value="@m.Note" maxlength="@MektupApp.Domain.Support.ContactMessage.NoteMax" class="form-control form-control-sm"
+                       placeholder="İç not (müşteri görmez), ör. 'Telefonla arandı'" aria-label="İç not" />
+                <button class="btn btn-sm btn-outline-secondary">Kaydet</button>
+            </form>
+            <form asp-action="Resolve" asp-route-id="@m.Id" method="post">
+                <input type="hidden" name="resolved" value="@(m.IsResolved ? "false" : "true")" />
+                <button class="btn btn-sm @(m.IsResolved ? "btn-outline-warning" : "btn-success")">@(m.IsResolved ? "Bekleyenlere al" : "Yanıtlandı")</button>
+            </form>
+            <form asp-action="Delete" asp-route-id="@m.Id" method="post" onsubmit="return confirm('Bu mesaj kalıcı olarak silinecek. Emin misiniz?');">
+                <button class="btn btn-sm btn-outline-danger">Sil</button>
+            </form>
+        </div>
+    </div>
+}
