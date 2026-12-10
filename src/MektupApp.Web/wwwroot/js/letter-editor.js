@@ -795,7 +795,8 @@
         $("payEarn").classList.toggle("d-none", !(q.pointsToEarn > 0));
         $("payEarn").textContent = `🎁 Bu mektup postaya verildiğinde ${q.pointsToEarn.toLocaleString("tr-TR")} MektupPuan (= ${money(q.pointsToEarnValue)}) kazanacaksınız.`;
         $("paySimulation").classList.toggle("d-none", bank || !q.providerIsSimulation);
-        $("payNote").classList.toggle("d-none", bank || q.providerIsSimulation);
+        $("payProvider").textContent = q.providerName;
+        $("payNote").classList.toggle("d-none", bank || q.providerIsSimulation || !q.providerName);
         $("payPanelTitle").textContent = bank ? "🏦 Havale / EFT bilgileri" : "🔒 Kart bilgileri";
     }
 

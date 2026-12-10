@@ -169,6 +169,8 @@ public sealed record QuoteApiDto(
 {
     /// <summary>Kart ile ödeme açık mı (yönetim → Fiyatlar).</summary>
     public bool CardPaymentAvailable { get; init; } = true;
+    /// <summary>Kart ödemesini alan sağlayıcının adı (PayTR, Garanti BBVA, iyzico ...).</summary>
+    public string ProviderName { get; init; } = "";
     /// <summary>Ödenecek tutar var ama açık ödeme yöntemi yok: ödeme başlatılamaz.</summary>
     public bool PaymentBlocked { get; init; }
     /// <summary>KDV oranı (yüzde); 0 ise KDV kalemi yok.</summary>
@@ -383,6 +385,7 @@ public sealed class MobileLettersController(
         {
             CardPaymentAvailable = q.CardPaymentAvailable,
             PaymentBlocked = q.PaymentBlocked,
+            ProviderName = q.ProviderName,
             VatPercent = decimal.Round(q.VatRate * 100, 2),
             VatAmount = q.VatAmount,
             PointsRedeemable = q.PointsRedeemable,

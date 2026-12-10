@@ -84,7 +84,8 @@ public sealed class CheckoutCalculator(
             // Ödeme altyapısı destekliyor ve yönetimde operatör farkı 0'dan büyük girildiyse sunulur.
             MobilePaymentAvailable: provider.SupportsMobilePayment && prices.MobilePaymentOffered,
             ProviderLabel: provider.EnvironmentLabel,
-            ProviderIsSimulation: provider.IsSimulation)
+            ProviderIsSimulation: provider.IsSimulation,
+            ProviderName: provider.Name)
         {
             Campaign = applied,
             CouponCode = couponCode,

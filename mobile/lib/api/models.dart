@@ -676,6 +676,7 @@ class Quote {
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
         providerLabel = j['providerLabel'] as String,
         providerIsSimulation = j['providerIsSimulation'] as bool,
+        providerName = j['providerName'] as String? ?? '',
         couponCode = j['couponCode'] as String?,
         couponApplied = j['couponApplied'] as bool,
         couponMessage = j['couponMessage'] as String?,
@@ -689,6 +690,9 @@ class Quote {
         bankAccount = j['bankAccount'] == null ? null : BankAccount.fromJson(j['bankAccount'] as Map<String, dynamic>);
 
   final String method, providerLabel;
+
+  /// Kart ödemesini alan sağlayıcının adı (PayTR, Garanti BBVA ...); eski sunucularda boş.
+  final String providerName;
   final List<QuoteLine> lines;
   final double total, campaignDiscount, pointsBalance, pointsUsed, pointsDiscount, balanceValue, amountToPay, pointsToEarn;
   final String? campaignTitle, couponCode, couponMessage;

@@ -175,7 +175,8 @@ public sealed record QuoteDto(
     decimal BalanceValue,
     bool MobilePaymentAvailable = true,
     string ProviderLabel = "",
-    bool ProviderIsSimulation = false)
+    bool ProviderIsSimulation = false,
+    string ProviderName = "")
 {
     /// <summary>Uygulanan kampanya (yoksa null). İndirim puan kullanımından önce düşülür.</summary>
     public MektupApp.Domain.Campaigns.AppliedCampaign? Campaign { get; init; }

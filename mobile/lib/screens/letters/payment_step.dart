@@ -414,7 +414,10 @@ class PaymentStepState extends State<PaymentStep> {
       );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Kart bilgileriniz güvenli ödeme altyapısı PayTR üzerinden alınır; bizim sistemimizde saklanmaz.',
+      Text(
+          q.providerName.isEmpty
+              ? 'Kart bilgileriniz güvenli ödeme altyapısı üzerinden alınır; bizim sistemimizde saklanmaz.'
+              : 'Kart bilgileriniz güvenli ödeme altyapısı ${q.providerName} üzerinden alınır; bizim sistemimizde saklanmaz.',
           style: TextStyle(color: Brand.muted, fontSize: 12)),
       const SizedBox(height: 8),
       SizedBox(
