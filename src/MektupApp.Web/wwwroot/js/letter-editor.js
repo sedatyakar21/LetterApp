@@ -689,6 +689,63 @@
 
     // İleri bir sekmeye atlarken aradaki adımların hepsi doğrulanır; ilk eksik adımda durulur.
     // Mektup sekmesinden ileri geçilirken taslak kaydedilir (kayıt başarısız olsa da devam edilir, uyarı gösterilir).
+    // ---------------- Sipariş onayları (Kontrol → Ödeme) ----------------
+    // Yönetim → Sipariş Onayları: ortak maddeler + alıcı türüne özel maddeler. Hepsi işaretlenmeden Ödeme sekmesine
+    // geçilmez; işaretlenen maddeler ödeme başlatılırken sunucuya gönderilir ve siparişte saklanır.
+    const confirmModalEl = $("confirmModal");
+    const confirmModal = window.bootstrap && confirmModalEl ? bootstrap.Modal.getOrCreateInstance(confirmModalEl) : null;
+    let acceptedConfirmations = null; // işaretlenen madde kimlikleri; null: henüz onaylanmadı
+
+    function requiredConfirmations() {
+        const type = Number(field("RecipientType").value);
+        return (cfg.confirmations ?? []).filter(c => c.audience === null || c.audience === type);
+    }
+
+    // Onay gerekiyorsa pencereyi açar ve false döner (onaylanınca Ödeme sekmesine kendisi geçer).
+    function ensureConfirmed() {
+        const items = requiredConfirmations();
+        if (items.length === 0) { acceptedConfirmations = []; return true; }
+        const ids = items.map(c => c.id);
+        if (acceptedConfirmations && ids.every(id => acceptedConfirmations.includes(id))) return true;
+        if (!confirmModal) return true; // pencere açılamıyorsa sunucu reddeder ve nedeni gösterilir
+        const list = $("confirmList");
+        list.replaceChildren(...items.map((c, i) => {
+            const wrap = document.createElement("div");
+            wrap.className = "form-check";
+            const box = document.createElement("input");
+            box.type = "checkbox"; box.className = "form-check-input"; box.id = `confirm${i}`; box.value = c.id;
+            const label = document.createElement("label");
+            label.className = "form-check-label small"; label.htmlFor = box.id; label.textContent = c.text;
+            wrap.append(box, label);
+            return wrap;
+        }));
+        $("confirmContinue").disabled = true;
+        $("confirmAll").checked = false;
+        confirmModal.show();
+        return false;
+    }
+
+    const confirmBoxes = () => [...$("confirmList").querySelectorAll("input[type=checkbox]")];
+    $("confirmList")?.addEventListener("change", () => {
+        const all = confirmBoxes().every(b => b.checked);
+        $("confirmContinue").disabled = !all;
+        $("confirmAll").checked = all;
+    });
+    // "Hepsini işaretle": tüm maddeleri işaretler / kaldırır (maddeler görünür kalır, tek tek de değiştirilebilir).
+    $("confirmAll")?.addEventListener("change", e => {
+        confirmBoxes().forEach(b => { b.checked = e.target.checked; });
+        $("confirmContinue").disabled = !e.target.checked;
+    });
+    $("confirmContinue")?.addEventListener("click", () => {
+        acceptedConfirmations = [...$("confirmList").querySelectorAll("input:checked")].map(b => b.value);
+        confirmModal.hide();
+        goTo(5);
+    });
+    // Alıcı türü değişirse sorulacak maddeler de değişir: yeniden onay istenir.
+    field("RecipientType").addEventListener("change", () => { acceptedConfirmations = null; });
+
+    const appendConfirmations = (body) => (acceptedConfirmations ?? []).forEach(id => body.append("confirmations", id));
+
     async function goTo(n) {
         // Ödeme sekmesinden geri dönülürken başlamış ödeme denemesi kapatılır (mektup yeniden düzenlenebilir).
         if (current === 5 && n < 5 && !(await leavePayment())) return;
@@ -698,6 +755,7 @@
             if (i !== current) showStep(i, false);
             if (!validateStep(i)) return;
         }
+        if (n === 5 && !ensureConfirmed()) { showStep(4, false); return; }
         if (leavingLetter || n === 5) await saveDraft();
         showStep(n);
         if (n === 5) await startCheckout();
@@ -879,6 +937,7 @@
             body.append("method", pay.method);
             body.append("usePoints", pay.usePoints);
             if (q.couponApplied && q.couponCode) body.append("coupon", q.couponCode);
+            appendConfirmations(body);
             const started = await postPayment(`/mektup/${letterId()}/odeme`, body);
             if (started.completed) { dirty = false; location.href = started.redirectUrl; return; }
             // iyzico ortak ödeme sayfası çerçevede açılmaz: sayfanın tamamı ödemeye gider, ödeme sonrası sonuca döner.
@@ -933,6 +992,7 @@
             body.append("method", pay.method);
             body.append("usePoints", pay.usePoints);
             if (pay.quote?.couponApplied && pay.quote.couponCode) body.append("coupon", pay.quote.couponCode);
+            appendConfirmations(body);
             const done = await postPayment(`/mektup/${letterId()}/odeme`, body);
             dirty = false;
             location.href = done.redirectUrl ?? `/mektup/${letterId()}`;

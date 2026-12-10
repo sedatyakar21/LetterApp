@@ -2,6 +2,7 @@
 @using MektupApp.Web.Controllers
 @using MektupApp.Web.Infrastructure
 @inject MektupApp.Application.Letters.LetterColorService LetterColors
+@inject MektupApp.Application.Letters.OrderConfirmationService OrderConfirmations
 @{
     ViewData["Title"] = Model.Id is null ? "Mektup Yaz" : "Mektubu Düzenle";
     var prices = (PriceList)ViewBag.Prices;
@@ -559,6 +560,31 @@
     </div>
 </div>
 
+@* Kontrol → Ödeme: sipariş onayları (Yönetim → Sipariş Onayları). Ortak maddeler + alıcı türüne özel maddeler; hepsi işaretlenmeden devam edilemez. *@
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="confirmModalTitle">Siparişinizi onaylayın</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Ödemeye geçmeden önce lütfen aşağıdaki maddeleri okuyup işaretleyin.</p>
+                <div id="confirmList" class="d-grid gap-2"></div>
+                @* Kolaylık: maddeleri birlikte işaretler; maddeler görünür kalır ve tek tek kaldırılabilir. Baştan işaretli gelmez. *@
+                <div class="form-check border-top pt-2 mt-3">
+                    <input class="form-check-input" type="checkbox" id="confirmAll" />
+                    <label class="form-check-label small fw-semibold" for="confirmAll">Tüm maddeleri okudum, hepsini işaretle</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary me-auto" data-bs-dismiss="modal">← Kontrol Et</button>
+                <button type="button" class="btn btn-primary" id="confirmContinue" disabled>Onayla ve Devam Et →</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <partial name="_PhotoViewer" />
 
 @* Fotoğraf / belge kaldırmadan önce onay. *@
@@ -655,7 +681,9 @@
             weights: @Json.Serialize(ViewBag.Weights),
             // Yeni mektupta, alıcı türüne göre (cezaevi / asker) o türdeki son mektubun alıcı ve gönderen bilgileri.
             isNew: @(Model.Id is null ? "true" : "false"),
-            prefills: @Json.Serialize(ViewBag.Prefills ?? new Dictionary<string, LetterPrefillDto>())
+            prefills: @Json.Serialize(ViewBag.Prefills ?? new Dictionary<string, LetterPrefillDto>()),
+            // Sipariş onayları (Kontrol → Ödeme). audience: null tüm siparişler, değilse alıcı türü (0 standart, 1 asker, 2 cezaevi).
+            confirmations: @Json.Serialize((await OrderConfirmations.ListActiveAsync()).Select(c => new { id = c.Id, text = c.Text, audience = (int?)c.Audience }))
         };
     </script>
     <script src="~/js/letter-editor.js" asp-append-version="true"></script>

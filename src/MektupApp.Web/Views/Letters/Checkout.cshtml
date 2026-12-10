@@ -1,5 +1,6 @@
 @model CheckoutViewModel
 @using MektupApp.Domain.Common
+@inject MektupApp.Application.Letters.OrderConfirmationService OrderConfirmations
 @{
     ViewData["Title"] = "Ödeme";
     var l = Model.Letter;
@@ -196,6 +197,35 @@
         <input type="hidden" name="method" value="@q.Method" />
         <input type="hidden" name="usePoints" value="@(q.UsePoints ? "true" : "false")" />
         @if (coupon is not null) { <input type="hidden" name="coupon" value="@coupon" /> }
+        @{
+            // Sipariş onayları (Yönetim → Sipariş Onayları): ortak + alıcı türüne özel maddeler; hepsi işaretlenmeden gönderilemez.
+            var confirmItems = (await OrderConfirmations.ListActiveAsync()).Where(c => c.Audience is null || c.Audience == l.RecipientType).ToList();
+        }
+        @if (confirmItems.Count > 0)
+        {
+            <fieldset class="card card-body mb-3">
+                <legend class="h6 mb-2">Siparişinizi onaylayın</legend>
+                @for (var i = 0; i < confirmItems.Count; i++)
+                {
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" name="confirmations" value="@confirmItems[i].Id" id="confirm@(i)" required />
+                        <label class="form-check-label small" for="confirm@(i)">@confirmItems[i].Text</label>
+                    </div>
+                }
+                <div class="form-check border-top pt-2 mt-2">
+                    <input class="form-check-input" type="checkbox" id="confirmAll" />
+                    <label class="form-check-label small fw-semibold" for="confirmAll">Tüm maddeleri okudum, hepsini işaretle</label>
+                </div>
+            </fieldset>
+            <script>
+                (() => {
+                    const all = document.getElementById("confirmAll");
+                    const boxes = [...document.querySelectorAll("input[name=confirmations]")];
+                    all.addEventListener("change", () => boxes.forEach(b => { b.checked = all.checked; }));
+                    boxes.forEach(b => b.addEventListener("change", () => { all.checked = boxes.every(x => x.checked); }));
+                })();
+            </script>
+        }
         <button type="submit" class="btn btn-primary btn-lg w-100" disabled="@q.PaymentBlocked">
             @(q.AmountToPay > 0 && q.Method == PaymentMethod.BankTransfer ? "Havale ile Siparişi Oluştur"
               : q.AmountToPay > 0 ? $"{new Money(q.AmountToPay)} Ödemeye Geç"

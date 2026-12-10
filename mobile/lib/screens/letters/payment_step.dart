@@ -16,8 +16,16 @@ import 'payment_flow.dart';
 /// Adım açılınca ödeme başlatılır (mektup kilitlenir); kupon / puan / yöntem değişirse deneme kapatılıp yenisi başlar.
 /// Adımdan geri çıkılırken [PaymentStepState.leave] çağrılmalıdır.
 class PaymentStep extends StatefulWidget {
-  const PaymentStep({super.key, required this.letterId, required this.onPaid, required this.onBankTransferOrdered});
+  const PaymentStep(
+      {super.key,
+      required this.letterId,
+      this.confirmations = const [],
+      required this.onPaid,
+      required this.onBankTransferOrdered});
   final String letterId;
+
+  /// Kontrol → Ödeme penceresinde işaretlenen sipariş onayları (ödeme başlatılırken gönderilir).
+  final List<String> confirmations;
 
   /// Ödeme tamamlandı ([free]: kart gerekmeden — puan / kampanya).
   final void Function(bool free) onPaid;
@@ -98,7 +106,10 @@ class PaymentStepState extends State<PaymentStep> {
       // Hiçbir ödeme yöntemi açık değilse ödeme başlatılmaz (uyarı gösterilir).
       if (q.amountToPay <= 0 || q.method == 'BankTransfer' || q.paymentBlocked) return;
       final r = await api.pay(widget.letterId,
-          method: _method, usePoints: _usePoints, coupon: q.couponApplied ? q.couponCode : null);
+          method: _method,
+          usePoints: _usePoints,
+          coupon: q.couponApplied ? q.couponCode : null,
+          confirmations: widget.confirmations);
       if (!mounted) return;
       if (r.completed) return widget.onPaid(true);
       setState(() {
@@ -133,7 +144,11 @@ class PaymentStepState extends State<PaymentStep> {
     try {
       final r = await AppScope.read(context)
           .api
-          .pay(widget.letterId, method: _method, usePoints: _usePoints, coupon: _quote?.couponApplied == true ? _quote!.couponCode : null);
+          .pay(widget.letterId,
+              method: _method,
+              usePoints: _usePoints,
+              coupon: _quote?.couponApplied == true ? _quote!.couponCode : null,
+              confirmations: widget.confirmations);
       if (!mounted) return;
       if (r.completed) {
         widget.onPaid(true);

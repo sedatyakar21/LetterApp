@@ -12,6 +12,7 @@ import '../../ui/photo_viewer.dart';
 import '../../ui/posting_schedule.dart';
 import '../../ui/rich_text_controller.dart';
 import '../../ui/theme.dart';
+import 'order_confirmations.dart';
 import 'payment_step.dart';
 
 /// Düzenleyiciden dönüş: kaydedilen mektup ve ödemeye geçilecek mi.
@@ -55,6 +56,11 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
   late List<LetterDocument> _documents = widget.letter?.documents ?? const [];
   bool _attachBusy = false;
   bool _dirty = false;
+
+  /// Kontrol → Ödeme penceresinde işaretlenen sipariş onayları ve hangi alıcı türü için işaretlendikleri
+  /// (tür değişirse sorulacak maddeler de değişir; yeniden sorulur).
+  List<String>? _confirmations;
+  String? _confirmedFor;
   // Önceki mektuptan doldurma: alıcı adı hâlâ otomatik gelen adsa tür değişince yeniden doldurulur.
   String? _autoName;
   int _addressVersion = 0; // adres alanları dışarıdan değişince yeniden kurulsun
@@ -190,6 +196,16 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         setState(() => _step = i);
         return;
       }
+    }
+    // Ödemeye geçmeden sipariş onayları sorulur (ortak + alıcı türüne özel); vazgeçilirse Kontrol'de kalınır.
+    if (!mounted) return;
+    if (target == _paymentIndex && (_confirmations == null || _confirmedFor != _draft.recipientType)) {
+      if (_step != _reviewIndex) setState(() => _step = _reviewIndex);
+      final items = AppScope.read(context).settings!.confirmationsFor(_draft.recipientType);
+      final accepted = await askOrderConfirmations(context, items);
+      if (accepted == null || !mounted) return;
+      _confirmations = accepted;
+      _confirmedFor = _draft.recipientType;
     }
     // Ödemeden önce son hal kaydedilir (ödeme sunucudaki kayda göre hesaplanır).
     if (leavingLetter || target == _paymentIndex) {
@@ -369,6 +385,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
                 ? PaymentStep(
                     key: _paymentKey,
                     letterId: _letterId!,
+                    confirmations: _confirmations ?? const [],
                     onPaid: _onPaid,
                     onBankTransferOrdered: _onBankTransferOrdered)
                 : const SizedBox.shrink()),

@@ -135,6 +135,20 @@ internal sealed class LetterColorOptionConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class OrderConfirmationConfiguration : IEntityTypeConfiguration<OrderConfirmation>
+{
+    public void Configure(EntityTypeBuilder<OrderConfirmation> b)
+    {
+        b.ToTable("OrderConfirmations");
+        b.HasKey(c => c.Id);
+        b.Property(c => c.Id).ValueGeneratedNever();
+        b.Ignore(c => c.DomainEvents);
+        b.Property(c => c.Text).HasMaxLength(OrderConfirmation.TextMax).IsRequired();
+        b.Property(c => c.Audience).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(c => new { c.IsActive, c.SortOrder });
+    }
+}
+
 internal sealed class ScentOptionConfiguration : IEntityTypeConfiguration<MektupApp.Domain.Scents.ScentOption>
 {
     public void Configure(EntityTypeBuilder<MektupApp.Domain.Scents.ScentOption> b)

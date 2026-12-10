@@ -185,7 +185,8 @@ public sealed record QuoteApiDto(
     public decimal PointsNeededToRedeem { get; init; }
 }
 
-public sealed record PayRequest(PaymentMethod Method, bool UsePoints, string? Coupon);
+/// <param name="Confirmations">İşaretlenen sipariş onaylarının kimlikleri (eski uygulama sürümlerinde null).</param>
+public sealed record PayRequest(PaymentMethod Method, bool UsePoints, string? Coupon, IReadOnlyList<Guid>? Confirmations = null);
 
 /// <param name="FormUrl">Ödeme sağlayıcısının formu (uygulama içi tarayıcıda açılır). Simülasyonda null.</param>
 /// <param name="ReturnUrl">Form bitince yönlenilen adres; uygulama bu adrese gelince tarayıcıyı kapatıp sonucu sorgular.</param>
@@ -206,6 +207,7 @@ public sealed class MobileLettersController(
     PaymentService payments,
     ReviewService reviews,
     BankTransferService bankTransfers,
+    OrderConfirmationService orderConfirmations,
     IPaymentProvider provider) : MobileApiController
 {
     [HttpGet]
@@ -401,6 +403,10 @@ public sealed class MobileLettersController(
     [HttpPost("{id:guid}/pay")]
     public async Task<PayResponse> Pay(Guid id, PayRequest req, CancellationToken ct)
     {
+        // Sipariş onayları: yeni uygulama sürümleri işaretlenen maddeleri gönderir (eksikse ödeme başlamaz).
+        // Eski sürümler alanı göndermez (null); onların ödemesi engellenmez.
+        if (req.Confirmations is { } accepted)
+            await orderConfirmations.AcceptAsync(id, CustomerId, accepted, ct);
         var returnUrl = $"{Request.Scheme}://{Request.Host}{MobileApi.PaymentReturnPath}";
         var result = await payments.StartAsync(new StartPaymentCommand(
             id, CustomerId, req.Method, req.UsePoints,

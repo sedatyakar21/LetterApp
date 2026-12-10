@@ -120,6 +120,20 @@ class LetterPalette {
   static int? envelope(String code) => _envelope[code];
 }
 
+/// Sipariş onayı (Yönetim → Sipariş Onayları): ödemeye geçerken işaretlenir.
+/// [audience] null ise her siparişte, değilse yalnızca o alıcı türünde ("Soldier", "Inmate" ...) sorulur.
+class OrderConfirmationInfo {
+  OrderConfirmationInfo.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        text = j['text'] as String,
+        audience = j['audience'] as String?;
+
+  final String id, text;
+  final String? audience;
+
+  bool appliesTo(String recipientType) => audience == null || audience == recipientType;
+}
+
 /// Sunucudaki LetterPages kuralı: her paragraf seçilen yazı tipi ve boyutunda kaç satır tutuyorsa o kadar
 /// satır sayılır; ilk sayfaya (adres bloğu yüzünden) [firstPageLines], sonrakilere [otherPageLines] satır sığar.
 class PageLayout {
@@ -169,6 +183,7 @@ class AppSettings {
         charsPerPage = j['charsPerPage'] as int,
         charsPerLineBreak = j['charsPerLineBreak'] as int,
         pageLayout = j['pageLayout'] == null ? null : PageLayout.fromJson(j['pageLayout'] as Map<String, dynamic>),
+        confirmations = j['confirmations'] == null ? const [] : _list(j['confirmations'], OrderConfirmationInfo.fromJson),
         minPasswordLength = j['minPasswordLength'] as int,
         loyaltyEnabled = j['loyaltyEnabled'] as bool,
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
@@ -201,6 +216,13 @@ class AppSettings {
 
   /// Baskı yerleşimine göre sayfa kuralı (eski sunucuda yok; o zaman karakter sayısıyla kaba tahmin).
   final PageLayout? pageLayout;
+
+  /// Sipariş onayları (aktif, sırasıyla; eski sunucuda boş).
+  final List<OrderConfirmationInfo> confirmations;
+
+  /// Bu alıcı türündeki siparişte sorulacak onaylar.
+  List<OrderConfirmationInfo> confirmationsFor(String recipientType) =>
+      confirmations.where((c) => c.appliesTo(recipientType)).toList();
 
   /// Sunucudaki sayfa sayısı kuralının aynısı (fiyat ve ağırlık tahmini için).
   int pageCount(String content, String? font, String? size) {

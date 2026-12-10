@@ -17,7 +17,8 @@ namespace MektupApp.Web.Controllers;
 
 [Authorize]
 public class LettersController(LetterService letters, AccountService accounts, PricingService pricing, PaymentService payments,
-    MektupApp.Application.Postcards.PostcardService postcards, MektupApp.Application.Scents.ScentService scents)
+    MektupApp.Application.Postcards.PostcardService postcards, MektupApp.Application.Scents.ScentService scents,
+    OrderConfirmationService orderConfirmations)
     : Controller
 {
     private Guid CustomerId => User.GetCustomerId();
@@ -308,7 +309,8 @@ public class LettersController(LetterService letters, AccountService accounts, P
     /// (PayTR iFrame) yönlendirilir ve kesin sonuç PayTR bildirimiyle gelir.
     /// </summary>
     [HttpPost("mektup/{id:guid}/odeme")]
-    public async Task<IActionResult> Pay(Guid id, PaymentMethod method, bool usePoints, string? coupon, CancellationToken ct)
+    public async Task<IActionResult> Pay(Guid id, PaymentMethod method, bool usePoints, string? coupon, Guid[]? confirmations,
+        CancellationToken ct)
     {
         // Mektup Yaz ekranının Ödeme sekmesi (JSON): form sayfa içinde çerçevede açılır; ödeme sonrası dönüş
         // adresi çerçeveden çıkıp sayfanın tamamını sonuca götürür (cerceve=1).
@@ -316,6 +318,8 @@ public class LettersController(LetterService letters, AccountService accounts, P
         StartPaymentResult result;
         try
         {
+            // Sipariş onayları (Kontrol → Ödeme penceresi / ödeme sayfasındaki onay kutuları): eksikse ödeme başlamaz.
+            await orderConfirmations.AcceptAsync(id, CustomerId, confirmations ?? [], ct);
             result = await payments.StartAsync(new StartPaymentCommand(
                 id, CustomerId, method, usePoints,
                 HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1",
@@ -327,6 +331,12 @@ public class LettersController(LetterService letters, AccountService accounts, P
         catch (Exception ex) when (embedded && ex is DomainException or AppException)
         {
             return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex) when (ex is DomainException or AppException)
+        {
+            // Ödeme sayfası (form gönderimi): neden üstte gösterilir, sayfa aynı seçimlerle yeniden açılır.
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Checkout), new { id, method, usePoints, kupon = coupon });
         }
 
         // Havale / EFT: ödeme formu yok; müşteri havale bilgilerinin olduğu bekleme sayfasına gider.

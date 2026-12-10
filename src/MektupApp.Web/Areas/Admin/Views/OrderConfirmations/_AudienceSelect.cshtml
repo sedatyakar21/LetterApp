@@ -1,0 +1,10 @@
+@model (string Name, string Id, MektupApp.Domain.Letters.RecipientType? Selected)
+@using MektupApp.Domain.Letters
+@using MektupApp.Web.Areas.Admin.Controllers
+<select name="@Model.Name" id="@Model.Id" class="form-select">
+    <option value="" selected="@(Model.Selected is null)">@OrderConfirmationsController.AudienceName(null)</option>
+    @foreach (var t in new[] { RecipientType.Soldier, RecipientType.Inmate, RecipientType.Standard })
+    {
+        <option value="@t" selected="@(Model.Selected == t)">Yalnızca @OrderConfirmationsController.AudienceName(t)</option>
+    }
+</select>

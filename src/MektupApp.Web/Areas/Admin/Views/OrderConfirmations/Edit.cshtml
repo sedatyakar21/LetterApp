@@ -1,0 +1,39 @@
+@model MektupApp.Web.Areas.Admin.Controllers.OrderConfirmationForm
+@{
+    ViewData["Title"] = "Onay Maddesini Düzenle";
+}
+
+<div class="mb-3">
+    <a asp-action="Index" class="small">← Sipariş Onayları</a>
+    <h1 class="h4 mt-1 mb-0">Onay Maddesini Düzenle</h1>
+</div>
+
+<div class="row">
+    <div class="col-lg-7">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="admin-card p-3">
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+            <div class="mb-3">
+                <label asp-for="Text" class="form-label"></label>
+                <textarea asp-for="Text" rows="3" class="form-control"></textarea>
+                <div class="form-text">Değişiklik önceki siparişlerde onaylanan metni değiştirmez.</div>
+                <span asp-validation-for="Text" class="text-danger small"></span>
+            </div>
+            <div class="mb-3" style="max-width: 18rem">
+                <label for="Audience" class="form-label">Kimlere sorulsun</label>
+                <partial name="_AudienceSelect" model="@(("Audience", "Audience", Model.Audience))" />
+            </div>
+            <div class="mb-3" style="max-width: 10rem">
+                <label asp-for="SortOrder" class="form-label"></label>
+                <input asp-for="SortOrder" type="number" min="0" max="9999" class="form-control" />
+                <span asp-validation-for="SortOrder" class="text-danger small"></span>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input asp-for="IsActive" class="form-check-input" role="switch" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+            </div>
+            <button class="btn btn-primary">Kaydet</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

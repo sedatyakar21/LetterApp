@@ -45,7 +45,11 @@ public sealed record MobileConfigDto(
     SupportDto Support,
     PaperWeights? Weights = null,
     IReadOnlyList<OptionDto>? TextSizes = null,
-    PageLayoutDto? PageLayout = null);
+    PageLayoutDto? PageLayout = null,
+    IReadOnlyList<OrderConfirmationApiDto>? Confirmations = null);
+
+/// <summary>Sipariş onayı (Kontrol → Ödeme). Audience null: tüm siparişlerde; değilse alıcı türü ("Soldier", "Inmate" ...).</summary>
+public sealed record OrderConfirmationApiDto(Guid Id, string Text, string? Audience);
 
 /// <summary>
 /// Sayfa sayısı kuralı (sunucudaki LetterPages ile aynı): paragraf başına, seçilen yazı tipi ve boyutunda
@@ -88,6 +92,7 @@ public sealed class MobileContentController(
     MektupApp.Application.Scents.ScentService scents,
     WeightService weights,
     LetterColorService colors,
+    OrderConfirmationService confirmations,
     IOptions<SupportOptions> support) : MobileApiController
 {
     /// <summary>Formdaki seçenekler, fiyatlar ve sınırlar. Uygulama açılışta bir kez okur.</summary>
@@ -119,7 +124,9 @@ public sealed class MobileContentController(
             // Kontrol adımındaki zarfa yazılan tahmini ağırlık için birim ağırlıklar (Yönetim → Ağırlıklar).
             await weights.GetCurrentAsync(ct),
             Options<TextSize>(),
-            new PageLayoutDto(LetterPages.FirstPageLines, LetterPages.OtherPageLines, LetterPages.CharsPerLineTable()));
+            new PageLayoutDto(LetterPages.FirstPageLines, LetterPages.OtherPageLines, LetterPages.CharsPerLineTable()),
+            // Yönetim → Sipariş Onayları (aktif): uygulama alıcı türüne göre süzer, ödemeye geçerken sorar.
+            (await confirmations.ListActiveAsync(ct)).Select(c => new OrderConfirmationApiDto(c.Id, c.Text, c.Audience?.ToString())).ToList());
     }
 
     /// <summary>81 il ve ilçeleri (adres formundaki açılır listeler için), Türkçe alfabeye göre sıralı.</summary>

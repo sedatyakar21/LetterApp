@@ -127,6 +127,9 @@ public sealed record LetterDetailsDto(
     public bool DateOnEnvelope { get; init; }
     /// <summary>Mektubun yazılış tarihi (Türkiye saatiyle oluşturulduğu gün).</summary>
     public DateOnly WrittenOn { get; init; }
+    /// <summary>Müşterinin ödemeye geçerken işaretlediği sipariş onayları (o anki metinleriyle).</summary>
+    public IReadOnlyList<string> AcceptedConfirmations { get; init; } = [];
+    public DateTime? ConfirmationsAcceptedAt { get; init; }
 
     public static LetterDetailsDto From(Letter l) => new(
         l.Id, l.CustomerId, l.SenderName, AddressDto.From(l.SenderAddress),
@@ -149,7 +152,9 @@ public sealed record LetterDetailsDto(
         Documents = l.Documents.Select(d => new LetterDocumentDto(d.Id, d.OriginalFileName, d.IsPdf, d.PageCount)).ToList(),
         Invoices = l.Invoices.Select(i => new LetterInvoiceDto(i.Id, i.OriginalFileName, i.IsPdf, i.AddedAt, i.Format)).ToList(),
         CanAttachInvoice = l.CanAttachInvoice,
-        OrderNo = l.OrderNo
+        OrderNo = l.OrderNo,
+        AcceptedConfirmations = l.AcceptedConfirmations?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? [],
+        ConfirmationsAcceptedAt = l.ConfirmationsAcceptedAt
     };
 }
 

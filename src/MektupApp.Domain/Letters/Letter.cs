@@ -71,6 +71,10 @@ public sealed class Letter : AggregateRoot
     public DateTime? CarrierCheckedAt { get; private set; }
     public bool IsDeleted { get; private set; }
 
+    /// <summary>Müşterinin ödemeye geçerken işaretlediği sipariş onaylarının metinleri (her satır bir madde; anlık kopya).</summary>
+    public string? AcceptedConfirmations { get; private set; }
+    public DateTime? ConfirmationsAcceptedAt { get; private set; }
+
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
@@ -301,6 +305,20 @@ public sealed class Letter : AggregateRoot
                 : "Ödemeden önce alıcının adını ve adresini eksiksiz girin.");
         if (!HasCompleteSender)
             throw new DomainException("Ödemeden önce gönderen adını ve adresini eksiksiz girin.");
+    }
+
+    /// <summary>
+    /// Müşteri sipariş onaylarını işaretleyip ödemeye geçti: metinler (o anki hâliyle) ve zaman kaydedilir.
+    /// Tekrar ödemeye geçilirse (ör. başarısız ödemeden sonra) son onay geçerlidir.
+    /// </summary>
+    public void AcceptConfirmations(IEnumerable<string> texts)
+    {
+        EnsureEditable();
+        var lines = texts.Select(t => t.ReplaceLineEndings(" ").Trim()).Where(t => t.Length > 0).ToList();
+        if (lines.Count == 0) return;
+        AcceptedConfirmations = string.Join('\n', lines);
+        ConfirmationsAcceptedAt = DateTime.UtcNow;
+        Touch();
     }
 
     /// <summary>Gönderen adı ve iade adresi eksiksiz mi (taslakta eksik olabilir).</summary>

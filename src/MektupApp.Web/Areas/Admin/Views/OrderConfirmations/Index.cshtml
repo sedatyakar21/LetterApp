@@ -1,0 +1,83 @@
+@model MektupApp.Web.Areas.Admin.Controllers.OrderConfirmationsIndexViewModel
+@using MektupApp.Web.Areas.Admin.Controllers
+@{
+    ViewData["Title"] = "Sipariş Onayları";
+    var active = Model.Items.Count(c => c.IsActive);
+}
+
+<div class="mb-3">
+    <h1 class="h4 mb-0">Sipariş Onayları</h1>
+    <div class="small text-muted">
+        @Model.Items.Count madde · @active aktif. Müşteri mektup yazarken <strong>Kontrol</strong> adımından ödemeye geçerken bu maddeleri
+        işaretler: "Tüm siparişler" her siparişte, alıcı türüne özel maddeler yalnızca o türde (Asker / Cezaevi ...) sorulur.
+        İşaretlenen metinler siparişte saklanır (Siparişler → sipariş ayrıntısı).
+    </div>
+</div>
+
+<form asp-action="Create" method="post" class="admin-card p-3 mb-3">
+    <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+    <div class="row g-2 align-items-end">
+        <div class="col-lg-6">
+            <label asp-for="NewItem.Text" class="form-label small mb-1">Yeni madde</label>
+            <textarea asp-for="NewItem.Text" rows="2" class="form-control" placeholder="ör. Alıcının adresini eksiksiz yazdığımı onaylıyorum."></textarea>
+            <span asp-validation-for="NewItem.Text" class="text-danger small"></span>
+        </div>
+        <div class="col-sm-4 col-lg-2">
+            <label for="NewItem_Audience" class="form-label small mb-1">Kimlere sorulsun</label>
+            <partial name="_AudienceSelect" model="@(("NewItem.Audience", "NewItem_Audience", Model.NewItem.Audience))" />
+        </div>
+        <div class="col-6 col-sm-2 col-lg-1">
+            <label asp-for="NewItem.SortOrder" class="form-label small mb-1"></label>
+            <input asp-for="NewItem.SortOrder" type="number" min="0" max="9999" class="form-control" />
+        </div>
+        <div class="col-6 col-sm-2 col-lg-1">
+            <div class="form-check form-switch mb-2">
+                <input asp-for="NewItem.IsActive" class="form-check-input" role="switch" />
+                <label asp-for="NewItem.IsActive" class="form-check-label small">Aktif</label>
+            </div>
+        </div>
+        <div class="col-sm-4 col-lg-2 d-grid">
+            <button class="btn btn-primary">+ Ekle</button>
+        </div>
+    </div>
+</form>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="admin-card p-4 text-center text-muted">Henüz madde yok; müşteriler onay penceresi görmeden ödemeye geçer.</div>
+}
+else
+{
+    <div class="admin-card table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th style="width:4rem">Sıra</th><th>Madde</th><th style="width:9rem">Kimlere</th><th>Durum</th><th class="text-end">İşlem</th></tr></thead>
+            <tbody>
+                @foreach (var c in Model.Items)
+                {
+                    <tr class="@(c.IsActive ? "" : "text-muted")">
+                        <td>@c.SortOrder</td>
+                        <td><a asp-action="Edit" asp-route-id="@c.Id">@c.Text</a></td>
+                        <td>
+                            <span class="badge @(c.Audience is null ? "bg-primary" : "bg-info text-dark")">@OrderConfirmationsController.AudienceName(c.Audience)</span>
+                        </td>
+                        <td>@if (c.IsActive) { <span class="badge bg-success">Aktif</span> } else { <span class="badge bg-secondary">Pasif</span> }</td>
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                                <form asp-action="Toggle" asp-route-id="@c.Id" method="post">
+                                    <input type="hidden" name="active" value="@(c.IsActive ? "false" : "true")" />
+                                    <button class="btn btn-sm @(c.IsActive ? "btn-outline-warning" : "btn-outline-success")">@(c.IsActive ? "Pasife al" : "Aktif et")</button>
+                                </form>
+                                <form asp-action="Delete" asp-route-id="@c.Id" method="post" onsubmit="return confirm('Bu onay maddesi silinecek. Önceki siparişlerde onaylanan metin kayıtlı kalır. Emin misiniz?');">
+                                    <button class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

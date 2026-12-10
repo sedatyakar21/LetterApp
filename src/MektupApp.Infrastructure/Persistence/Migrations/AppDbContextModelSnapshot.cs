@@ -636,6 +636,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AcceptedConfirmations")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("CampaignDiscount")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
@@ -664,6 +667,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<string>("CarrierReference")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("ConfirmationsAcceptedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -1182,6 +1188,39 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.HasIndex("LetterId");
 
                     b.ToTable("LetterStatusHistory", (string)null);
+                });
+
+            modelBuilder.Entity("MektupApp.Domain.Letters.OrderConfirmation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Audience")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("OrderConfirmations", (string)null);
                 });
 
             modelBuilder.Entity("MektupApp.Domain.Letters.PricingSettings", b =>

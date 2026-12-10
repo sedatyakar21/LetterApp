@@ -4,12 +4,16 @@ import '../../api/models.dart';
 import '../../state/session.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
+import 'order_confirmations.dart';
 import 'payment_flow.dart';
 
 /// Ödeme ekranı: yöntem, MektupPuan, kupon, fiyat dökümü ve ödeme. Ödeme tamamlanınca true döner.
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key, required this.letterId});
+  const CheckoutScreen({super.key, required this.letterId, required this.recipientType});
   final String letterId;
+
+  /// Alıcı türü: ödemeden önce sorulacak sipariş onaylarını seçmek için.
+  final String recipientType;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -76,10 +80,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       showMessage(context, q.couponMessage ?? 'Kupon kodu kullanılamıyor. Kaldırıp tekrar deneyin.', error: true);
       return;
     }
-    setState(() => _paying = true);
     final session = AppScope.read(context);
+    // Sipariş onayları (ortak + alıcı türüne özel): hepsi işaretlenmeden ödeme başlamaz.
+    final confirmations = await askOrderConfirmations(context, session.settings!.confirmationsFor(widget.recipientType));
+    if (confirmations == null || !mounted) return;
+    setState(() => _paying = true);
     try {
-      final r = await session.api.pay(widget.letterId, method: _method, usePoints: _usePoints, coupon: _appliedCoupon);
+      final r = await session.api.pay(widget.letterId,
+          method: _method, usePoints: _usePoints, coupon: _appliedCoupon, confirmations: confirmations);
       session.lettersChanged();
       if (!mounted) return;
       if (r.completed) return _done(true);

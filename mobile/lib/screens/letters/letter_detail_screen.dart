@@ -117,7 +117,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
   }
 
   Future<void> _checkout() async {
-    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => CheckoutScreen(letterId: widget.letterId)));
+    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => CheckoutScreen(letterId: widget.letterId, recipientType: _letter!.recipientType)));
     if (mounted) _load();
   }
 

@@ -205,6 +205,17 @@
                             @(l.Status is LetterStatus.Shipped or LetterStatus.Delivered ? "(yüklendi)" : "(postaya verilince yüklenir)")</span>
                     }
                 </li>
+                @if (l.AcceptedConfirmations.Count > 0)
+                {
+                    <li class="list-group-item">
+                        <div class="text-muted">Sipariş onayları
+                            @if (l.ConfirmationsAcceptedAt is { } at) { <span>· @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</span> }
+                        </div>
+                        <ul class="mb-0 ps-3">
+                            @foreach (var accepted in l.AcceptedConfirmations) { <li>☑ @accepted</li> }
+                        </ul>
+                    </li>
+                }
             </ul>
         </div>
 

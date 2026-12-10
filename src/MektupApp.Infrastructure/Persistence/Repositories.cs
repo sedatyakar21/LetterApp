@@ -88,6 +88,22 @@ internal sealed class LetterColorRepository(AppDbContext db) : ILetterColorRepos
     public void Add(LetterColorOption color) => Set.Add(color);
 }
 
+internal sealed class OrderConfirmationRepository(AppDbContext db) : IOrderConfirmationRepository
+{
+    private DbSet<OrderConfirmation> Set => db.Set<OrderConfirmation>();
+
+    public Task<OrderConfirmation?> GetAsync(Guid id, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<OrderConfirmation>> ListAsync(bool activeOnly, CancellationToken ct = default) =>
+        await Set.Where(c => !activeOnly || c.IsActive)
+            .OrderBy(c => c.Audience == null ? 0 : 1).ThenBy(c => c.SortOrder).ThenBy(c => c.CreatedAt)
+            .ToListAsync(ct);
+
+    public void Add(OrderConfirmation confirmation) => Set.Add(confirmation);
+    public void Remove(OrderConfirmation confirmation) => Set.Remove(confirmation);
+}
+
 internal sealed class ScentRepository(AppDbContext db) : MektupApp.Domain.Scents.IScentRepository
 {
     private DbSet<MektupApp.Domain.Scents.ScentOption> Set => db.Set<MektupApp.Domain.Scents.ScentOption>();

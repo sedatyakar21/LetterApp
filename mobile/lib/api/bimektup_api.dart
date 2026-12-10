@@ -150,9 +150,11 @@ class BiMektupApi {
       Quote.fromJson(await client.get('/api/mobile/letters/$id/quote',
           query: {'method': method, 'usePoints': '$usePoints', 'coupon': coupon}));
 
-  Future<PayResult> pay(String id, {required String method, required bool usePoints, String? coupon}) async =>
-      PayResult.fromJson(await client
-          .post('/api/mobile/letters/$id/pay', {'method': method, 'usePoints': usePoints, 'coupon': coupon}));
+  /// [confirmations]: işaretlenen sipariş onaylarının kimlikleri (sunucu eksikse ödemeyi başlatmaz).
+  Future<PayResult> pay(String id,
+          {required String method, required bool usePoints, String? coupon, List<String> confirmations = const []}) async =>
+      PayResult.fromJson(await client.post('/api/mobile/letters/$id/pay',
+          {'method': method, 'usePoints': usePoints, 'coupon': coupon, 'confirmations': confirmations}));
 
   Future<Letter> abandonPayment(String id) async =>
       Letter.fromJson(await client.post('/api/mobile/letters/$id/pay/abandon'));
