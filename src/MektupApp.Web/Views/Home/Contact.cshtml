@@ -11,6 +11,8 @@
     var name = User.Identity?.IsAuthenticated == true ? User.Identity.Name : null;
     var waMessage = "Merhaba BiMektubum, " + (name is null ? "" : $"\nAd Soyad: {name}");
     var hasMap = s.MapEmbedUrl is not null;
+    // Harici içeriğe izin verildiyse harita doğrudan açılır; yoksa ziyaretçi düğmeyle açar.
+    var mapAllowed = hasMap && CookieConsent.IsAllowed(Context.Request, CookieConsent.External);
 }
 
 <section class="hero">
@@ -25,16 +27,27 @@
         @if (hasMap)
         {
             <div class="col-lg-5" data-reveal>
-                @* Google Haritalar kendi çerezlerini kullandığı için harita ziyaretçi isteyince yüklenir. *@
+                @* Google Haritalar kendi çerezlerini kullandığı için harita yalnızca "Harici içerik" izniyle
+                   ya da ziyaretçi düğmeye basınca yüklenir. *@
                 <div class="contact-map" id="contactMap">
+                    @if (mapAllowed)
+                    {
+                        <iframe src="@s.MapEmbedUrl" title="Adresimiz haritada" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                    }
+                    else
+                    {
                     <div class="contact-map-placeholder">
                         <div class="fs-1" aria-hidden="true">📍</div>
                         @if (!string.IsNullOrWhiteSpace(s.CompanyName)) { <div class="fw-semibold">@s.CompanyName</div> }
                         @if (!string.IsNullOrWhiteSpace(s.Address)) { <address class="small mb-3" style="white-space: pre-line">@s.Address</address> }
                         <button type="button" class="btn btn-primary" data-map-load="@s.MapEmbedUrl">Haritayı göster</button>
                         <a class="btn btn-link btn-sm mt-1" href="@s.MapLink" target="_blank" rel="noopener">Google Haritalar'da aç ↗</a>
-                        <p class="small text-muted mt-2 mb-0">Harita Google tarafından sunulur; gösterdiğinizde Google çerezleri kullanılabilir.</p>
+                        <p class="small text-muted mt-2 mb-0">
+                            Harita Google tarafından sunulur; gösterdiğinizde Google çerezleri kullanılabilir.
+                            Haritanın her zaman açılması için <a href="#" data-cookie-open>çerez tercihlerinden</a> harici içeriğe izin verebilirsiniz.
+                        </p>
                     </div>
+                    }
                 </div>
             </div>
         }
@@ -142,14 +155,18 @@
                 </div>
             </div>
         }
-        @if (!hasMap && (!string.IsNullOrWhiteSpace(s.Address) || !string.IsNullOrWhiteSpace(s.CompanyName)))
+        @if (s.HasCompanyInfo)
         {
             <div class="col-md-6 col-lg-3" data-reveal>
                 <div class="feature">
-                    <div class="fs-3" aria-hidden="true">📍</div>
-                    <h2 class="h6 mt-2">Adres</h2>
-                    @if (!string.IsNullOrWhiteSpace(s.CompanyName)) { <div class="fw-semibold">@s.CompanyName</div> }
-                    @if (!string.IsNullOrWhiteSpace(s.Address)) { <address class="mb-0" style="white-space: pre-line">@s.Address</address> }
+                    <div class="fs-3" aria-hidden="true">🏢</div>
+                    <h2 class="h6 mt-2">Şirket bilgileri</h2>
+                    <dl class="company-info small mb-0">
+                        @if (!string.IsNullOrWhiteSpace(s.CompanyName)) { <dt>Şirket unvanı</dt><dd>@s.CompanyName</dd> }
+                        @if (!string.IsNullOrWhiteSpace(s.TaxNumber)) { <dt>Vergi no</dt><dd>@s.TaxNumber</dd> }
+                        @if (!string.IsNullOrWhiteSpace(s.TaxOffice)) { <dt>Vergi dairesi</dt><dd>@s.TaxOffice</dd> }
+                        @if (!string.IsNullOrWhiteSpace(s.Address)) { <dt>Adres</dt><dd><address>@s.Address</address></dd> }
+                    </dl>
                 </div>
             </div>
         }
@@ -173,16 +190,20 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        // Harita: düğmeye basılınca Google Haritalar çerçevesi yüklenir.
-        document.querySelector("[data-map-load]")?.addEventListener("click", e => {
+        // Harita: düğmeye basılınca ya da çerez tercihlerinde harici içeriğe izin verilince Google Haritalar çerçevesi yüklenir.
+        const mapButton = document.querySelector("[data-map-load]");
+        function showMap() {
+            if (!mapButton?.isConnected) return;
             const frame = document.createElement("iframe");
-            frame.src = e.currentTarget.dataset.mapLoad;
+            frame.src = mapButton.dataset.mapLoad;
             frame.title = "Adresimiz haritada";
             frame.loading = "lazy";
             frame.referrerPolicy = "no-referrer-when-downgrade";
             frame.allowFullscreen = true;
             document.getElementById("contactMap").replaceChildren(frame);
-        });
+        }
+        mapButton?.addEventListener("click", showMap);
+        document.addEventListener("bm:consent", e => { if (e.detail.includes("@CookieConsent.External")) showMap(); });
         // Form hatayla geri döndüyse forma kaydır.
         if (document.querySelector("#iletisim-formu .field-validation-error, #iletisim-formu .validation-summary-errors"))
             document.getElementById("iletisim-formu").scrollIntoView({ block: "start" });

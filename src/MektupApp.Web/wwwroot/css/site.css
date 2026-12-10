@@ -156,6 +156,11 @@ a:hover { color: var(--burgundy); }
     text-align: center; padding: 1.5rem; }
 .contact-form-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: .9rem; padding: clamp(1.25rem, 3vw, 2.25rem); height: 100%; }
 .contact-form-card h2 { font-family: var(--font-serif); }
+/* Şirket bilgileri: etiket solda, değer sağda (yan yana) */
+.company-info { display: grid; grid-template-columns: auto 1fr; gap: .35rem .75rem; }
+.company-info dt { font-weight: 400; color: var(--bs-secondary-color); white-space: nowrap; }
+.company-info dd { margin: 0; font-weight: 600; }
+.company-info dd address { margin: 0; font-weight: 400; white-space: pre-line; }
 /* Sosyal medya düğmeleri (_SocialLinks): yuvarlak, üzerine gelince markanın rengi */
 .social-link { --social-bg: var(--surface); --social-cut: var(--social-bg); display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem;
     border-radius: 50%; border: 1px solid var(--line); background: var(--social-bg); color: var(--navy);

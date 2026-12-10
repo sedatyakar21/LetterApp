@@ -24,6 +24,16 @@ public sealed class SupportOptions
     /// <summary>İletişim sayfasında gösterilen şirket unvanı; boşsa gösterilmez.</summary>
     public string? CompanyName { get; set; }
 
+    /// <summary>İletişim sayfasındaki şirket bilgileri kutusunda gösterilen vergi numarası; boşsa gösterilmez.</summary>
+    public string? TaxNumber { get; set; }
+
+    /// <summary>İletişim sayfasındaki şirket bilgileri kutusunda gösterilen vergi dairesi; boşsa gösterilmez.</summary>
+    public string? TaxOffice { get; set; }
+
+    /// <summary>Şirket bilgileri kutusu gösterilsin mi (unvan, vergi no, vergi dairesi ya da adresten biri dolu).</summary>
+    public bool HasCompanyInfo => !string.IsNullOrWhiteSpace(CompanyName) || !string.IsNullOrWhiteSpace(TaxNumber)
+        || !string.IsNullOrWhiteSpace(TaxOffice) || !string.IsNullOrWhiteSpace(Address);
+
     /// <summary>İletişim sayfasında gösterilen açık adres; boşsa gösterilmez.</summary>
     public string? Address { get; set; }
 

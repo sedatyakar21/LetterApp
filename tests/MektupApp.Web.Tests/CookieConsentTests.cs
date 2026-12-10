@@ -9,6 +9,7 @@ public class CookieConsentTests
     [InlineData("")]
     [InlineData("functional")]
     [InlineData("0:functional")] // eski sürüm: yeniden sorulur
+    [InlineData("1:functional")] // harici içerik kategorisinden önceki sürüm
     [InlineData("x:functional")]
     public void Missing_or_outdated_choice_means_not_asked_yet(string? value) => Assert.Null(CookieConsent.Parse(value));
 
@@ -27,5 +28,16 @@ public class CookieConsentTests
         Assert.NotNull(c);
         Assert.True(c.Allows(CookieConsent.Functional));
         Assert.False(c.Allows("marketing"));
+        Assert.False(c.Allows(CookieConsent.External));
+    }
+
+    [Fact]
+    public void External_content_is_a_separate_optional_choice()
+    {
+        var c = CookieConsent.Parse($"{CookieConsent.Version}:external");
+        Assert.NotNull(c);
+        Assert.True(c.Allows(CookieConsent.External));
+        Assert.False(c.Allows(CookieConsent.Functional));
+        Assert.False(CookieConsent.Categories.Single(x => x.Key == CookieConsent.External).Required);
     }
 }

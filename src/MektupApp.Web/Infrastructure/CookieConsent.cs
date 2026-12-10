@@ -15,10 +15,13 @@ public sealed class CookieConsent
 {
     public const string CookieName = "bm-consent";
     /// <summary>Kategoriler veya amaçlar değişince artırılır; eski tercihler geçersiz olur.</summary>
-    public const int Version = 1;
+    /// <remarks>2: "Harici içerik" (Google Haritalar) kategorisi eklendi.</remarks>
+    public const int Version = 2;
     /// <summary>Tercih bu süre sonunda yeniden sorulur.</summary>
     public const int MaxAgeDays = 180;
     public const string Functional = "functional";
+    /// <summary>Üçüncü taraf gömülü içerik (İletişim sayfasındaki Google haritası).</summary>
+    public const string External = "external";
 
     public static readonly IReadOnlyList<CookieCategory> Categories =
     [
@@ -36,6 +39,11 @@ public sealed class CookieConsent
             [
                 new(".AspNetCore.Cookies (kalıcı)", "Tarayıcıyı kapatsanız da girişinizi hatırlar", "14 gün"),
                 new("bm-theme (yerel depolama)", "Açık / koyu görünüm seçiminizi hatırlar", "Siz silene kadar")
+            ]),
+        new(External, "Harici içerik (Google Haritalar)",
+            "İletişim sayfasındaki haritanın kendiliğinden açılmasını sağlar. Harita Google tarafından sunulur; açıldığında IP adresiniz ve tarayıcı bilgileriniz Google'a iletilir ve yurt dışında işlenebilir. İzin vermezseniz harita yalnızca \"Haritayı göster\" düğmesine bastığınızda açılır.", Required: false,
+            [
+                new("NID, AEC ve benzeri Google çerezleri", "Haritanın gösterilmesi, güvenlik ve Google tercihleri", "Google belirler (en çok 13 ay)", "Google (üçüncü taraf)")
             ])
     ];
 
@@ -44,7 +52,7 @@ public sealed class CookieConsent
 
     public bool Allows(string category) => _allowed.Contains(category);
 
-    /// <summary>Çerez değeri: "1:functional" (izin verilen isteğe bağlı kategoriler, virgülle). Geçersiz / eski sürüm: null.</summary>
+    /// <summary>Çerez değeri: "2:functional,external" (izin verilen isteğe bağlı kategoriler, virgülle). Geçersiz / eski sürüm: null.</summary>
     public static CookieConsent? Parse(string? value)
     {
         var parts = (value ?? "").Split(':', 2);
