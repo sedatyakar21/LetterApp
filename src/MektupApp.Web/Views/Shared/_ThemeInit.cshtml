@@ -9,7 +9,7 @@
             allows: function (category) {
                 var m = document.cookie.match(/(?:^|;\s*)@(CookieConsent.CookieName)=([^;]*)/);
                 var parts = m ? decodeURIComponent(m[1]).split(":") : [];
-                return parts[0] === "@CookieConsent.Version" && (parts[1] || "").split(",").indexOf(category) >= 0;
+                return parts[0] === "@CookieConsent.Version" && (parts[1] || "").split(/[.,]/).indexOf(category) >= 0;
             }
         };
         var root = document.documentElement, media = window.matchMedia("(prefers-color-scheme: dark)"), key = "bm-theme";

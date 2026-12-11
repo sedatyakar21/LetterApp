@@ -1,4 +1,4 @@
-// Çerez tercihi (KVKK). Tercih "bm-consent" çerezinde tutulur: "sürüm:izinli,kategoriler" (sunucuda CookieConsent).
+// Çerez tercihi (KVKK). Tercih "bm-consent" çerezinde tutulur: "sürüm:izinli.kategoriler" (sunucuda CookieConsent).
 // Sayfadaki kod isteğe bağlı bir kategoriyi kullanmadan önce bmCookies.allows("anahtar") sormalıdır; tercih değişince
 // document üzerinde "bm:consent" olayı yayınlanır.
 (function () {
@@ -22,7 +22,8 @@
 
     function save(allowed) {
         const secure = location.protocol === "https:" ? "; Secure" : "";
-        document.cookie = `${cookieName}=${version}:${allowed.join(",")}; Max-Age=${maxAge}; Path=/; SameSite=Lax${secure}`;
+        // Kategoriler nokta ile ayrılır: virgül çerez değerinde geçersizdir, sunucu (ASP.NET Core) öyle bir çerezi yok sayar.
+        document.cookie = `${cookieName}=${version}:${allowed.join(".")}; Max-Age=${maxAge}; Path=/; SameSite=Lax${secure}`;
         // Önceki sürümün "Tamam" çerezi artık kullanılmıyor.
         document.cookie = "bm-cookie-ok=; Max-Age=0; Path=/";
         switches.forEach(s => s.checked = allowed.includes(s.dataset.cookieCategory));

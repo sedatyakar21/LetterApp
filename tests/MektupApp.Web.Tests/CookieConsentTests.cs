@@ -31,6 +31,21 @@ public class CookieConsentTests
         Assert.False(c.Allows(CookieConsent.External));
     }
 
+    /// <summary>
+    /// "Tümünü kabul et" iki kategoriyi birden yazar. Ayırıcı virgül olursa ASP.NET Core çerezi hiç okumaz ve bildirim
+    /// her sayfada yeniden çıkar; tarayıcının yazdığı biçim sunucunun gerçek çerez ayrıştırıcısından geçmelidir.
+    /// </summary>
+    [Fact]
+    public void Accept_all_value_survives_the_request_cookie_parser()
+    {
+        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        ctx.Request.Headers.Cookie = $"{CookieConsent.CookieName}={CookieConsent.Version}:functional.external; diger=1";
+        var c = CookieConsent.From(ctx.Request);
+        Assert.NotNull(c);
+        Assert.True(c.Allows(CookieConsent.Functional));
+        Assert.True(c.Allows(CookieConsent.External));
+    }
+
     [Fact]
     public void External_content_is_a_separate_optional_choice()
     {

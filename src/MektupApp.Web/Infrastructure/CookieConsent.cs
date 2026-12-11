@@ -52,13 +52,16 @@ public sealed class CookieConsent
 
     public bool Allows(string category) => _allowed.Contains(category);
 
-    /// <summary>Çerez değeri: "2:functional,external" (izin verilen isteğe bağlı kategoriler, virgülle). Geçersiz / eski sürüm: null.</summary>
+    /// <summary>
+    /// Çerez değeri: "2:functional.external" (izin verilen isteğe bağlı kategoriler, noktayla). Virgül çerez değerinde
+    /// geçersizdir (ASP.NET Core öyle bir çerezi hiç okumaz); yine de gelirse ayırıcı sayılır. Geçersiz / eski sürüm: null.
+    /// </summary>
     public static CookieConsent? Parse(string? value)
     {
         var parts = (value ?? "").Split(':', 2);
         if (parts.Length != 2 || parts[0] != Version.ToString(System.Globalization.CultureInfo.InvariantCulture)) return null;
         var optional = Categories.Where(c => !c.Required).Select(c => c.Key).ToHashSet();
-        return new CookieConsent(parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries).Where(optional.Contains).ToHashSet());
+        return new CookieConsent(parts[1].Split(['.', ','], StringSplitOptions.RemoveEmptyEntries).Where(optional.Contains).ToHashSet());
     }
 
     /// <summary>Henüz seçim yapılmadıysa null.</summary>
