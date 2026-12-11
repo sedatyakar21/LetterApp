@@ -74,5 +74,6 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Yapı yüklenir; dahili test ve mağaza gönderimi için beta incelemesi gerekmez (dış test grubu açılırsa true yapın).
+        submit_to_testflight: false
         submit_to_app_store: false
