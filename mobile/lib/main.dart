@@ -10,6 +10,7 @@ import 'screens/home_shell.dart';
 import 'state/push.dart';
 import 'state/session.dart';
 import 'ui/common.dart';
+import 'ui/keyboard_done_bar.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -98,6 +99,7 @@ class _BiMektupAppState extends State<BiMektupApp> with WidgetsBindingObserver {
         locale: const Locale('tr', 'TR'),
         supportedLocales: const [Locale('tr', 'TR')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => KeyboardDoneBar(child: child ?? const SizedBox.shrink()),
         home: const RootGate(),
       ),
     );

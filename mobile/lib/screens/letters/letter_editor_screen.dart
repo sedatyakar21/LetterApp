@@ -421,7 +421,11 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
 
   Widget _page(int i, Widget child) => Form(
         key: _forms[i],
-        child: ListView(padding: const EdgeInsets.all(16), children: [child]),
+        // Sayfa kaydırılınca klavye kapanır (iOS klavyesinde kapatma tuşu yok).
+        child: ListView(
+            padding: const EdgeInsets.all(16),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [child]),
       );
 
   // ---------------- 3. İletişim: alıcı ----------------
@@ -767,15 +771,16 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         ]),
       ),
       const SizedBox(height: 12),
+      // Sitedeki sırayla: fotoğraf ve belge kartpostallardan önce.
+      _attachmentsCard(s),
       if (_postcardOptions(s).isNotEmpty) ...[
+        const SizedBox(height: 12),
         SectionCard(
           title: 'Kartpostal',
           trailing: Text('her biri +${money(p.postcard)}${p.vat}', style: TextStyle(color: Brand.muted, fontSize: 12)),
           child: _postcardPicker(s),
         ),
       ],
-      const SizedBox(height: 12),
-      _attachmentsCard(s),
     ]);
   }
 
@@ -900,8 +905,15 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       title: 'Fotoğraf ve belge',
       trailing: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _attachNote('🖨️ Yüklediğiniz fotoğraflar 10×15 özel Kodak fotoğraf kağıdına, belgeler ise A4 kağıdına basılır.',
+            const Color(0x1A2F80ED), const Color(0x552F80ED)),
+        const SizedBox(height: 10),
         Text('📷 Fotoğraflar · her biri +${money(p.photo)}${p.vat} · en fazla ${s.maxPhotos}',
             style: TextStyle(color: Brand.muted, fontSize: 13)),
+        const SizedBox(height: 6),
+        // Metin / evrak görselleri fotoğraf kağıdına değil A4'e basılmalı (sitedeki uyarı).
+        _attachNote('⚠️ Galerinizden eklediğiniz görsel bir metin, evrak, dilekçe vb. ise lütfen "Belgeler" bölümünden yükleyin.',
+            const Color(0x1FF2B705), const Color(0x66F2B705)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (i, ph) in _photos.indexed)
@@ -960,6 +972,9 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         const Divider(height: 24),
         Text('📄 Belgeler · sayfa başı +${money(p.document)}${p.vat} · en fazla ${s.maxDocuments} · PDF, JPG, PNG',
             style: TextStyle(color: Brand.muted, fontSize: 13)),
+        const SizedBox(height: 4),
+        Text('Dilekçe, vekaletname, okul belgesi gibi evraklar basılıp mektubunuzla aynı zarfa konur.',
+            style: TextStyle(color: Brand.muted, fontSize: 12)),
         for (final d in _documents)
           ListTile(
             dense: true,
@@ -993,6 +1008,13 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       ]),
     );
   }
+
+  Widget _attachNote(String text, Color fill, Color border) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(color: fill, border: Border.all(color: border), borderRadius: BorderRadius.circular(8)),
+        child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.35)),
+      );
+
   /// Yönetim panelindeki aktif kokular; düzenlenen mektuptaki koku sonradan pasife alındıysa o da listede kalır.
   List<ScentInfo> _scentOptions(AppSettings s) {
     final current = widget.letter?.scent;
