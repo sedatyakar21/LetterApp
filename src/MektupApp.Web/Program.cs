@@ -105,6 +105,8 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 });
 
 app.UseHttpsRedirection();
+// www.bimektubum.com → bimektubum.com: çerez tercihi ve giriş tek adreste kalsın.
+app.UseCanonicalHostRedirect(app.Services.GetRequiredService<MektupApp.Application.Notifications.NotificationOptions>().SiteUrl);
 app.UseRouting();
 app.UseCors();
 app.UseRateLimiter();
