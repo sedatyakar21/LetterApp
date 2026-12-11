@@ -55,6 +55,8 @@ public class LettersController(LetterService letters, AccountService accounts, P
     {
         var letter = await letters.GetAsync(id, CustomerId, ct);
         if (!letter.IsEditable) return RedirectToAction(nameof(Details), new { id });
+        // Bu sipariş için daha önce işaretlenen onaylar (ör. havaleden / başarısız karttan dönüş): tekrar sorulmaz.
+        ViewBag.AcceptedConfirmations = letter.AcceptedConfirmations;
         return await FormViewAsync(LetterFormViewModel.From(letter));
     }
 

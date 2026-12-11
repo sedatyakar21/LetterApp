@@ -666,6 +666,15 @@
             bootstrap.Modal.getOrCreateInstance(draft).show();
         });
     </script>
+    @{
+        var activeConfirmations = await OrderConfirmations.ListActiveAsync();
+        // Siparişte metinler kayıt anındaki hâliyle (satır sonları boşluk) saklanır; aynı biçimde karşılaştırılır.
+        var acceptedTexts = ViewBag.AcceptedConfirmations as IReadOnlyList<string> ?? [];
+        var previouslyAccepted = activeConfirmations
+            .Where(c => acceptedTexts.Contains(c.Text.ReplaceLineEndings(" ").Trim()))
+            .Select(c => c.Id)
+            .ToList();
+    }
     <script>
         window.letterEditor = {
             prices: @Json.Serialize(prices),
@@ -684,7 +693,9 @@
             isNew: @(Model.Id is null ? "true" : "false"),
             prefills: @Json.Serialize(ViewBag.Prefills ?? new Dictionary<string, LetterPrefillDto>()),
             // Sipariş onayları (Kontrol → Ödeme). audience: null tüm siparişler, değilse alıcı türü (0 standart, 1 asker, 2 cezaevi).
-            confirmations: @Json.Serialize((await OrderConfirmations.ListActiveAsync()).Select(c => new { id = c.Id, text = c.Text, audience = (int?)c.Audience }))
+            confirmations: @Json.Serialize(activeConfirmations.Select(c => new { id = c.Id, text = c.Text, audience = (int?)c.Audience })),
+            // Bu siparişte daha önce onaylanmış maddeler (metni değişmemiş olanlar): Ödeme sekmesine geçerken tekrar sorulmaz.
+            acceptedConfirmations: @Json.Serialize(previouslyAccepted)
         };
     </script>
     <script src="~/js/letter-editor.js" asp-append-version="true"></script>

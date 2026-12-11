@@ -694,7 +694,9 @@
     // geçilmez; işaretlenen maddeler ödeme başlatılırken sunucuya gönderilir ve siparişte saklanır.
     const confirmModalEl = $("confirmModal");
     const confirmModal = window.bootstrap && confirmModalEl ? bootstrap.Modal.getOrCreateInstance(confirmModalEl) : null;
-    let acceptedConfirmations = null; // işaretlenen madde kimlikleri; null: henüz onaylanmadı
+    // İşaretlenen madde kimlikleri; null: henüz onaylanmadı. Bu siparişte daha önce onaylananlar (havaleden vazgeçip
+    // başka yöntem seçme, başarısız karttan dönüş) baştan kabul sayılır; yeni / değişen madde varsa yine sorulur.
+    let acceptedConfirmations = cfg.acceptedConfirmations?.length ? [...cfg.acceptedConfirmations] : null;
 
     function requiredConfirmations() {
         const type = Number(field("RecipientType").value);
