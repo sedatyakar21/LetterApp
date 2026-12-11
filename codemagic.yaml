@@ -1,0 +1,78 @@
+# Codemagic: BiMektubum iOS derlemesi (Flutter projesi mobile/ klasöründe).
+#
+# ios-test     → İmzasız derleme. Apple Developer hesabı olmadan, projenin iOS'ta derlendiğini doğrular.
+# ios-release  → İmzalı .ipa üretir ve App Store Connect'e (TestFlight) yükler. Önce Codemagic'te:
+#                  Teams → Integrations → Developer Portal → App Store Connect API anahtarı ekleyin ve adını
+#                  aşağıdaki "app_store_connect" değeriyle aynı yapın (ör. "BiMektubum ASC").
+#                App Store Connect'te com.bimektubum.bimektubum paket kimliğiyle uygulama kaydı açılmış olmalı.
+
+definitions:
+  # Yerelde kullanılan sürüm 3.47.9; Codemagic'te o sürüm yoksa "stable" kullanılır.
+  flutter_version: &flutter_version stable
+  api_base_url: &api_base_url https://bimektubum.com
+  scripts:
+    - &get_packages
+      name: Paketleri indir
+      script: flutter pub get
+    # CocoaPods (ios/Podfile) "flutter build" sırasında kendiliğinden kurulur.
+
+workflows:
+  ios-test:
+    name: iOS test derlemesi (imzasız)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: mobile
+    environment:
+      flutter: *flutter_version
+      xcode: latest
+      cocoapods: default
+    # Otomatik tetikleme yok: Codemagic'te "Start new build" ile elle başlatılır (ücretsiz dakikalar web
+    # değişikliklerinde harcanmasın).
+    scripts:
+      - *get_packages
+      - name: Kod denetimi
+        script: flutter analyze --no-fatal-infos
+      - name: iOS derle (imzasız)
+        script: |
+          flutter build ios --release --no-codesign \
+            --dart-define=API_BASE_URL=https://bimektubum.com
+    artifacts:
+      - "**/build/ios/iphoneos/*.app"
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-release:
+    name: iOS App Store (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    working_directory: mobile
+    integrations:
+      app_store_connect: BiMektubum ASC
+    environment:
+      flutter: *flutter_version
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.bimektubum.bimektubum
+      vars:
+        API_BASE_URL: *api_base_url
+    scripts:
+      - *get_packages
+      - name: İmzalama profillerini projeye uygula
+        script: xcode-project use-profiles
+      - name: IPA derle
+        script: |
+          # Sürüm adı pubspec.yaml'dan (ör. 1.1.0); yapı numarası Codemagic'in bu iş akışı için her derlemede
+          # artırdığı BUILD_NUMBER (App Store Connect aynı sürümde tekrar eden yapı numarasını kabul etmez).
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --dart-define=API_BASE_URL=$API_BASE_URL \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - "**/build/ios/ipa/*.ipa"
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
