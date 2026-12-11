@@ -131,6 +131,24 @@ public sealed class FulfillmentService(ILetterRepository letters, IUnitOfWork un
     public Task CancelAsync(Guid letterId, string reason, CancellationToken ct = default) =>
         ExecuteAsync(letterId, l => l.Cancel($"Yönetici tarafından iptal: {reason}"), ct);
 
+    /// <summary>
+    /// Yönetici mektubu siler. Yalnızca siparişe dönüşmemiş taslaklar silinebilir: ödeme / sipariş kaydı olanlar yasal
+    /// saklama için kalır (gerekirse iptal edilir). Silinen taslak müşterinin listesinden de kalkar; fotoğraf ve belgeleri silinir.
+    /// </summary>
+    public async Task DeleteDraftAsync(Guid letterId, CancellationToken ct = default)
+    {
+        var letter = await LoadAsync(letterId, ct);
+        if (letter.Status != LetterStatus.Draft || letter.PaidAt is not null)
+            throw new AppException("Yalnızca siparişe dönüşmemiş taslaklar silinebilir. Sipariş kayıtları yasal saklama için tutulur; gerekirse siparişi iptal edin.");
+        var keys = letter.EraseForDeletedAccount();
+        await unitOfWork.SaveChangesAsync(ct);
+        foreach (var key in keys)
+        {
+            try { await fileStorage.DeleteAsync(key, CancellationToken.None); }
+            catch { /* kayıt silindi; artık dosya temizliği işlemi geri çevirmez */ }
+        }
+    }
+
     private async Task ExecuteAsync(Guid letterId, Action<Letter> action, CancellationToken ct)
     {
         var letter = await LoadAsync(letterId, ct);

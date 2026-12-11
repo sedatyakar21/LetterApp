@@ -1,5 +1,6 @@
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Admin;
+using MektupApp.Application.Customers;
 using MektupApp.Application.Loyalty;
 using MektupApp.Domain.Customers;
 using MektupApp.Web.Areas.Admin.Models;
@@ -10,18 +11,39 @@ namespace MektupApp.Web.Areas.Admin.Controllers;
 /// <summary>Müşteri yönetimi: listeleme, arama, engelleme ve yönetici yetkisi.</summary>
 public class CustomersController(IAdminQueries queries, CustomerAdminService customers, LoyaltyService loyalty) : AdminControllerBase
 {
-    /// <param name="onaysiz">true: yalnızca e-posta onay kodunu girmemiş üyeler.</param>
-    public async Task<IActionResult> Index(string? q, AcquisitionChannel? channel, Guid? referredBy, bool onaysiz = false, int page = 1,
-        CancellationToken ct = default) =>
-        View(new CustomersIndexViewModel
+    /// <param name="tab">Sekme: Tümü, Aktif, Onaylanmadı, Engellenmiş, Silinmiş, Yöneticiler.</param>
+    /// <param name="onaysiz">Eski bağlantılar (ör. günlük onaysız kayıt e-postası): "Üyelik onaylanmadı" sekmesi.</param>
+    public async Task<IActionResult> Index(string? q, AcquisitionChannel? channel, Guid? referredBy, CustomerListTab? tab = null,
+        bool onaysiz = false, int page = 1, CancellationToken ct = default)
+    {
+        var current = tab ?? (onaysiz ? CustomerListTab.Unconfirmed : CustomerListTab.All);
+        return View(new CustomersIndexViewModel
         {
-            Result = await queries.SearchCustomersAsync(new CustomerSearchCriteria(q, channel, referredBy, page, UnconfirmedOnly: onaysiz), ct),
-            UnconfirmedOnly = onaysiz,
+            Result = await queries.SearchCustomersAsync(new CustomerSearchCriteria(q, channel, referredBy, page, Tab: current), ct),
+            Tab = current,
+            TabCounts = await queries.CountCustomersByTabAsync(ct),
             Query = q,
             Channel = channel,
             ReferredBy = referredBy,
             ReferredByName = referredBy is { } rid ? (await queries.GetCustomerAsync(rid, ct))?.FullName : null
         });
+    }
+
+    /// <summary>Yalnızca yönetimin gördüğü özel açıklama.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Note(Guid id, string? note, CancellationToken ct)
+    {
+        await customers.SetNoteAsync(id, note, ct);
+        return BackWith(string.IsNullOrWhiteSpace(note) ? "Açıklama silindi." : "Açıklama kaydedildi.", DetailsUrl(id) + "#aciklama");
+    }
+
+    /// <summary>Hesabı siler: kişisel bilgiler, mektup metinleri ve dosyalar silinir; sipariş / ödeme kayıtları kalır.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Delete(Guid id, [FromServices] AccountDeletionService deletion, CancellationToken ct)
+    {
+        await deletion.DeleteByAdminAsync(id, CurrentUserId, ct);
+        return BackWith("Hesap silindi; kişisel bilgiler kaldırıldı. Sipariş ve ödeme kayıtları saklanıyor.", DetailsUrl(id));
+    }
 
     public async Task<IActionResult> Details(Guid id, int page = 1, CancellationToken ct = default)
     {

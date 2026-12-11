@@ -69,10 +69,32 @@ public sealed class AccountDeletionService(
         else if (!IsConfirmWord(confirmWord))
             throw new AppException($"Onaylamak için {ConfirmWord} yazın.");
 
+        await EraseAsync(customer, notify: true,
+            active => $"Devam eden siparişiniz var ({active}). Siparişiniz postaya verildikten sonra veya iptal ederek hesabınızı silebilirsiniz.", ct);
+    }
+
+    /// <summary>
+    /// Yönetici bir üyeyi siler (Yönetim → Müşteriler): üyenin kendi silmesiyle aynı temizlik yapılır, sipariş ve ödeme
+    /// kayıtları kalır. Engellenmiş ya da üyeliği onaylanmamış hesaplar da silinebilir; üyeye e-posta gönderilmez.
+    /// </summary>
+    public async Task DeleteByAdminAsync(Guid customerId, Guid actingAdminId, CancellationToken ct = default)
+    {
+        if (customerId == actingAdminId) throw new AppException("Kendi hesabınızı buradan silemezsiniz.");
+        var customer = await customers.GetAsync(customerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
+        if (customer.IsDeleted) throw new AppException("Bu hesap zaten silinmiş.");
+        if (customer.IsAdmin) throw new AppException("Yönetici hesabı silinemez. Önce yönetici yetkisini kaldırın.");
+        await EraseAsync(customer, notify: false,
+            active => $"Üyenin devam eden siparişi var ({active}). Sipariş postaya verildikten ya da iptal edildikten sonra silinebilir.", ct);
+        logger.LogInformation("Yönetici üye hesabını sildi: {CustomerId} (yönetici {AdminId})", customerId, actingAdminId);
+    }
+
+    private async Task EraseAsync(Customer customer, bool notify, Func<string, string> activeOrdersMessage, CancellationToken ct)
+    {
+        var customerId = customer.Id;
         var letters = await eraser.ListAllLettersAsync(customerId, ct);
         var active = ActiveOrders(letters);
         if (active.Count > 0)
-            throw new AppException($"Devam eden siparişiniz var ({string.Join(", ", active)}). Siparişiniz postaya verildikten sonra veya iptal ederek hesabınızı silebilirsiniz.");
+            throw new AppException(activeOrdersMessage(string.Join(", ", active)));
 
         var name = customer.FullName;
         var address = customer.Email.Value;
@@ -93,7 +115,7 @@ public sealed class AccountDeletionService(
         customer.DeleteAccount(now);
         while (await customers.ReferralCodeExistsAsync(customer.ReferralCode, ct)) customer.RegenerateReferralCode();
         await unitOfWork.SaveChangesAsync(ct);
-        logger.LogInformation("Üye hesabını sildi: {CustomerId}", customerId);
+        logger.LogInformation("Hesap silindi: {CustomerId}", customerId);
 
         // Kayıt silindikten sonra: dosya veya bilgilendirme hatası silme işlemini geri çevirmez.
         foreach (var key in fileKeys)
@@ -101,6 +123,7 @@ public sealed class AccountDeletionService(
             try { await files.DeleteAsync(key, CancellationToken.None); }
             catch (Exception ex) { logger.LogWarning(ex, "Silinen hesabın dosyası silinemedi: {Key}", key); }
         }
+        if (!notify) return;
         try
         {
             var content = templates.AccountDeleted(name);

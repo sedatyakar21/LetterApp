@@ -32,6 +32,21 @@ public class AccountDeletionTests
     }
 
     [Fact]
+    public void Admin_note_is_trimmed_cleared_when_empty_and_erased_with_account()
+    {
+        var c = Member();
+        c.SetAdminNote("  Adres teyit edildi.  ");
+        Assert.Equal("Adres teyit edildi.", c.AdminNote);
+        c.SetAdminNote("   ");
+        Assert.Null(c.AdminNote);
+        Assert.Throws<DomainException>(() => c.SetAdminNote(new string('x', Customer.AdminNoteMaxLength + 1)));
+
+        c.SetAdminNote("Not");
+        c.DeleteAccount(DateTime.UtcNow);
+        Assert.Null(c.AdminNote);
+    }
+
+    [Fact]
     public void Admin_account_cannot_be_deleted() =>
         Assert.Throws<DomainException>(() => Member(admin: true).DeleteAccount(DateTime.UtcNow));
 

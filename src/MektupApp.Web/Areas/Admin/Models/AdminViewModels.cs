@@ -32,7 +32,9 @@ public sealed class CustomersIndexViewModel
     public MektupApp.Domain.Customers.AcquisitionChannel? Channel { get; init; }
     public Guid? ReferredBy { get; init; }
     public string? ReferredByName { get; init; }
-    public bool UnconfirmedOnly { get; init; }
+    public MektupApp.Application.Admin.CustomerListTab Tab { get; init; }
+    public IReadOnlyDictionary<MektupApp.Application.Admin.CustomerListTab, int> TabCounts { get; init; } =
+        new Dictionary<MektupApp.Application.Admin.CustomerListTab, int>();
 }
 
 public sealed class CustomerDetailsViewModel

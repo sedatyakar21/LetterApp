@@ -55,14 +55,27 @@ public sealed record DashboardDto(
 /// <summary>"Bizi nereden duydunuz?" dağılımı. Channel null: bilgi yok (eski / sistem hesapları).</summary>
 public sealed record ChannelCountDto(AcquisitionChannel? Channel, int Count, int WithReferral);
 
+/// <summary>Müşteri listesindeki sekmeler.</summary>
+public enum CustomerListTab
+{
+    All,
+    /// <summary>Onaylı, engellenmemiş, silinmemiş.</summary>
+    Active,
+    /// <summary>Kayıt formunu doldurup e-posta onay kodunu girmemiş.</summary>
+    Unconfirmed,
+    /// <summary>Yönetimin askıya aldığı (silinmemiş) hesaplar.</summary>
+    Blocked,
+    Deleted,
+    Admins
+}
+
 public sealed record CustomerSearchCriteria(
     string? Query = null,
     AcquisitionChannel? Channel = null,
     Guid? ReferredBy = null,
     int Page = 1,
     int PageSize = 20,
-    /// <summary>true: yalnızca e-posta onay kodunu girmemiş (onaysız) üyeler.</summary>
-    bool UnconfirmedOnly = false);
+    CustomerListTab Tab = CustomerListTab.All);
 
 public sealed record CustomerRowDto(
     Guid Id,
@@ -82,7 +95,9 @@ public sealed record CustomerRowDto(
     int ReferredCount,
     bool IsDeleted = false,
     bool IsEmailConfirmed = true,
-    Guid? PreviousCustomerId = null)
+    Guid? PreviousCustomerId = null,
+    /// <summary>Yönetimin özel açıklaması.</summary>
+    string? AdminNote = null)
 {
     /// <summary>E-posta / telefon / Google hesabı daha önce silinmiş bir hesapla eşleşti (yeni üye kampanyaları uygulanmaz).</summary>
     public bool IsReturningMember => PreviousCustomerId is not null;
@@ -94,5 +109,7 @@ public interface IAdminQueries
     Task<IReadOnlyDictionary<LetterStatus, int>> CountLettersByStatusAsync(CancellationToken ct = default);
     Task<PagedResult<AdminLetterRowDto>> SearchLettersAsync(LetterSearchCriteria criteria, CancellationToken ct = default);
     Task<PagedResult<CustomerRowDto>> SearchCustomersAsync(CustomerSearchCriteria criteria, CancellationToken ct = default);
+    /// <summary>Sekme başlıklarındaki sayılar (arama / kaynak filtresinden bağımsız).</summary>
+    Task<IReadOnlyDictionary<CustomerListTab, int>> CountCustomersByTabAsync(CancellationToken ct = default);
     Task<CustomerRowDto?> GetCustomerAsync(Guid id, CancellationToken ct = default);
 }

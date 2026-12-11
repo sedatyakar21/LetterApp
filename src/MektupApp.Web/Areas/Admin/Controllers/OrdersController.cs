@@ -148,6 +148,17 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         return BackWith("Sipariş iptal edildi; ödeme yapıldıysa iade bildirimi gönderildi.", DetailsUrl(id));
     }
 
+    /// <summary>Siparişe dönüşmemiş taslağı siler (sipariş kayıtları silinmez, iptal edilir).</summary>
+    [HttpPost]
+    public async Task<IActionResult> Delete(Guid id, Guid? returnCustomerId, CancellationToken ct)
+    {
+        await fulfillment.DeleteDraftAsync(id, ct);
+        var back = returnCustomerId is { } cid
+            ? Url.Action(nameof(CustomersController.Details), "Customers", new { id = cid })!
+            : Url.Action(nameof(Index), new { status = LetterStatus.Draft })!;
+        return BackWith("Taslak mektup silindi.", back);
+    }
+
     /// <summary>Siparişe bir ya da birden çok fatura yükler; müşteri mektup detayında görür (tek anlık bildirim).</summary>
     [HttpPost]
     [RequestSizeLimit(Letter.MaxInvoices * FulfillmentService.MaxInvoiceBytes + 1024 * 1024)]

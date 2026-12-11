@@ -1,15 +1,23 @@
 @model CustomersIndexViewModel
 @using MektupApp.Domain.Customers
+@using MektupApp.Application.Admin
 @{
     ViewData["Title"] = "Müşteriler";
+    var tabValue = Model.Tab == CustomerListTab.All ? (CustomerListTab?)null : Model.Tab;
     var pager = new PagerModel(Model.Result.Page, Model.Result.TotalPages, Model.Result.TotalCount,
-        p => Url.Action("Index", new { q = Model.Query, channel = Model.Channel, referredBy = Model.ReferredBy, onaysiz = Model.UnconfirmedOnly ? true : (bool?)null, page = p }));
+        p => Url.Action("Index", new { q = Model.Query, channel = Model.Channel, referredBy = Model.ReferredBy, tab = tabValue, page = p }));
+    var tabs = new (CustomerListTab Tab, string Name)[]
+    {
+        (CustomerListTab.All, "Tümü"), (CustomerListTab.Active, "Aktif"), (CustomerListTab.Unconfirmed, "Üyelik onaylanmadı"),
+        (CustomerListTab.Blocked, "Engellenmiş"), (CustomerListTab.Deleted, "Silinmiş"), (CustomerListTab.Admins, "Yöneticiler")
+    };
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h4 mb-0">Müşteriler</h1>
     <form method="get" class="d-flex flex-wrap gap-2" role="search">
         @if (Model.ReferredBy is not null) { <input type="hidden" name="referredBy" value="@Model.ReferredBy" /> }
+        @if (tabValue is not null) { <input type="hidden" name="tab" value="@tabValue" /> }
         <select name="channel" class="form-select form-select-sm" style="width:auto" aria-label="Bizi nereden duydu">
             <option value="">Tüm kaynaklar</option>
             @foreach (var ch in Enum.GetValues<AcquisitionChannel>())
@@ -17,15 +25,25 @@
                 <option value="@ch" selected="@(Model.Channel == ch)">@ch.DisplayName()</option>
             }
         </select>
-        <div class="form-check d-flex align-items-center gap-1 mb-0">
-            <input class="form-check-input mt-0" type="checkbox" name="onaysiz" value="true" id="onaysiz" checked="@Model.UnconfirmedOnly" />
-            <label class="form-check-label small text-nowrap" for="onaysiz">Onaylanmamış üyelikler</label>
-        </div>
         <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" style="min-width:240px"
                placeholder="Ad soyad, e-posta, telefon veya referans no" aria-label="Müşterilerde ara" />
         <button class="btn btn-sm btn-primary" type="submit">Ara</button>
     </form>
 </div>
+
+@* Sekme sayıları arama / kaynak filtresinden bağımsızdır; liste ise sekmeyle birlikte filtreye de uyar. *@
+<ul class="nav status-tabs border-bottom mb-3 flex-nowrap overflow-auto">
+    @foreach (var (tab, name) in tabs)
+    {
+        <li class="nav-item">
+            <a class="nav-link text-nowrap @(Model.Tab == tab ? "active" : "")" asp-action="Index"
+               asp-route-tab="@(tab == CustomerListTab.All ? null : tab.ToString())" asp-route-q="@Model.Query"
+               asp-route-channel="@Model.Channel" asp-route-referredBy="@Model.ReferredBy">
+                @name<span class="count">@(Model.TabCounts.TryGetValue(tab, out var n) ? n : 0)</span>
+            </a>
+        </li>
+    }
+</ul>
 
 @if (Model.ReferredBy is { } rid)
 {
@@ -55,7 +73,13 @@
                 @foreach (var c in Model.Result.Items)
                 {
                     <tr>
-                        <td><a asp-action="Details" asp-route-id="@c.Id" class="fw-semibold">@c.FullName</a></td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@c.Id" class="fw-semibold">@c.FullName</a>
+                            @if (!string.IsNullOrEmpty(c.AdminNote))
+                            {
+                                <div class="small text-muted text-truncate" style="max-width:260px" title="@c.AdminNote">📝 @c.AdminNote</div>
+                            }
+                        </td>
                         <td class="small">@c.Email</td>
                         <td class="small">@c.Phone</td>
                         <td class="small">

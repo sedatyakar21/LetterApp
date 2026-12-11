@@ -39,7 +39,7 @@
     <div class="col-md-4">
         <div class="stat-tile">
             <div class="stat-label">İletişim</div>
-            <div class="mt-1">@c.Email</div>
+            <div class="mt-1 text-break">@c.Email</div>
             <div>@c.Phone</div>
             <div class="stat-sub mt-1">Üyelik: @c.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy")</div>
             @if (!c.IsDeleted && c.IsActive)
@@ -91,6 +91,26 @@
             <div class="stat-sub">Toplam kazanılan: @Model.Points.TotalEarned.ToString("N2")</div>
         </div>
     </div>
+</div>
+
+@* Yalnızca yönetimin gördüğü özel açıklama (müşteri listesinde adın altında da kısaca görünür). *@
+<div class="admin-card p-3 mb-3" id="aciklama">
+    <div class="fw-semibold">📝 Özel açıklama <span class="small text-muted fw-normal">(yalnızca yönetim görür)</span></div>
+    @if (c.IsDeleted)
+    {
+        <div class="small text-muted mt-1">Hesap silindiği için açıklama da kişisel bilgilerle birlikte silindi.</div>
+    }
+    else
+    {
+        <form asp-action="Note" asp-route-id="@c.Id" method="post" class="mt-2">
+            <textarea name="note" rows="3" maxlength="@MektupApp.Domain.Customers.Customer.AdminNoteMaxLength" class="form-control form-control-sm"
+                      placeholder="ör. Telefonla aradı, cezaevi adresi teyit edildi.">@c.AdminNote</textarea>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+                <div class="form-text m-0">Boş kaydederseniz silinir. Hesap silinirse açıklama da silinir.</div>
+                <button class="btn btn-sm btn-outline-primary">Kaydet</button>
+            </div>
+        </form>
+    }
 </div>
 
 @* Üyeye özel indirim: yalnızca bu üyenin ödemesinde uygulanan, herkese açık listelerde görünmeyen kampanya. *@
@@ -213,6 +233,12 @@
                     <button class="btn btn-sm btn-outline-dark">Yönetici Yap</button>
                 </form>
             }
+
+            <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="ms-auto"
+                  onsubmit="return confirm('Hesap kalıcı olarak silinecek: ad, e-posta, telefon, mektup metinleri, fotoğraf / belgeler, puanlar ve açıklama silinir; sipariş ve ödeme kayıtları yasal saklama için kalır. Bu işlem geri alınamaz. Emin misiniz?')">
+                <button class="btn btn-sm btn-danger" disabled="@c.IsAdmin"
+                        title="@(c.IsAdmin ? "Önce yönetici yetkisini kaldırın" : "Devam eden siparişi varsa silinemez")">Hesabı Sil</button>
+            </form>
         </div>
     }
 </div>
@@ -222,7 +248,7 @@
     <div class="table-responsive">
         <table class="table table-admin table-hover">
             <thead>
-                <tr><th>Durum</th><th>Alıcı</th><th>İl</th><th class="text-end">Tutar</th><th>Ödeme</th><th>Takip</th></tr>
+                <tr><th>Durum</th><th>Alıcı</th><th>İl</th><th class="text-end">Tutar</th><th>Ödeme</th><th>Takip</th><th></th></tr>
             </thead>
             <tbody>
                 @foreach (var o in Model.Letters.Items)
@@ -234,11 +260,20 @@
                         <td class="text-end">@(o.PaidAmount is { } a ? new Money(a).ToString() : "-")</td>
                         <td class="small">@(o.PaidAt?.ToTurkeyTime().ToString("dd.MM.yy HH:mm") ?? "-")</td>
                         <td class="small font-monospace">@(o.TrackingCode ?? "-")</td>
+                        <td class="text-end">
+                            @if (o.Status == MektupApp.Domain.Letters.LetterStatus.Draft && o.PaidAt is null)
+                            {
+                                <form asp-controller="Orders" asp-action="Delete" asp-route-id="@o.Id" asp-route-returnCustomerId="@c.Id" method="post"
+                                      onsubmit="return confirm('Taslak mektup silinsin mi? Müşterinin listesinden de kalkar; metni ve dosyaları silinir.')">
+                                    <button class="btn btn-sm btn-outline-danger py-0" title="Taslağı sil">Sil</button>
+                                </form>
+                            }
+                        </td>
                     </tr>
                 }
                 @if (Model.Letters.Items.Count == 0)
                 {
-                    <tr><td colspan="6" class="text-center text-muted py-4">Henüz mektup yok.</td></tr>
+                    <tr><td colspan="7"class="text-center text-muted py-4">Henüz mektup yok.</td></tr>
                 }
             </tbody>
         </table>

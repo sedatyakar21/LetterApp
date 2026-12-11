@@ -260,9 +260,24 @@ public sealed class Customer : AggregateRoot
         BirthDate = null;
         ReferredByCustomerId = null;
         ReferralCode = Customers.ReferralCode.Generate(DeletedName);
+        // Yönetim notu da kişisel bilgi içerebilir: hesapla birlikte silinir.
+        AdminNote = null;
         PasswordChangedAt = now;
         IsActive = false;
         DeletedAt = now;
+    }
+
+    public const int AdminNoteMaxLength = 2000;
+
+    /// <summary>Yalnızca yönetimin gördüğü özel açıklama (ör. "telefonla aradı, adresi teyit edildi").</summary>
+    public string? AdminNote { get; private set; }
+
+    public void SetAdminNote(string? note)
+    {
+        var text = note?.Trim();
+        if (text?.Length > AdminNoteMaxLength)
+            throw new DomainException($"Açıklama en fazla {AdminNoteMaxLength} karakter olabilir.");
+        AdminNote = string.IsNullOrEmpty(text) ? null : text;
     }
 
     public void GrantAdmin()

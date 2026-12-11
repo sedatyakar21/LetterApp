@@ -45,6 +45,15 @@ public sealed class CustomerAdminService(ICustomerRepository customers, IPending
         await unitOfWork.SaveChangesAsync(ct);
     }
 
+    /// <summary>Yönetimin özel açıklaması (boş kaydedilirse silinir). Silinmiş hesaba not yazılmaz.</summary>
+    public async Task SetNoteAsync(Guid customerId, string? note, CancellationToken ct = default)
+    {
+        var customer = await customers.GetAsync(customerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
+        if (customer.IsDeleted) throw new AppException("Silinmiş hesaba açıklama eklenemez.");
+        customer.SetAdminNote(note);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
     public async Task<DateOnly?> GetBirthDateAsync(Guid customerId, CancellationToken ct = default) =>
         (await customers.GetAsync(customerId, ct))?.BirthDate;
 

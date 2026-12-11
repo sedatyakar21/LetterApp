@@ -148,8 +148,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             customers = customers.Where(x => x.AcquisitionChannel == channel);
         if (c.ReferredBy is { } referrerId)
             customers = customers.Where(x => x.ReferredByCustomerId == referrerId);
-        if (c.UnconfirmedOnly)
-            customers = customers.Where(x => x.EmailConfirmedAt == null && x.DeletedAt == null);
+        customers = FilterByTab(customers, c.Tab);
 
         if (!string.IsNullOrWhiteSpace(c.Query))
         {
@@ -169,6 +168,26 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
         var rows = await ToCustomerRows(customers.OrderByDescending(x => x.CreatedAt).Skip((p - 1) * size).Take(size), ct);
         return new PagedResult<CustomerRowDto>(rows, p, size, total);
     }
+
+    public async Task<IReadOnlyDictionary<CustomerListTab, int>> CountCustomersByTabAsync(CancellationToken ct = default)
+    {
+        var customers = db.Customers.AsNoTracking();
+        var counts = new Dictionary<CustomerListTab, int>();
+        foreach (var tab in Enum.GetValues<CustomerListTab>())
+            counts[tab] = await FilterByTab(customers, tab).CountAsync(ct);
+        return counts;
+    }
+
+    /// <summary>Sekmeler birbirini dışlar (Tümü ve Yöneticiler hariç): silinmiş &gt; onaysız &gt; engellenmiş &gt; aktif.</summary>
+    private static IQueryable<Customer> FilterByTab(IQueryable<Customer> customers, CustomerListTab tab) => tab switch
+    {
+        CustomerListTab.Active => customers.Where(x => x.DeletedAt == null && x.EmailConfirmedAt != null && x.IsActive),
+        CustomerListTab.Unconfirmed => customers.Where(x => x.DeletedAt == null && x.EmailConfirmedAt == null),
+        CustomerListTab.Blocked => customers.Where(x => x.DeletedAt == null && x.EmailConfirmedAt != null && !x.IsActive),
+        CustomerListTab.Deleted => customers.Where(x => x.DeletedAt != null),
+        CustomerListTab.Admins => customers.Where(x => x.IsAdmin),
+        _ => customers
+    };
 
     public async Task<CustomerRowDto?> GetCustomerAsync(Guid id, CancellationToken ct = default) =>
         (await ToCustomerRows(db.Customers.AsNoTracking().Where(c => c.Id == id), ct)).FirstOrDefault();
@@ -210,6 +229,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             c.ReferralCode,
             c.ReferredByCustomerId,
             c.PreviousCustomerId,
+            c.AdminNote,
             ReferredByName = db.Customers
                 .Where(r => r.Id == c.ReferredByCustomerId)
                 .Select(r => r.FullName)
@@ -221,7 +241,7 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
                 r.Id, r.FullName, r.Email.Value, r.Phone.ToString(), r.IsAdmin, r.IsActive,
                 r.OrderCount, r.TotalSpent, r.Points, r.CreatedAt,
                 r.AcquisitionChannel, r.ReferralCode, r.ReferredByCustomerId, r.ReferredByName, r.ReferredCount, r.DeletedAt is not null,
-                r.EmailConfirmedAt is not null, r.PreviousCustomerId))
+                r.EmailConfirmedAt is not null, r.PreviousCustomerId, r.AdminNote))
             .ToList();
     }
 

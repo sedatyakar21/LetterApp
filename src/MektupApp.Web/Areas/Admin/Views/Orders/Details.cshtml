@@ -433,6 +433,20 @@
                 </div>
             </div>
         }
+
+        @if (l.Status == LetterStatus.Draft && l.PaidAmount is null)
+        {
+            <div class="card admin-card border-danger-subtle mt-3">
+                <div class="card-header text-danger">Taslağı sil</div>
+                <div class="card-body">
+                    <form asp-action="Delete" asp-route-id="@l.Id" method="post"
+                          onsubmit="return confirm('Taslak mektup silinsin mi? Müşterinin listesinden de kalkar; metni, fotoğraf ve belgeleri silinir. Bu işlem geri alınamaz.')">
+                        <button class="btn btn-sm btn-danger">Mektubu Sil</button>
+                        <div class="form-text">Yalnızca siparişe dönüşmemiş taslaklar silinebilir; sipariş kayıtları yasal saklama için tutulur.</div>
+                    </form>
+                </div>
+            </div>
+        }
     </div>
 </div>
 
