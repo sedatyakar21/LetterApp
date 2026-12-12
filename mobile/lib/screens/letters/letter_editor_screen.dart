@@ -781,7 +781,77 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
           child: _postcardPicker(s),
         ),
       ],
+      if (s.calendar != null) ...[
+        const SizedBox(height: 12),
+        _calendarCard(s, s.calendar!),
+      ],
     ]);
+  }
+
+  /// Takvim için sayılan ekler (sunucudaki Letter.ExtraItemCount): fotoğraf + belge + kartpostal.
+  int get _extraItemCount => _photos.length + _documents.length + _draft.postcardIds.length;
+
+  /// Takvim (Yönetim → Takvim): önizleme, ücret ya da "en az N ek varsa hediye" bilgisi ve seçim.
+  Widget _calendarCard(AppSettings s, CalendarInfo c) {
+    final client = AppScope.read(context).api.client;
+    final url = client.absolute(c.previewUrl);
+    final free = c.isFree(_extraItemCount);
+    final priceText = c.alwaysFree ? 'Ücretsiz' : (free ? '🎁 Hediye' : '+${money(c.price)}${s.prices.vat}');
+    return SectionCard(
+      title: '📅 ${c.title}',
+      trailing: Text(priceText,
+          style: TextStyle(
+              color: free ? const Color(0xFF198754) : Brand.muted, fontSize: 12, fontWeight: free ? FontWeight.w700 : null)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GestureDetector(
+          onTap: () => showPhotoViewer(context, urls: [url], titles: [c.title], initialIndex: 0),
+          child: Semantics(
+            button: true,
+            label: 'Takvimi büyüt',
+            // Takvim 31×21 cm (yatay): önizleme bu oranda, görsel kırpılmadan tam sığar.
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                width: 124,
+                height: 124 * 21 / 31,
+                color: Colors.white,
+                child: Image.network(url,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        Container(color: Brand.paper2, child: const Icon(Icons.calendar_month_outlined))),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (c.description != null) ...[
+              Text(c.description!, style: TextStyle(color: Brand.muted, fontSize: 13)),
+              const SizedBox(height: 8),
+            ],
+            if (!c.alwaysFree && c.freeMinExtras > 0) ...[
+              _attachNote('🎁 En az ${c.freeMinExtras} fotoğraf, belge veya kartpostal eklerseniz takvim hediye.',
+                  const Color(0x1FF2B705), const Color(0x66F2B705)),
+              const SizedBox(height: 8),
+            ],
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(
+                avatar: const Text('📅'),
+                label: const Text('Takvim eklensin'),
+                selected: _draft.withCalendar,
+                onSelected: (_) => _change(() => _draft.withCalendar = true),
+              ),
+              ChoiceChip(
+                label: const Text('Eklenmesin'),
+                selected: !_draft.withCalendar,
+                onSelected: (_) => _change(() => _draft.withCalendar = false),
+              ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
   }
 
   // ---------------- Fotoğraf ve belge (Ekstralar adımında, ekrandan çıkmadan) ----------------
@@ -1313,6 +1383,10 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
           const SizedBox(height: 4),
           InfoRow('Zarfa tarih',
               d.dateOnEnvelope ? 'Eklensin (${PostingSchedule.envelopeText(_writtenOn)})' : 'Eklenmesin'),
+          if (s.calendar case final c?) ...[
+            const SizedBox(height: 4),
+            InfoRow('Takvim', d.withCalendar ? (c.isFree(_extraItemCount) ? 'Eklensin (hediye)' : 'Eklensin') : 'Eklenmesin'),
+          ],
           const SizedBox(height: 8),
           Text('Kartpostal', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 4),

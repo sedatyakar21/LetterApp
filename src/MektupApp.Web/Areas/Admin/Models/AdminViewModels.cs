@@ -141,7 +141,8 @@ public sealed class PricingFormViewModel
     public DateTime? UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
 
-    public PriceList ToPriceList() => new()
+    /// <param name="current">Geçerli liste: bu formda olmayan alanlar (takvim) korunur.</param>
+    public PriceList ToPriceList(PriceList? current = null) => (current ?? new PriceList()) with
     {
         BasePrice = BasePrice,
         ExtraPage = ExtraPage,

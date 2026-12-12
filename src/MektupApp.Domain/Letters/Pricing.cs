@@ -14,6 +14,18 @@ public sealed record PriceList
     public decimal ColoredPaper { get; init; } = 15m;
     public decimal ColoredEnvelope { get; init; } = 15m;
     public decimal Scent { get; init; } = 40m;
+    /// <summary>Mektuba eklenen takvim seçeneği müşterilere sunuluyor mu (yönetim → Takvim).</summary>
+    public bool CalendarEnabled { get; init; }
+    /// <summary>Takvim ücreti (KDV hariç; 0: her zaman ücretsiz).</summary>
+    public decimal Calendar { get; init; }
+    /// <summary>
+    /// Mektupta en az bu kadar ek (fotoğraf + belge + kartpostal) varsa takvim ücretsizdir. 0: kural kapalı.
+    /// </summary>
+    public int CalendarFreeMinExtras { get; init; }
+
+    /// <summary>Verilen sayıda ekle takvim ücretsiz mi (ücret 0 ya da "en az N ek" kuralı sağlanıyor).</summary>
+    public bool CalendarIsFree(int extras) => Calendar <= 0 || (CalendarFreeMinExtras > 0 && extras >= CalendarFreeMinExtras);
+
     /// <summary>Kredi / banka kartıyla ödeme müşteriye sunulsun mu (yönetim → Fiyatlar). Kapalıysa kart ödemesi başlatılamaz.</summary>
     public bool CardPaymentEnabled { get; init; } = true;
     public decimal MobilePaymentSurchargeRate { get; init; } = 0.30m;
@@ -28,8 +40,10 @@ public sealed record PriceList
     public void Validate()
     {
         if (BasePrice <= 0) throw new DomainException("Temel fiyat sıfırdan büyük olmalıdır.");
-        if (new[] { ExtraPage, Photo, Document, Postcard, ColoredPaper, ColoredEnvelope, Scent }.Any(p => p < 0))
+        if (new[] { ExtraPage, Photo, Document, Postcard, ColoredPaper, ColoredEnvelope, Scent, Calendar }.Any(p => p < 0))
             throw new DomainException("Ek ücretler negatif olamaz.");
+        if (CalendarFreeMinExtras is < 0 or > 100)
+            throw new DomainException("Takvim için ücretsiz ek sayısı 0 ile 100 arasında olmalıdır.");
         if (MobilePaymentSurchargeRate is < 0 or > 1)
             throw new DomainException("Mobil ödeme farkı %0 ile %100 arasında olmalıdır.");
         if (VatRate is < 0 or > 1)
@@ -63,6 +77,65 @@ public sealed class PricingSettings : AggregateRoot
         Prices = prices;
         UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    // ---------------- Takvim (Ekstralar adımında sunulan, mektupla aynı zarfa konan takvim) ----------------
+
+    public const int CalendarTitleMax = 100;
+    public const int CalendarDescriptionMax = 500;
+    public const int CalendarFileNameMax = 260;
+    public const string DefaultCalendarTitle = "Takvim Ekle";
+
+    /// <summary>Müşteriye gösterilen başlık (boşsa <see cref="DefaultCalendarTitle"/>).</summary>
+    public string? CalendarTitle { get; private set; }
+    /// <summary>Müşteriye gösterilen kısa açıklama (isteğe bağlı).</summary>
+    public string? CalendarDescription { get; private set; }
+    /// <summary>Müşteriye gösterilen önizleme görselinin dosya anahtarı.</summary>
+    public string? CalendarPreviewKey { get; private set; }
+    /// <summary>Basılacak takvim dosyasının (PDF / görsel) anahtarı ve özgün adı.</summary>
+    public string? CalendarPrintKey { get; private set; }
+    public string? CalendarPrintFileName { get; private set; }
+    /// <summary>Takvim görselleri son değiştiğinde (önbellek tazelemek için adrese eklenir).</summary>
+    public DateTime? CalendarUpdatedAt { get; private set; }
+
+    public string CalendarTitleText => string.IsNullOrWhiteSpace(CalendarTitle) ? DefaultCalendarTitle : CalendarTitle;
+
+    /// <summary>Takvim seçeneğini, fiyatını ve metinlerini günceller. Açmak için önizleme görseli yüklenmiş olmalıdır.</summary>
+    public void SetCalendar(bool enabled, decimal price, int freeMinExtras, string? title, string? description, string updatedBy)
+    {
+        if (enabled && CalendarPreviewKey is null)
+            throw new DomainException("Takvimi müşterilere açmadan önce önizleme görselini yükleyin.");
+        var prices = Prices with { CalendarEnabled = enabled, Calendar = price, CalendarFreeMinExtras = freeMinExtras };
+        prices.Validate();
+        title = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+        description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        if (title?.Length > CalendarTitleMax) throw new DomainException($"Takvim başlığı en fazla {CalendarTitleMax} karakter olabilir.");
+        if (description?.Length > CalendarDescriptionMax) throw new DomainException($"Takvim açıklaması en fazla {CalendarDescriptionMax} karakter olabilir.");
+        Prices = prices;
+        CalendarTitle = title;
+        CalendarDescription = description;
+        UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <returns>Eski görselin anahtarı (silinmesi için; yoksa null).</returns>
+    public string? ReplaceCalendarPreview(string key)
+    {
+        var old = CalendarPreviewKey;
+        CalendarPreviewKey = Guard.Required(key, "Önizleme görseli", 500);
+        CalendarUpdatedAt = DateTime.UtcNow;
+        return old;
+    }
+
+    /// <returns>Eski baskı dosyasının anahtarı (silinmesi için; yoksa null).</returns>
+    public string? ReplaceCalendarPrint(string key, string fileName)
+    {
+        var old = CalendarPrintKey;
+        CalendarPrintKey = Guard.Required(key, "Baskı dosyası", 500);
+        var name = Path.GetFileName(fileName ?? "").Trim();
+        CalendarPrintFileName = name.Length == 0 ? "takvim" : name.Length > CalendarFileNameMax ? name[^CalendarFileNameMax..] : name;
+        CalendarUpdatedAt = DateTime.UtcNow;
+        return old;
     }
 }
 
@@ -115,6 +188,11 @@ public sealed class LetterPricingPolicy
 
         if (letter.Scent is not null)
             lines.Add(new("Koku", new Money(prices.Scent)));
+
+        if (letter.WithCalendar && prices.CalendarEnabled)
+            lines.Add(prices.CalendarIsFree(letter.ExtraItemCount)
+                ? new("Takvim (hediye)", Money.Zero)
+                : new("Takvim", new Money(prices.Calendar)));
 
         var subtotal = lines.Aggregate(Money.Zero, (sum, l) => sum + l.Amount);
 

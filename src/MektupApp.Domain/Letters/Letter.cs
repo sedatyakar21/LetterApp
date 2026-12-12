@@ -184,6 +184,19 @@ public sealed class Letter : AggregateRoot
         Touch();
     }
 
+    /// <summary>Mektupla aynı zarfa takvim konsun mu (müşteri Ekstralar adımında seçer; yönetim → Takvim).</summary>
+    public bool WithCalendar { get; private set; }
+
+    public void AddCalendar(bool add)
+    {
+        BeginChange();
+        WithCalendar = add;
+        Touch();
+    }
+
+    /// <summary>Takvimin "en az N ek" ücretsizlik kuralında sayılan ekler: fotoğraf + belge + kartpostal.</summary>
+    public int ExtraItemCount => Photos.Count + Documents.Count + Postcards.Count;
+
     public void ChangeStyle(LetterStyle style)
     {
         BeginChange();

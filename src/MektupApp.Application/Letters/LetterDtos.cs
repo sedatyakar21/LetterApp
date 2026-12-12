@@ -34,7 +34,9 @@ public sealed record SaveLetterCommand(
     TextSize Size = TextSize.Medium,
     string? ContentFormatted = null,
     // Zarfa yazılış tarihi basılsın mı; null: değiştirme (seçeneği göndermeyen istemciler, ör. eski mobil sürüm).
-    bool? DateOnEnvelope = null);
+    bool? DateOnEnvelope = null,
+    // Takvim eklensin mi; null: değiştirme (seçeneği göndermeyen istemciler, ör. eski mobil sürüm).
+    bool? WithCalendar = null);
 
 /// <summary>
 /// Aynı türdeki (cezaevi / asker) son mektubun alıcı ve gönderen bilgileri: yeni mektup formunu doldurmak için.
@@ -127,6 +129,8 @@ public sealed record LetterDetailsDto(
     public bool DateOnEnvelope { get; init; }
     /// <summary>Mektubun yazılış tarihi (Türkiye saatiyle oluşturulduğu gün).</summary>
     public DateOnly WrittenOn { get; init; }
+    /// <summary>Mektupla aynı zarfa takvim konsun mu.</summary>
+    public bool WithCalendar { get; init; }
     /// <summary>Müşterinin ödemeye geçerken işaretlediği sipariş onayları (o anki metinleriyle).</summary>
     public IReadOnlyList<string> AcceptedConfirmations { get; init; } = [];
     public DateTime? ConfirmationsAcceptedAt { get; init; }
@@ -149,6 +153,7 @@ public sealed record LetterDetailsDto(
         FormattedContent = l.FormattedContent,
         DateOnEnvelope = l.DateOnEnvelope,
         WrittenOn = l.WrittenOn,
+        WithCalendar = l.WithCalendar,
         Documents = l.Documents.Select(d => new LetterDocumentDto(d.Id, d.OriginalFileName, d.IsPdf, d.PageCount)).ToList(),
         Invoices = l.Invoices.Select(i => new LetterInvoiceDto(i.Id, i.OriginalFileName, i.IsPdf, i.AddedAt, i.Format)).ToList(),
         CanAttachInvoice = l.CanAttachInvoice,

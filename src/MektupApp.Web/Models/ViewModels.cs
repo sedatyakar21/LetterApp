@@ -196,6 +196,8 @@ public sealed class LetterFormViewModel
     [Display(Name = "Zarfa tarih")] public bool DateOnEnvelope { get; set; } = true;
     /// <summary>Ekstralar sekmesinde gösterilen yazılış tarihi (yeni mektupta bugün).</summary>
     public DateOnly WrittenOn { get; set; } = DateOnly.FromDateTime(TurkeyTime.FromUtc(DateTime.UtcNow));
+    /// <summary>Mektupla aynı zarfa takvim konsun mu (Yönetim → Takvim açıksa sunulur).</summary>
+    [Display(Name = "Takvim")] public bool WithCalendar { get; set; }
 
     public int PhotoCount { get; set; }
 
@@ -209,7 +211,7 @@ public sealed class LetterFormViewModel
         Id, customerId, SenderName, SenderAddress.ToDto(),
         RecipientName, RecipientType, RecipientDetail, RecipientAddress.ToDto(),
         Content, Paper, Envelope, Font, Ink, ScentId, PostcardIds,
-        RecipientFatherName, RecipientWard, Size, ContentFormatted, DateOnEnvelope);
+        RecipientFatherName, RecipientWard, Size, ContentFormatted, DateOnEnvelope, WithCalendar);
 
     /// <summary>Aynı türdeki son mektubun alıcı / gönderen bilgilerini forma yazar (yeni mektupta).</summary>
     public void ApplyPrefill(LetterPrefillDto p)
@@ -249,6 +251,7 @@ public sealed class LetterFormViewModel
             .Select(p => new PostcardChoice { Id = p.DesignId!.Value, Title = p.Title, Category = p.Category }).ToList(),
         DateOnEnvelope = d.DateOnEnvelope,
         WrittenOn = d.WrittenOn,
+        WithCalendar = d.WithCalendar,
         PhotoCount = d.Photos.Count,
         DocumentCount = d.Documents.Count,
         Photos = d.Photos,

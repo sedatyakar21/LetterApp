@@ -88,6 +88,30 @@ class ScentInfo {
   final String name;
 }
 
+/// Ekstralar adımındaki takvim (Yönetim → Takvim). [previewUrl] sitenin köküne göredir.
+class CalendarInfo {
+  CalendarInfo.fromJson(Map<String, dynamic> j)
+      : title = j['title'] as String,
+        description = j['description'] as String?,
+        previewUrl = j['previewUrl'] as String,
+        price = _d(j['price']),
+        freeMinExtras = j['freeMinExtras'] as int? ?? 0;
+  final String title;
+  final String? description;
+  final String previewUrl;
+
+  /// KDV hariç ücret (0: her zaman ücretsiz).
+  final double price;
+
+  /// En az bu kadar fotoğraf + belge + kartpostal varsa ücretsiz (0: kural yok).
+  final int freeMinExtras;
+
+  bool get alwaysFree => price <= 0;
+
+  /// Sunucudaki PriceList.CalendarIsFree ile aynı kural.
+  bool isFree(int extras) => alwaysFree || (freeMinExtras > 0 && extras >= freeMinExtras);
+}
+
 /// Katalogdaki bir kartpostal. [imageUrl] sitenin köküne göredir (giriş gerektirmez); eski siparişlerde [id] ve görsel yoktur.
 class PostcardInfo {
   PostcardInfo(this.id, this.title, this.category, this.imageUrl);
@@ -187,6 +211,7 @@ class AppSettings {
         pageLayout = j['pageLayout'] == null ? null : PageLayout.fromJson(j['pageLayout'] as Map<String, dynamic>),
         confirmations = j['confirmations'] == null ? const [] : _list(j['confirmations'], OrderConfirmationInfo.fromJson),
         sameDayNote = j['sameDayNote'] as String? ?? defaultSameDayNote,
+        calendar = j['calendar'] == null ? null : CalendarInfo.fromJson(j['calendar'] as Map<String, dynamic>),
         minPasswordLength = j['minPasswordLength'] as int,
         loyaltyEnabled = j['loyaltyEnabled'] as bool,
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
@@ -207,6 +232,9 @@ class AppSettings {
   /// Eski sunucu notu göndermezse (sunucu yeni sürümde {saat} yerine son ödeme saatini yazarak gönderir).
   static const defaultSameDayNote =
       "Saat 16:00'a kadar ödemesi tamamlanan mektuplar aynı gün PTT Kargo/APS Şubesine teslim edilir! 🕊️";
+
+  /// Ekstralar adımında sunulan takvim; kapalıysa (ya da eski sunucuda) null.
+  final CalendarInfo? calendar;
 
   /// Mektup yazı boyutu seçenekleri (Küçük / Orta / Büyük).
   final List<Option> textSizes;
@@ -543,10 +571,14 @@ class Letter {
         invoices = j['invoices'] == null ? const [] : _list(j['invoices'], LetterInvoice.fromJson),
         invoicePending = j['invoicePending'] as bool? ?? false,
         dateOnEnvelope = j['dateOnEnvelope'] as bool? ?? false,
+        withCalendar = j['withCalendar'] as bool? ?? false,
         writtenOn = DateTime.tryParse(j['writtenOn'] as String? ?? '');
 
   /// Zarfta gönderen kutusunun altına yazılış tarihi basılsın mı.
   final bool dateOnEnvelope;
+
+  /// Mektupla aynı zarfa takvim konsun mu.
+  final bool withCalendar;
 
   /// Zarfa basılan yazılış tarihi (mektubun oluşturulduğu gün, Türkiye saatiyle). Eski sunucuda null.
   final DateTime? writtenOn;
@@ -611,6 +643,7 @@ class LetterDraft {
     List<String>? postcardIds,
     this.recipientFatherName,
     this.recipientWard,
+    this.withCalendar = false,
     this.dateOnEnvelope = true, // yeni mektupta sitedeki gibi açık gelir
   }) : postcardIds = postcardIds ?? [];
 
@@ -644,10 +677,14 @@ class LetterDraft {
         recipientFatherName: l.recipientFatherName,
         recipientWard: l.recipientWard,
         dateOnEnvelope: l.dateOnEnvelope,
+        withCalendar: l.withCalendar,
       );
 
   /// Zarfa yazılış tarihi basılsın mı.
   bool dateOnEnvelope;
+
+  /// Takvim eklensin mi (Yönetim → Takvim açıksa sunulur).
+  bool withCalendar;
 
   String senderName, recipientName, recipientType, content, paper, envelope, font, ink, textSize;
 
@@ -681,6 +718,7 @@ class LetterDraft {
         'recipientFatherName': recipientType == 'Inmate' ? recipientFatherName : null,
         'recipientWard': recipientType == 'Inmate' ? recipientWard : null,
         'dateOnEnvelope': dateOnEnvelope,
+        'withCalendar': withCalendar,
       };
 }
 

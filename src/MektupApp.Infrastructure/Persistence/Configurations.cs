@@ -385,7 +385,16 @@ internal sealed class PricingSettingsConfiguration : IEntityTypeConfiguration<Pr
             // Var olan kayıtta kart ödemesi açık başlar. Sentinel true: yeni kayıtta "false" da yazılır (varsayılana düşmez).
             p.Property(x => x.CardPaymentEnabled).HasColumnName("CardPaymentEnabled").HasDefaultValue(true).HasSentinel(true);
             p.Property(x => x.VatRate).HasColumnName("VatRate").HasPrecision(5, 4);
+            p.Property(x => x.CalendarEnabled).HasColumnName("CalendarEnabled");
+            p.Property(x => x.Calendar).HasColumnName("Calendar").HasPrecision(10, 2);
+            p.Property(x => x.CalendarFreeMinExtras).HasColumnName("CalendarFreeMinExtras");
         });
+        b.Property(s => s.CalendarTitle).HasMaxLength(PricingSettings.CalendarTitleMax);
+        b.Property(s => s.CalendarDescription).HasMaxLength(PricingSettings.CalendarDescriptionMax);
+        b.Property(s => s.CalendarPreviewKey).HasMaxLength(500);
+        b.Property(s => s.CalendarPrintKey).HasMaxLength(500);
+        b.Property(s => s.CalendarPrintFileName).HasMaxLength(PricingSettings.CalendarFileNameMax);
+        b.Ignore(s => s.CalendarTitleText);
     }
 }
 

@@ -186,6 +186,10 @@
                     @l.PageCount sayfa · Kağıt: @palette.Paper(l.Style.Paper).Name · Zarf: @palette.Envelope(l.Style.Envelope).Name<br />
                     Yazı: @l.Style.Font.DisplayName() / @l.Style.Ink.DisplayName() / @l.Style.Size.DisplayName() · Koku: @(l.Scent?.Name ?? "Kokusuz")<br />
                     Fotoğraf: @l.Photos.Count · Belge: @l.Documents.Count<br />
+                    @if (l.WithCalendar)
+                    {
+                        <span class="fw-semibold">📅 Takvim eklenecek</span>@: · <a asp-controller="Calendar" asp-action="PrintFile">baskı dosyasını indir</a><br />
+                    }
                     Kartpostal@(l.Postcards.Count > 1 ? $" ({l.Postcards.Count})" : ""): <partial name="_PostcardList" model="l.Postcards" />
                 </li>
                 <li class="list-group-item">

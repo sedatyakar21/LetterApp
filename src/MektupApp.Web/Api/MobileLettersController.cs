@@ -39,7 +39,9 @@ public sealed record LetterSaveRequest(
     /// </summary>
     string? ContentFormatted = null,
     /// <summary>Zarfa yazılış tarihi basılsın mı; null: değiştirme (seçeneği göndermeyen eski uygulama sürümleri).</summary>
-    bool? DateOnEnvelope = null);
+    bool? DateOnEnvelope = null,
+    /// <summary>Takvim eklensin mi; null: değiştirme (seçeneği göndermeyen eski uygulama sürümleri).</summary>
+    bool? WithCalendar = null);
 
 public sealed record LetterPrefillApiDto(
     string RecipientType, string RecipientName, string? RecipientDetail, string? RecipientFatherName, string? RecipientWard,
@@ -114,7 +116,9 @@ public sealed record LetterApiDto(
     /// <summary>Zarfta gönderen kutusunun altına yazılış tarihi basılsın mı.</summary>
     bool DateOnEnvelope = false,
     /// <summary>Zarfa basılan yazılış tarihi (yyyy-MM-dd, Türkiye saatiyle oluşturulduğu gün).</summary>
-    string? WrittenOn = null)
+    string? WrittenOn = null,
+    /// <summary>Mektupla aynı zarfa takvim konsun mu.</summary>
+    bool WithCalendar = false)
 {
     /// <summary>Yönetimin siparişe eklediği faturalar (Url: yetkili istekle indirilir).</summary>
     public IReadOnlyList<InvoiceApiDto> Invoices { get; init; } = [];
@@ -503,7 +507,8 @@ public sealed class MobileLettersController(
             l.Style.Size.ToString(),
             l.FormattedContent is null ? null : l.ContentHtml,
             l.DateOnEnvelope,
-            l.WrittenOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
+            l.WrittenOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            l.WithCalendar)
         {
             Invoices = l.Invoices.Select(i => new InvoiceApiDto(i.Id, i.FileName, i.IsPdf, $"/api/mobile/letters/{l.Id}/invoices/{i.Id}", i.AddedAt, i.Format)).ToList(),
             InvoicePending = l.Invoices.Count == 0 && l.CanAttachInvoice && l.Status != LetterStatus.Cancelled
@@ -523,7 +528,7 @@ public sealed class MobileLettersController(
             r.RecipientName?.Trim() ?? "", r.RecipientType, string.IsNullOrWhiteSpace(r.RecipientDetail) ? null : r.RecipientDetail.Trim(),
             Clean(r.RecipientAddress, "Alıcı"), r.Content, r.Paper, r.Envelope, r.Font, r.Ink, r.ScentId,
             r.PostcardIds,
-            r.RecipientFatherName, r.RecipientWard, r.Size, r.ContentFormatted, r.DateOnEnvelope);
+            r.RecipientFatherName, r.RecipientWard, r.Size, r.ContentFormatted, r.DateOnEnvelope, r.WithCalendar);
 
     /// <summary>Boş alanlar kabul edilir (taslak); posta kodu isteğe bağlı, girilirse 5 haneli.</summary>
     private static AddressDto Clean(AddressDto? a, string who)

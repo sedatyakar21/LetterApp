@@ -278,7 +278,40 @@
         if (field("Paper").value !== "White") lines.push(["Renkli kâğıt", p.coloredPaper]);
         if (field("Envelope").value !== "White") lines.push(["Renkli zarf", p.coloredEnvelope]);
         if (field("ScentId").value) lines.push(["Koku", p.scent]);
+        if (field("WithCalendar")?.value === "true" && p.calendarEnabled)
+            lines.push(calendarIsFree() ? ["Takvim (hediye)", 0] : ["Takvim", p.calendar]);
         return lines;
+    }
+
+    // Takvim ücretsiz mi: ücret 0 ya da mektupta en az N ek (fotoğraf + belge + kartpostal) var (domain'deki PriceList.CalendarIsFree).
+    function calendarIsFree() {
+        const p = cfg.prices;
+        const extras = cfg.photoCount + cfg.documentCount + selectedPostcards().length;
+        return p.calendar <= 0 || (p.calendarFreeMinExtras > 0 && extras >= p.calendarFreeMinExtras);
+    }
+
+    // Takvim önizleme penceresi: güncel fiyatı (ya da "Hediye") gösterir; "Ekle" takvimi seçer.
+    $("calendarModal")?.addEventListener("show.bs.modal", () => {
+        $("calendarModalPrice").textContent = $("calendarPrice")?.textContent.trim() ?? "";
+        $("calendarModalAdd").textContent = field("WithCalendar").value === "true" ? "Eklendi ✓" : "Ekle ＋";
+    });
+    $("calendarModalAdd")?.addEventListener("click", () => {
+        const select = field("WithCalendar");
+        if (select.value === "true") return;
+        select.value = "true";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    function renderCalendar() {
+        const price = $("calendarPrice");
+        if (!price) return;
+        const p = cfg.prices;
+        const free = calendarIsFree();
+        if (!price.dataset.paid) price.dataset.paid = price.textContent.trim();
+        price.textContent = free ? (p.calendar <= 0 ? "Ücretsiz" : "🎁 Hediye") : price.dataset.paid;
+        price.classList.toggle("is-free", free);
+        if ($("rvCalendar")) $("rvCalendar").textContent = field("WithCalendar").value === "true"
+            ? (free ? "Eklensin (hediye)" : "Eklensin") : "Eklenmesin";
     }
 
     // Tahmini tutar KDV dahil (fiyatlar KDV hariç; oran yönetimdeki Fiyatlar ekranından).
@@ -342,6 +375,7 @@
         $("charCount").parentElement.classList.toggle("text-danger", content.length > cfg.maxContentLength);
         $("pageCount").textContent = pages;
         $("estimate").textContent = money(estimate(pages));
+        renderCalendar();
 
         const paper = $("paperPreview");
         applyPaperColor(paper);

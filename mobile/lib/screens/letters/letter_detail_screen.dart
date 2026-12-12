@@ -751,6 +751,7 @@ class _LetterPreviewState extends State<_LetterPreview> {
       if (l.scent != null) '${l.scent!.name} kokulu',
       if (l.postcards.isNotEmpty)
         '${l.postcards.length > 1 ? 'Kartpostallar' : 'Kartpostal'}: ${l.postcards.map((p) => p.title).join(', ')}',
+      if (l.withCalendar) 'Takvim',
       '${l.pageCount} sayfa',
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

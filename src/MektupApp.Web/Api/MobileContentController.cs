@@ -48,7 +48,14 @@ public sealed record MobileConfigDto(
     PageLayoutDto? PageLayout = null,
     IReadOnlyList<OrderConfirmationApiDto>? Confirmations = null,
     string? SameDayNote = null,
-    int? PostingCutoffMinutes = null);
+    int? PostingCutoffMinutes = null,
+    CalendarApiDto? Calendar = null);
+
+/// <summary>Ekstralar adımındaki takvim (Yönetim → Takvim); kapalıysa yapılandırmada null.</summary>
+/// <param name="Price">KDV hariç ücret (0: ücretsiz).</param>
+/// <param name="FreeMinExtras">En az bu kadar fotoğraf + belge + kartpostal varsa ücretsiz (0: kural yok).</param>
+/// <param name="PreviewUrl">Sitenin köküne göre önizleme görseli adresi.</param>
+public sealed record CalendarApiDto(string Title, string? Description, string PreviewUrl, decimal Price, int FreeMinExtras);
 
 /// <summary>Sipariş onayı (Kontrol → Ödeme). Audience null: tüm siparişlerde; değilse alıcı türü ("Soldier", "Inmate" ...).</summary>
 public sealed record OrderConfirmationApiDto(Guid Id, string Text, string? Audience);
@@ -133,7 +140,11 @@ public sealed class MobileContentController(
             // Yönetim → SEO → Aynı gün teslim notu; kapalıysa boş metin (uygulama notu gizler).
             site.SameDayNoteText ?? string.Empty,
             // Aynı gün postaya verilme için son ödeme saati (gece yarısından itibaren dakika; varsayılan 960 = 16:00).
-            site.Cutoff.Hour * 60 + site.Cutoff.Minute);
+            site.Cutoff.Hour * 60 + site.Cutoff.Minute,
+            await pricing.GetCalendarAsync(ct) is { Offered: true } cal
+                ? new CalendarApiDto(cal.Title, cal.Description, MektupApp.Web.Controllers.CalendarImageController.PreviewUrl(Url, cal.UpdatedAt),
+                    cal.Price, cal.FreeMinExtras)
+                : null);
     }
 
     /// <summary>81 il ve ilçeleri (adres formundaki açılır listeler için), Türkçe alfabeye göre sıralı.</summary>

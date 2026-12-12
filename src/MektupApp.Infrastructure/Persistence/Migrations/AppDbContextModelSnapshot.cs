@@ -752,6 +752,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("WithCalendar")
+                        .HasColumnType("bit");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Recipient", "MektupApp.Domain.Letters.Letter.Recipient#Recipient", b1 =>
                         {
                             b1.IsRequired();
@@ -1232,6 +1235,29 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CalendarDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CalendarPreviewKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CalendarPrintFileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<string>("CalendarPrintKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CalendarTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("CalendarUpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -1247,6 +1273,19 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                                 .HasPrecision(10, 2)
                                 .HasColumnType("decimal(10,2)")
                                 .HasColumnName("BasePrice");
+
+                            b1.Property<decimal>("Calendar")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("decimal(10,2)")
+                                .HasColumnName("Calendar");
+
+                            b1.Property<bool>("CalendarEnabled")
+                                .HasColumnType("bit")
+                                .HasColumnName("CalendarEnabled");
+
+                            b1.Property<int>("CalendarFreeMinExtras")
+                                .HasColumnType("int")
+                                .HasColumnName("CalendarFreeMinExtras");
 
                             b1.Property<bool>("CardPaymentEnabled")
                                 .ValueGeneratedOnAdd()

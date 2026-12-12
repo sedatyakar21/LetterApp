@@ -43,6 +43,7 @@
                     <li class="list-group-item">
                         <strong>Kağıt / Zarf:</strong> @palette.Paper(Model.Style.Paper).Name / @palette.Envelope(Model.Style.Envelope).Name ·
                         <strong>Koku:</strong> @(Model.Scent?.Name ?? "Kokusuz") ·
+                        @if (Model.WithCalendar) { <text><strong>Takvim:</strong> Eklendi ·</text> }
                         <strong>Kartpostal@(Model.Postcards.Count > 1 ? $" ({Model.Postcards.Count})" : ""):</strong>
                         <partial name="_PostcardList" model="Model.Postcards" />
                     </li>

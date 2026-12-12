@@ -705,6 +705,21 @@ a:hover { color: var(--burgundy); }
 #wizardStep4 .paper { min-height: 0; max-height: 460px; overflow-y: auto; }
 .review-photos .attach-photo, .review-photos img { width: 64px; height: 64px; }
 .review-photos img { overflow: hidden; overflow-wrap: anywhere; font-size: .6rem; line-height: 1.1; object-fit: cover; border-radius: .4rem; border: 1px solid var(--bs-border-color, #dee2e6); }
+/* Ekstralar: takvim seçeneği (önizleme solda, başlık / fiyat / seçim sağda; dar ekranda alt alta) */
+.calendar-offer { display: flex; gap: 1rem; align-items: flex-start; }
+/* Takvim 31×21 cm (yatay): önizleme bu oranda, görsel kırpılmadan tam sığar. */
+.calendar-offer-img { flex: 0 0 auto; width: 160px; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.calendar-offer-img img, .calendar-preview-img { width: 100%; aspect-ratio: 31 / 21; object-fit: contain; background: #fff; border-radius: .5rem; border: 1px solid var(--bs-border-color, #dee2e6); display: block; }
+.calendar-offer-img img { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.calendar-offer-body { flex: 1 1 auto; min-width: 0; }
+.calendar-offer-title { font-weight: 600; margin-bottom: .25rem; display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; }
+.calendar-offer-price { font-weight: 500; font-size: .85rem; color: var(--bs-secondary-color, #6c757d); }
+.calendar-offer-price.is-free { color: #198754; font-weight: 600; }
+.calendar-offer-free { background: #fff8e6; border: 1px dashed #e8c66a; border-radius: .4rem; padding: .35rem .55rem; }
+@media (max-width: 575.98px) {
+    .calendar-offer { flex-direction: column; }
+    .calendar-offer-img { width: 100%; max-width: 260px; align-self: center; }
+}
 .review-postcard { width: 90px; text-align: center; font-size: .72rem; }
 .review-postcard img { width: 90px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: .35rem; border: 1px solid var(--bs-border-color, #dee2e6); display: block; }
 .envelope-to { position: absolute; right: 1.5rem; bottom: 1.25rem; font-weight: 600; font-size: 1.1rem; }

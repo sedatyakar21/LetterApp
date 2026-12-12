@@ -4,7 +4,9 @@
 @inject MektupApp.Application.Letters.LetterColorService LetterColors
 @inject MektupApp.Application.Letters.OrderConfirmationService OrderConfirmations
 @inject MektupApp.Application.Seo.SeoService SiteSettings
+@inject MektupApp.Application.Pricing.PricingService Pricing
 @{
+    var calendar = await Pricing.GetCalendarAsync();
     ViewData["Title"] = Model.Id is null ? "Mektup Yaz" : "Mektubu Düzenle";
     var prices = (PriceList)ViewBag.Prices;
     // Aktif kartpostallar; mektupta seçili olup sonradan pasife alınanlar da gösterilir (seçim kaybolmasın).
@@ -275,6 +277,35 @@
                             {
                                 @foreach (var id in Model.PostcardIds) { <input type="hidden" name="PostcardIds" value="@id" /> }
                             }
+
+                            @* Takvim (Yönetim → Takvim): açıksa önizlemesiyle sunulur; ücret ya da "en az N ek varsa hediye" bilgisi canlı güncellenir. *@
+                            @if (calendar.Offered)
+                            {
+                                <div class="calendar-offer mt-3 pt-3 border-top" id="calendarOffer">
+                                    <button type="button" class="calendar-offer-img" data-bs-toggle="modal" data-bs-target="#calendarModal"
+                                            title="Takvimi büyük görmek için tıklayın" aria-label="@calendar.Title önizlemesini büyüt">
+                                        <img src="@CalendarImageController.PreviewUrl(Url, calendar.UpdatedAt)" alt="@calendar.Title önizlemesi" loading="lazy" />
+                                    </button>
+                                    <div class="calendar-offer-body">
+                                        <div class="calendar-offer-title">📅 @calendar.Title
+                                            <span class="calendar-offer-price" id="calendarPrice">
+                                                @(calendar.AlwaysFree ? "Ücretsiz" : $"+{calendar.Price:N2} ₺{PriceText.Vat(prices)}")
+                                            </span>
+                                        </div>
+                                        @if (calendar.Description is not null) { <div class="small text-muted mb-2">@calendar.Description</div> }
+                                        @if (!calendar.AlwaysFree && calendar.FreeMinExtras > 0)
+                                        {
+                                            <div class="small calendar-offer-free mb-2" id="calendarFreeNote">
+                                                🎁 Mektubunuza en az <strong>@calendar.FreeMinExtras</strong> fotoğraf, belge veya kartpostal eklerseniz takvim <strong>hediye</strong>.
+                                            </div>
+                                        }
+                                        <select class="form-select" id="WithCalendar" name="WithCalendar" aria-label="@calendar.Title">
+                                            <option value="true" selected="@Model.WithCalendar">Takvim eklensin.</option>
+                                            <option value="false" selected="@(!Model.WithCalendar)">Takvim eklenmesin.</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            }
                         </div>
                     </div>
                     <div class="wizard-nav">
@@ -402,6 +433,7 @@
                             <div class="review-label">Ekstralar <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-goto-step="2">Düzenle</button></div>
                             <dl class="row small mb-0 review-extras">
                                 <dt class="col-sm-3">Koku</dt><dd class="col-sm-9" id="rvScent">—</dd>
+                                @if (calendar.Offered) { <dt class="col-sm-3">Takvim</dt><dd class="col-sm-9" id="rvCalendar">—</dd> }
                                 <dt class="col-sm-3">Zarfa tarih</dt><dd class="col-sm-9" id="rvDate">—</dd>
                                 <dt class="col-sm-3">Kartpostal</dt><dd class="col-sm-9"><div class="d-flex flex-wrap gap-2" id="rvPostcards">—</div></dd>
                                 <dt class="col-sm-3">Fotoğraflar</dt><dd class="col-sm-9"><div class="attach-list review-photos" id="rvPhotos" data-gallery>—</div></dd>
@@ -634,6 +666,32 @@
         </div>
     </div>
 </div>
+
+@* Takvim önizlemesi (kartpostal penceresiyle aynı görünüm): "Ekle" takvimi seçer. *@
+@if (calendar.Offered)
+{
+    <div class="modal fade" id="calendarModal" tabindex="-1" aria-labelledby="calendarModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h4 fw-bold" id="calendarModalTitle">📅 @calendar.Title</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <img class="calendar-preview-img" src="@CalendarImageController.PreviewUrl(Url, calendar.UpdatedAt)" alt="@calendar.Title önizlemesi" loading="lazy" />
+                    <div class="d-flex justify-content-between align-items-baseline gap-2 mt-2 small">
+                        <span class="text-muted">@calendar.Description</span>
+                        <span class="fw-semibold text-nowrap" id="calendarModalPrice"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary fw-semibold" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" class="btn btn-success fw-semibold" id="calendarModalAdd" data-bs-dismiss="modal">Ekle ＋</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 @* Yeni mektup açılırken yarım kalmış taslak varsa: yeni mektuba başla ya da Mektuplarım'a git. *@
 @if (Model.Id is null && ViewBag.DraftCount is int draftCount && draftCount > 0)

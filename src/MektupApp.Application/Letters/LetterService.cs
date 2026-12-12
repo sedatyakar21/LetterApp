@@ -17,7 +17,8 @@ public sealed class LetterService(
     IFileStorage fileStorage,
     IUnitOfWork unitOfWork,
     ILetterColorRepository colors,
-    MektupApp.Domain.Customers.ICustomerRepository customers)
+    MektupApp.Domain.Customers.ICustomerRepository customers,
+    IPricingSettingsRepository pricing)
 {
     private static readonly HashSet<string> AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     public const long MaxPhotoBytes = 5 * 1024 * 1024;
@@ -88,6 +89,11 @@ public sealed class LetterService(
         letter.ChooseScent(await ResolveScentAsync(letter.Scent, cmd.ScentId, ct));
         letter.SetPostcards(await ResolvePostcardsAsync(letter.Postcards, cmd.PostcardIds, ct));
         if (cmd.DateOnEnvelope is { } dateOnEnvelope) letter.ShowDateOnEnvelope(dateOnEnvelope);
+        // Takvim yönetimde kapatıldıysa seçim kaldırılır (müşteri artık göremediği bir ekstra için ücretlenmesin).
+        if (cmd.WithCalendar is { } withCalendar)
+            letter.AddCalendar(withCalendar && (await pricing.GetAsync(ct))?.Prices.CalendarEnabled == true);
+        else if (letter.WithCalendar && (await pricing.GetAsync(ct))?.Prices.CalendarEnabled != true)
+            letter.AddCalendar(false);
 
         await unitOfWork.SaveChangesAsync(ct);
         return letter.Id;

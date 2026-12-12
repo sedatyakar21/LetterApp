@@ -1,0 +1,83 @@
+@model MektupApp.Web.Areas.Admin.Controllers.CalendarForm
+@{
+    ViewData["Title"] = "Takvim";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<h1 class="h4 mb-1">Takvim</h1>
+<p class="text-muted small mb-3">
+    Açıkken müşteriler mektup yazarken <strong>2. Ekstralar</strong> adımında (sitede ve mobil uygulamada) mektuplarına takvim ekleyebilir.
+    Takvim basılıp mektupla aynı zarfa konur; siparişlerde ve baskı listesinde "📅 Takvim" olarak görünür.
+    Yıl değişince yeni önizleme görselini ve baskı dosyasını yüklemeniz yeterlidir.
+</p>
+
+<form asp-action="Index" method="post" enctype="multipart/form-data" class="admin-card p-3" style="max-width: 760px">
+    <div asp-validation-summary="All" class="text-danger small"></div>
+
+    <div class="form-check form-switch mb-3">
+        <input asp-for="Enabled" class="form-check-input" role="switch" />
+        <label asp-for="Enabled" class="form-check-label fw-semibold"></label>
+        @if (!Model.HasPreview) { <div class="form-text">Açmak için önce bir önizleme görseli yükleyin.</div> }
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+            <label asp-for="Price" class="form-label small"></label>
+            <div class="input-group">
+                <input class="form-control text-end" id="Price" name="Price" type="number" step="0.01" min="0"
+                       value="@Model.Price.ToString("0.##", inv)" required />
+                <span class="input-group-text">₺</span>
+            </div>
+            <div class="form-text">0 girerseniz takvim herkese ücretsizdir.@(Model.VatRate > 0 ? $" Fiyatlar KDV hariçtir (KDV %{Model.VatRate * 100:0.##} ödemede eklenir)." : "")</div>
+        </div>
+        <div class="col-sm-6">
+            <div class="form-check form-switch mb-1">
+                <input asp-for="FreeRule" class="form-check-input" role="switch" />
+                <label asp-for="FreeRule" class="form-check-label small"></label>
+            </div>
+            <label asp-for="FreeMinExtras" class="form-label small mb-1"></label>
+            <input asp-for="FreeMinExtras" type="number" min="1" max="100" class="form-control" />
+            <div class="form-text">Ör. 3: mektupta en az 3 fotoğraf / belge / kartpostal varsa takvim hediye edilir.</div>
+        </div>
+    </div>
+
+    <div class="mb-2">
+        <label asp-for="Title" class="form-label small"></label>
+        <input asp-for="Title" class="form-control" placeholder="@MektupApp.Domain.Letters.PricingSettings.DefaultCalendarTitle" />
+    </div>
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label small"></label>
+        <textarea asp-for="Description" class="form-control" rows="2" placeholder="Ör. Sevdiğiniz kişi yeni yılın günlerini sizin mektubunuzla saysın."></textarea>
+        <div class="form-text">Ekstralar adımında başlığın altında gösterilir (isteğe bağlı).</div>
+    </div>
+
+    <div class="row g-3 mb-3 pt-3 border-top">
+        <div class="col-sm-6">
+            <label asp-for="Preview" class="form-label small"></label>
+            @if (Model.HasPreview)
+            {
+                <div class="mb-2"><img src="@MektupApp.Web.Controllers.CalendarImageController.PreviewUrl(Url, Model.UpdatedAt)" alt="Takvim önizlemesi"
+                                       class="img-thumbnail" style="width: 100%; max-width: 280px; aspect-ratio: 31 / 21; object-fit: contain" /></div>
+            }
+            <input asp-for="Preview" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="form-control" />
+            <div class="form-text">Takvim 31×21 cm (yatay); görseli bu oranda hazırlayın (ör. 1550×1050 px). JPG, PNG veya WEBP, en çok 5 MB. @(Model.HasPreview ? "Yeni dosya seçerseniz eskisinin yerine geçer." : "")</div>
+        </div>
+        <div class="col-sm-6">
+            <label asp-for="PrintFile" class="form-label small"></label>
+            @if (Model.PrintFileName is not null)
+            {
+                <div class="mb-2 small">📄 <a asp-action="PrintFile">@Model.PrintFileName</a></div>
+            }
+            else
+            {
+                <div class="mb-2 small text-warning-emphasis">Henüz baskı dosyası yüklenmedi.</div>
+            }
+            <input asp-for="PrintFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="form-control" />
+            <div class="form-text">PDF, JPG veya PNG, en çok 30 MB. Müşteriye gösterilmez; siparişi hazırlarken buradan indirilir.</div>
+        </div>
+    </div>
+
+    <button class="btn btn-primary">Kaydet</button>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

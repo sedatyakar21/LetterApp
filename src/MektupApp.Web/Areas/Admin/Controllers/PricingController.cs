@@ -24,7 +24,7 @@ public class PricingController(PricingService pricing) : AdminControllerBase
         try
         {
             var by = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? "yönetici";
-            await pricing.UpdateAsync(model.ToPriceList(), by, ct);
+            await pricing.UpdateAsync(model.ToPriceList(await pricing.GetCurrentAsync(ct)), by, ct);
         }
         catch (Exception ex) when (ex is DomainException or AppException)
         {
