@@ -24,7 +24,8 @@ public sealed record SeoSnapshot(
     string? SameDayNoteText = null,
     bool ShowSameDayNote = true,
     string? SameDayNote = null,
-    TimeOnly? PostingCutoff = null)
+    TimeOnly? PostingCutoff = null,
+    AppUpdateInfo? AppUpdate = null)
 {
     /// <summary>Aynı gün postaya verilmek için son ödeme saati (postaya verilme / teslim günü hesabı).</summary>
     public TimeOnly Cutoff => PostingCutoff ?? MektupApp.Domain.Letters.PostingSchedule.DefaultCutoff;
@@ -48,8 +49,18 @@ public sealed record SeoSnapshot(
         s.GoogleVerification, s.BingVerification, s.YandexVerification, s.AllowIndexing, s.Social,
         s.PageOverrides.ToDictionary(p => p.Key, p => (p.Title, p.Description)),
         s.UpdatedAt, s.UpdatedBy, s.AppStoreUrl, s.PlayStoreUrl, s.ShowPayTrLogo, s.ShowIyzicoLogo,
-        s.SameDayNoteText, s.ShowSameDayNote, s.SameDayNote, s.PostingCutoff);
+        s.SameDayNoteText, s.ShowSameDayNote, s.SameDayNote, s.PostingCutoff,
+        new AppUpdateInfo(s.AndroidLatestVersion, s.AndroidMinVersion, s.IosLatestVersion, s.IosMinVersion, s.AppUpdateMessageText));
+
+    /// <summary>Uygulama güncelleme uyarısı ayarları (kayıt yoksa boş: uyarı yok).</summary>
+    public AppUpdateInfo AppUpdateOrDefault => AppUpdate ?? new(null, null, null, null, SeoSettings.DefaultAppUpdateMessage);
 }
+
+/// <summary>Mobil uygulamanın açılışta gösterdiği güncelleme uyarısı (Yönetim → SEO → Uygulama güncelleme).</summary>
+public sealed record AppUpdateInfo(
+    string? AndroidLatestVersion, string? AndroidMinVersion,
+    string? IosLatestVersion, string? IosMinVersion,
+    string Message);
 
 public sealed record UpdateSeoCommand(
     string SiteName,
@@ -119,6 +130,16 @@ public sealed class SeoService(ISeoSettingsRepository settings, IFileStorage fil
     {
         var s = await LoadOrCreateAsync(ct);
         s.SetSameDayNote(show, text, cutoff, updatedBy);
+        await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate();
+    }
+
+    /// <summary>Mobil uygulamanın açılışta gösterdiği "yeni sürüm var" / zorunlu güncelleme uyarısı.</summary>
+    public async Task SetAppUpdateAsync(string? androidLatest, string? androidMin, string? iosLatest, string? iosMin,
+        string? message, string updatedBy, CancellationToken ct = default)
+    {
+        var s = await LoadOrCreateAsync(ct);
+        s.SetAppUpdate(androidLatest, androidMin, iosLatest, iosMin, message, updatedBy);
         await unitOfWork.SaveChangesAsync(ct);
         cache.Invalidate();
     }

@@ -49,7 +49,17 @@ public sealed record MobileConfigDto(
     IReadOnlyList<OrderConfirmationApiDto>? Confirmations = null,
     string? SameDayNote = null,
     int? PostingCutoffMinutes = null,
-    CalendarApiDto? Calendar = null);
+    CalendarApiDto? Calendar = null,
+    AppUpdateApiDto? AppUpdate = null);
+
+/// <summary>
+/// Açılıştaki güncelleme uyarısı (Yönetim → SEO). Uygulama kendi platformunun sürümlerine bakar:
+/// LatestVersion'dan eskiyse "Güncelle / Sonra", MinVersion'dan eskiyse zorunlu güncelleme. Null alan: uyarı yok.
+/// </summary>
+public sealed record AppUpdateApiDto(AppUpdatePlatformDto Android, AppUpdatePlatformDto Ios, string Message);
+
+/// <param name="StoreUrl">Mağaza sayfası (Yönetim → SEO → Mobil uygulama bağlantıları); boşsa null.</param>
+public sealed record AppUpdatePlatformDto(string? LatestVersion, string? MinVersion, string? StoreUrl);
 
 /// <summary>Ekstralar adımındaki takvim (Yönetim → Takvim); kapalıysa yapılandırmada null.</summary>
 /// <param name="Price">KDV hariç ücret (0: ücretsiz).</param>
@@ -144,7 +154,17 @@ public sealed class MobileContentController(
             await pricing.GetCalendarAsync(ct) is { Offered: true } cal
                 ? new CalendarApiDto(cal.Title, cal.Description, MektupApp.Web.Controllers.CalendarImageController.PreviewUrl(Url, cal.UpdatedAt),
                     cal.Price, cal.FreeMinExtras)
-                : null);
+                : null,
+            AppUpdateDto(site));
+    }
+
+    private static AppUpdateApiDto AppUpdateDto(MektupApp.Application.Seo.SeoSnapshot site)
+    {
+        var u = site.AppUpdateOrDefault;
+        return new AppUpdateApiDto(
+            new AppUpdatePlatformDto(u.AndroidLatestVersion, u.AndroidMinVersion, site.PlayStoreUrl),
+            new AppUpdatePlatformDto(u.IosLatestVersion, u.IosMinVersion, site.AppStoreUrl),
+            u.Message);
     }
 
     /// <summary>81 il ve ilçeleri (adres formundaki açılır listeler için), Türkçe alfabeye göre sıralı.</summary>

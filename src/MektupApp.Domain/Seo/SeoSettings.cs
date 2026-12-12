@@ -107,6 +107,43 @@ public sealed class SeoSettings : AggregateRoot
         Touch(updatedBy);
     }
 
+    public const int AppVersionMax = 20;
+    public const int AppUpdateMessageMax = 300;
+    public const string DefaultAppUpdateMessage =
+        "BiMektubum'un yeni sürümü yayında. Yeni özellikler ve düzeltmeler için lütfen uygulamayı güncelleyin.";
+
+    /// <summary>
+    /// Mağazadaki en güncel Android sürümü (ör. "1.1.1"). Uygulama bundan eskiyse açılışta
+    /// "Güncelle / Sonra" uyarısı gösterir. Boşsa uyarı yok.
+    /// </summary>
+    public string? AndroidLatestVersion { get; private set; }
+    /// <summary>Desteklenen en düşük Android sürümü; uygulama bundan eskiyse güncellemeden devam edilemez.</summary>
+    public string? AndroidMinVersion { get; private set; }
+    public string? IosLatestVersion { get; private set; }
+    public string? IosMinVersion { get; private set; }
+    /// <summary>Uyarıdaki metin; boşsa <see cref="DefaultAppUpdateMessage"/>.</summary>
+    public string? AppUpdateMessage { get; private set; }
+    public string AppUpdateMessageText => AppUpdateMessage ?? DefaultAppUpdateMessage;
+
+    public void SetAppUpdate(string? androidLatest, string? androidMin, string? iosLatest, string? iosMin,
+        string? message, string updatedBy)
+    {
+        (AndroidLatestVersion, AndroidMinVersion) = VersionPair(androidLatest, androidMin, "Android");
+        (IosLatestVersion, IosMinVersion) = VersionPair(iosLatest, iosMin, "iPhone");
+        var text = Guard.Optional(message, "Güncelleme mesajı", AppUpdateMessageMax);
+        AppUpdateMessage = text == DefaultAppUpdateMessage ? null : text;
+        Touch(updatedBy);
+    }
+
+    private static (string? Latest, string? Min) VersionPair(string? latest, string? min, string platform)
+    {
+        var l = AppVersion.Normalize(latest, $"{platform} güncel sürüm");
+        var m = AppVersion.Normalize(min, $"{platform} en düşük sürüm");
+        if (l is not null && m is not null && AppVersion.Compare(m, l) > 0)
+            throw new DomainException($"{platform}: en düşük sürüm ({m}) güncel sürümden ({l}) büyük olamaz.");
+        return (l, m);
+    }
+
     /// <summary>Footer ve ödeme sayfalarında PayTR logosu gösterilsin mi.</summary>
     public bool ShowPayTrLogo { get; private set; } = true;
     /// <summary>Footer ve ödeme sayfalarında "iyzico ile Öde" logosu gösterilsin mi (kart logoları her zaman görünür).</summary>

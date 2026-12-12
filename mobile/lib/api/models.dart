@@ -184,6 +184,58 @@ class PageLayout {
   }
 }
 
+/// Bir platformun (Android / iPhone) güncelleme ayarı.
+class AppUpdatePlatform {
+  const AppUpdatePlatform(this.latestVersion, this.minVersion, this.storeUrl);
+  AppUpdatePlatform.fromJson(Map<String, dynamic>? j)
+      : latestVersion = j?['latestVersion'] as String?,
+        minVersion = j?['minVersion'] as String?,
+        storeUrl = j?['storeUrl'] as String?;
+
+  /// Uygulama bundan eskiyse "Güncelle / Sonra" uyarısı.
+  final String? latestVersion;
+
+  /// Uygulama bundan eskiyse güncellemeden devam edilemez.
+  final String? minVersion;
+  final String? storeUrl;
+}
+
+enum UpdateNeed { none, optional, required }
+
+/// Açılıştaki güncelleme uyarısı (Yönetim → SEO → Uygulama güncelleme uyarısı).
+class AppUpdateInfo {
+  const AppUpdateInfo(this.android, this.ios, this.message);
+  AppUpdateInfo.fromJson(Map<String, dynamic> j)
+      : android = AppUpdatePlatform.fromJson(j['android'] as Map<String, dynamic>?),
+        ios = AppUpdatePlatform.fromJson(j['ios'] as Map<String, dynamic>?),
+        message = j['message'] as String? ?? '';
+
+  final AppUpdatePlatform android, ios;
+  final String message;
+
+  AppUpdatePlatform platform({required bool isIos}) => isIos ? ios : android;
+
+  /// [current] sürümdeki uygulamanın güncellemesi gerekiyor mu.
+  UpdateNeed need(String current, {required bool isIos}) {
+    final p = platform(isIos: isIos);
+    if (p.minVersion != null && compareVersions(current, p.minVersion!) < 0) return UpdateNeed.required;
+    if (p.latestVersion != null && compareVersions(current, p.latestVersion!) < 0) return UpdateNeed.optional;
+    return UpdateNeed.none;
+  }
+
+  /// "1.2" ile "1.2.0" eşittir; sayısal olmayan parçalar 0 sayılır, "+5" gibi yapı numarası yok sayılır.
+  static int compareVersions(String a, String b) {
+    List<int> parse(String v) =>
+        v.split('+').first.split('.').map((p) => int.tryParse(p.trim()) ?? 0).toList();
+    final x = parse(a), y = parse(b);
+    for (var i = 0; i < (x.length > y.length ? x.length : y.length); i++) {
+      final c = (i < x.length ? x[i] : 0).compareTo(i < y.length ? y[i] : 0);
+      if (c != 0) return c;
+    }
+    return 0;
+  }
+}
+
 /// Formdaki seçenekler, fiyatlar ve sınırlar (/api/mobile/config).
 class AppSettings {
   AppSettings.fromJson(Map<String, dynamic> j)
@@ -212,6 +264,7 @@ class AppSettings {
         confirmations = j['confirmations'] == null ? const [] : _list(j['confirmations'], OrderConfirmationInfo.fromJson),
         sameDayNote = j['sameDayNote'] as String? ?? defaultSameDayNote,
         calendar = j['calendar'] == null ? null : CalendarInfo.fromJson(j['calendar'] as Map<String, dynamic>),
+        appUpdate = j['appUpdate'] == null ? null : AppUpdateInfo.fromJson(j['appUpdate'] as Map<String, dynamic>),
         minPasswordLength = j['minPasswordLength'] as int,
         loyaltyEnabled = j['loyaltyEnabled'] as bool,
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
@@ -235,6 +288,9 @@ class AppSettings {
 
   /// Ekstralar adımında sunulan takvim; kapalıysa (ya da eski sunucuda) null.
   final CalendarInfo? calendar;
+
+  /// Açılıştaki güncelleme uyarısı ayarları (Yönetim → SEO); eski sunucuda null.
+  final AppUpdateInfo? appUpdate;
 
   /// Mektup yazı boyutu seçenekleri (Küçük / Orta / Büyük).
   final List<Option> textSizes;

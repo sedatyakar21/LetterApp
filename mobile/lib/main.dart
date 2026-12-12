@@ -5,6 +5,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
+import 'api/models.dart' show UpdateNeed;
+import 'screens/app_update.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home_shell.dart';
 import 'state/push.dart';
@@ -113,13 +115,19 @@ class RootGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = AppScope.of(context);
+    // Yönetim → SEO'daki en düşük sürümden eski kurulum güncellenmeden kullanılamaz.
+    if (session.status case SessionStatus.signedIn || SessionStatus.signedOut
+        when session.updateNeed == UpdateNeed.required) {
+      return const ForcedUpdateScreen();
+    }
     return switch (session.status) {
       SessionStatus.loading => const _Splash(),
       SessionStatus.offline => Scaffold(
           body: SafeArea(child: ErrorView(message: session.message ?? 'Bağlantı kurulamadı.', onRetry: session.start)),
         ),
-      SessionStatus.signedOut => const LoginScreen(),
-      SessionStatus.signedIn => const HomeShell(),
+      // Güncel sürümden eskiyse açılışta bir kez "Güncelle / Sonra" uyarısı.
+      SessionStatus.signedOut => const UpdatePrompt(child: LoginScreen()),
+      SessionStatus.signedIn => const UpdatePrompt(child: HomeShell()),
     };
   }
 }

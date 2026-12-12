@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../api/api_client.dart';
 import '../api/bimektup_api.dart';
@@ -24,6 +26,27 @@ class Session extends ChangeNotifier {
   Me? me;
   String? message;
 
+  /// Yüklü uygulamanın sürümü ("1.1.2") ve paket adı; açılışta okunur.
+  String? appVersion;
+  String? packageName;
+
+  bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Sunucudaki güncelleme ayarına göre bu kurulumun güncellenmesi gerekiyor mu.
+  UpdateNeed get updateNeed {
+    final info = settings?.appUpdate, version = appVersion;
+    if (info == null || version == null) return UpdateNeed.none;
+    return info.need(version, isIos: _isIos);
+  }
+
+  /// Güncelleme uyarısındaki "Güncelle" düğmesinin açtığı mağaza sayfası (iPhone'da girilmemişse null).
+  String? get storeUrl {
+    final url = settings?.appUpdate?.platform(isIos: _isIos).storeUrl;
+    if (url != null && url.isNotEmpty) return url;
+    if (!_isIos && packageName != null) return 'https://play.google.com/store/apps/details?id=$packageName';
+    return null;
+  }
+
   /// Mektup listesi gibi ekranların yenilenmesi için sayaç (ödeme / kayıt sonrası artar).
   int lettersVersion = 0;
 
@@ -44,6 +67,15 @@ class Session extends ChangeNotifier {
       themeMode = ThemeMode.values.firstWhere((m) => m.name == saved, orElse: () => ThemeMode.system);
     }
     _set(SessionStatus.loading);
+    if (appVersion == null) {
+      try {
+        final info = await PackageInfo.fromPlatform();
+        appVersion = info.version;
+        packageName = info.packageName;
+      } catch (_) {
+        // Sürüm okunamazsa güncelleme uyarısı gösterilmez.
+      }
+    }
     try {
       final results = await Future.wait([api.config(), api.locations()]);
       settings = results[0] as AppSettings;

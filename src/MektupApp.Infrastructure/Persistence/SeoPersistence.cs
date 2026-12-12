@@ -25,6 +25,12 @@ internal sealed class SeoSettingsConfiguration : IEntityTypeConfiguration<SeoSet
         b.Property(s => s.SameDayNote).HasMaxLength(SeoSettings.SameDayNoteMax);
         b.Ignore(s => s.SameDayNoteText);
         b.Ignore(s => s.Cutoff);
+        b.Property(s => s.AndroidLatestVersion).HasMaxLength(SeoSettings.AppVersionMax);
+        b.Property(s => s.AndroidMinVersion).HasMaxLength(SeoSettings.AppVersionMax);
+        b.Property(s => s.IosLatestVersion).HasMaxLength(SeoSettings.AppVersionMax);
+        b.Property(s => s.IosMinVersion).HasMaxLength(SeoSettings.AppVersionMax);
+        b.Property(s => s.AppUpdateMessage).HasMaxLength(SeoSettings.AppUpdateMessageMax);
+        b.Ignore(s => s.AppUpdateMessageText);
         b.ComplexProperty(s => s.Social, p =>
         {
             p.Property(x => x.Instagram).HasColumnName("Instagram").HasMaxLength(SeoSettings.UrlMax);

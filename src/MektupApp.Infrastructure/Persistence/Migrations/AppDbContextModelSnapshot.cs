@@ -2131,7 +2131,19 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AllowIndexing")
                         .HasColumnType("bit");
 
+                    b.Property<string>("AndroidLatestVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("AndroidMinVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("AppStoreUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("AppUpdateMessage")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
@@ -2147,6 +2159,14 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<string>("GoogleVerification")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("IosLatestVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("IosMinVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Keywords")
                         .HasMaxLength(500)

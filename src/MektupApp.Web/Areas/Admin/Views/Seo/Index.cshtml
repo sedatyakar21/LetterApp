@@ -145,6 +145,44 @@
             <button class="btn btn-sm btn-primary">Kaydet</button>
         </form>
 
+        <form asp-action="AppUpdate" method="post" class="admin-card p-3 mb-3" id="app-update">
+            <div class="fw-semibold mb-1">📲 Uygulama güncelleme uyarısı</div>
+            <p class="small text-muted mb-2">
+                Mobil uygulama açılırken kendi sürümünü buradaki sürümlerle karşılaştırır:
+                <br />• <strong>Güncel sürüm</strong>: uygulama daha eskiyse "Güncelle / Sonra" uyarısı çıkar.
+                <br />• <strong>En düşük sürüm</strong>: uygulama daha eskiyse güncellemeden devam edilemez (zorunlu).
+                <br />Boş bırakılan alan için uyarı gösterilmez. "Güncelle" düğmesi soldaki mağaza bağlantısını açar.
+                Yeni sürüm mağazada yayına girdikten sonra girin. Uyarı, bu özelliğin eklendiği sürümden (1.1.2) itibaren çalışır.
+            </p>
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <label class="form-label small fw-semibold mb-1" for="androidLatest">Android güncel sürüm</label>
+                    <input id="androidLatest" name="androidLatest" class="form-control form-control-sm" maxlength="@SeoSettings.AppVersionMax"
+                           placeholder="ör. 1.1.2" value="@Model.AppUpdate.AndroidLatestVersion" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold mb-1" for="androidMin">Android en düşük sürüm</label>
+                    <input id="androidMin" name="androidMin" class="form-control form-control-sm" maxlength="@SeoSettings.AppVersionMax"
+                           placeholder="boş: zorunlu değil" value="@Model.AppUpdate.AndroidMinVersion" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold mb-1" for="iosLatest">iPhone güncel sürüm</label>
+                    <input id="iosLatest" name="iosLatest" class="form-control form-control-sm" maxlength="@SeoSettings.AppVersionMax"
+                           placeholder="ör. 1.1.2" value="@Model.AppUpdate.IosLatestVersion" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold mb-1" for="iosMin">iPhone en düşük sürüm</label>
+                    <input id="iosMin" name="iosMin" class="form-control form-control-sm" maxlength="@SeoSettings.AppVersionMax"
+                           placeholder="boş: zorunlu değil" value="@Model.AppUpdate.IosMinVersion" />
+                </div>
+            </div>
+            <label class="form-label small fw-semibold mb-1" for="appUpdateMessage">Uyarı mesajı</label>
+            <textarea id="appUpdateMessage" name="message" class="form-control form-control-sm mb-1" rows="3"
+                      maxlength="@SeoSettings.AppUpdateMessageMax">@Model.AppUpdate.Message</textarea>
+            <div class="form-text mb-2">En fazla @SeoSettings.AppUpdateMessageMax karakter. Boş bırakılırsa varsayılan metin kullanılır.</div>
+            <button class="btn btn-sm btn-primary">Kaydet</button>
+        </form>
+
         <form asp-action="PaymentLogos" method="post" class="admin-card p-3 mb-3" id="payment-logos">
             <div class="fw-semibold mb-1">💳 Ödeme logoları</div>
             <p class="small text-muted mb-2">Sitenin alt bilgisinde ve ödeme sayfalarında gösterilir. Kart logoları (Mastercard, Visa, American Express, Troy) her zaman görünür.</p>

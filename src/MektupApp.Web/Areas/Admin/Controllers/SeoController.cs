@@ -64,6 +64,7 @@ public sealed class SeoForm
     public bool ShowSameDayNote { get; set; } = true;
     public string SameDayNote { get; set; } = SeoSettings.DefaultSameDayNote;
     public TimeOnly PostingCutoff { get; set; } = MektupApp.Domain.Letters.PostingSchedule.DefaultCutoff;
+    public AppUpdateInfo AppUpdate { get; set; } = new(null, null, null, null, SeoSettings.DefaultAppUpdateMessage);
     public DateTime? UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
 
@@ -86,6 +87,7 @@ public sealed class SeoForm
         ShowSameDayNote = s.ShowSameDayNote,
         SameDayNote = s.SameDayNoteEdit,
         PostingCutoff = s.Cutoff,
+        AppUpdate = s.AppUpdateOrDefault,
         UpdatedAt = s.UpdatedBy == "sistem" ? null : s.UpdatedAt,
         UpdatedBy = s.UpdatedBy
     };
@@ -129,6 +131,7 @@ public class SeoController(SeoService seo) : AdminControllerBase
         form.ShowSameDayNote = current.ShowSameDayNote;
         form.SameDayNote = current.SameDayNoteEdit;
         form.PostingCutoff = current.Cutoff;
+        form.AppUpdate = current.AppUpdateOrDefault;
         form.UpdatedAt = SeoForm.From(current).UpdatedAt;
         form.UpdatedBy = current.UpdatedBy;
         foreach (var p in form.Pages)
@@ -163,6 +166,23 @@ public class SeoController(SeoService seo) : AdminControllerBase
             TempData["Error"] = ex.Message;
         }
         return Redirect(Url.Action(nameof(Index))! + "#same-day-note");
+    }
+
+    /// <summary>Mobil uygulamanın açılışta gösterdiği güncelleme uyarısı (isteğe bağlı / zorunlu).</summary>
+    [HttpPost]
+    public async Task<IActionResult> AppUpdate(string? androidLatest, string? androidMin, string? iosLatest, string? iosMin,
+        string? message, CancellationToken ct)
+    {
+        try
+        {
+            await seo.SetAppUpdateAsync(androidLatest, androidMin, iosLatest, iosMin, message, By, ct);
+            TempData["Success"] = "Uygulama güncelleme uyarısı kaydedildi.";
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+        return Redirect(Url.Action(nameof(Index))! + "#app-update");
     }
 
     [HttpPost]
