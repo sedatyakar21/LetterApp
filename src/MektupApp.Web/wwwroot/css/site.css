@@ -472,6 +472,10 @@ a:hover { color: var(--burgundy); }
 .site-footer a:hover { color: #f3c6cd; }
 .site-footer .footer-legal a { color: rgba(255, 255, 255, .75); }
 .site-footer .footer-legal a:hover { color: #f3c6cd; }
+.site-footer .footer-columns { gap: 2rem 4rem; }
+.site-footer .footer-menu, .site-footer .footer-legal { min-width: 200px; }
+.site-footer .footer-menu li + li, .site-footer .footer-legal li + li { margin-top: .55rem; }
+.site-footer .footer-heading { color: #fff; font-weight: 600; margin-bottom: .75rem; }
 .site-footer .footer-brand { font-family: var(--font-serif); font-size: 1.25rem; color: #fff; font-weight: 700; }
 .site-footer .footer-brand .bi { color: #f0a7b3; font-style: italic; }
 
