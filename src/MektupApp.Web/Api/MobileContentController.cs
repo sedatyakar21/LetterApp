@@ -78,7 +78,7 @@ public sealed record StatusChangeApiDto(string Status, string StatusLabel, strin
 public sealed record TrackingApiDto(string TrackingCode, string RecipientInitials, string City, string Status, string StatusLabel,
     IReadOnlyList<StatusChangeApiDto> History);
 
-/// <summary>Giriş gerektirmeyen içerik: uygulama ayarları, kampanyalar, yorumlar ve gönderi takibi.</summary>
+/// <summary>Giriş gerektirmeyen içerik: uygulama ayarları, kampanyalar ve yorumlar (gönderi takibi giriş ister: MobileLettersController).</summary>
 [Route("api/mobile")]
 [AllowAnonymous]
 public sealed class MobileContentController(
@@ -86,7 +86,6 @@ public sealed class MobileContentController(
     LoyaltyService loyalty,
     CampaignService campaigns,
     ReviewService reviews,
-    LetterService letters,
     IPaymentProvider paymentProvider,
     MektupApp.Application.Postcards.PostcardService postcards,
     MektupApp.Application.Scents.ScentService scents,
@@ -168,15 +167,6 @@ public sealed class MobileContentController(
         return new ReviewListDto(summary.Average, summary.Count,
             list.Items.Select(r => new ReviewApiDto(r.Id, r.AuthorName, r.RecipientCity, r.Rating, r.Comment, r.CreatedAt)).ToList(),
             list.Page, list.HasNext);
-    }
-
-    [HttpGet("tracking/{code}")]
-    public async Task<ActionResult<TrackingApiDto>> Track(string code, CancellationToken ct)
-    {
-        var r = await letters.TrackAsync(code, ct);
-        if (r is null) return NotFound(new ApiError("Bu takip numarasıyla bir gönderi bulunamadı."));
-        return new TrackingApiDto(r.TrackingCode, r.RecipientInitials, r.City, r.Status.ToString(), r.Status.DisplayName(),
-            r.History.Select(ApiMapping.ToApi).ToList());
     }
 
     private static IReadOnlyList<OptionDto> Options<T>() where T : struct, Enum =>

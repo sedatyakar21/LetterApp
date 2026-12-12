@@ -8,7 +8,6 @@ import 'account/points_screen.dart';
 import 'account/reviews_screen.dart';
 import 'auth/register_screen.dart';
 import 'counter/counter_screen.dart';
-import 'tracking_screen.dart';
 
 /// Ana ekrandaki sayfalar (HomeShell).
 enum ShellPage { home, letters, campaigns, tracking, account }
@@ -91,9 +90,8 @@ class SiteMenuButton extends StatelessWidget {
       if (signedIn) _MenuEntry('Ana Sayfa', page(ShellPage.home), selected: shell.page == ShellPage.home),
       if (signedIn) _MenuEntry('Mektup Yaz', _MenuAction((_) async => shell.writeLetter())),
       if (signedIn) _MenuEntry('Kampanyalar', page(ShellPage.campaigns), selected: shell.page == ShellPage.campaigns),
-      _MenuEntry('Gönderi Takibi',
-          signedIn ? page(ShellPage.tracking) : push(() => const TrackingScreen(standalone: true)),
-          selected: shell?.page == ShellPage.tracking),
+      // Gönderi takibi giriş gerektirir (yalnızca üyenin kendi mektupları).
+      if (signedIn) _MenuEntry('Gönderi Takibi', page(ShellPage.tracking), selected: shell.page == ShellPage.tracking),
       _MenuEntry('Blog', _MenuAction.web(web('/blog'))),
       _MenuEntry('Yorumlar', push(() => const ReviewsScreen())),
       _MenuEntry('S.S.S.', _MenuAction.web(web('/sss'))),

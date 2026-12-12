@@ -283,16 +283,21 @@ public sealed class LetterService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    public async Task<TrackingResultDto?> TrackAsync(string trackingCode, CancellationToken ct = default)
+    /// <summary>
+    /// Gönderi takibi yalnızca giriş yapmış üyeye ve yalnızca kendi mektubu için: takip kodları sıralı verildiğinden
+    /// herkese açık sorgu, kodların taranıp alıcı / il / durum bilgisinin toplanmasına izin verirdi.
+    /// Başka üyenin kodu "bulunamadı" ile aynı sonucu verir (kodun var olup olmadığı da sızmaz).
+    /// </summary>
+    public async Task<TrackingResultDto?> TrackAsync(Guid customerId, string trackingCode, CancellationToken ct = default)
     {
         string code;
         try { code = TrackingCode.Normalize(trackingCode); }
         catch (DomainException) { return null; }
 
         var letter = await letters.GetByTrackingCodeAsync(code, ct);
-        if (letter is null) return null;
+        if (letter is null || letter.IsDeleted || letter.CustomerId != customerId) return null;
 
-        // Takip sayfası herkese açık: alıcının kişisel bilgilerini gizle.
+        // Alıcının adı baş harfleriyle gösterilir (ekran görüntüsü paylaşılırsa kişisel bilgi görünmesin).
         var initials = string.Join(" ", letter.Recipient.FullName
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(p => p[0] + "***"));

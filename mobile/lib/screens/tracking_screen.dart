@@ -6,7 +6,7 @@ import '../ui/common.dart';
 import '../ui/theme.dart';
 import 'site_menu.dart';
 
-/// Gönderi takibi (giriş gerektirmez): PTT takip numarasıyla mektubun durumu.
+/// Gönderi takibi (giriş gerektirir): PTT takip numarasıyla üyenin kendi mektubunun durumu.
 class TrackingScreen extends StatefulWidget {
   const TrackingScreen({super.key, this.standalone = false, this.initialCode});
   final bool standalone;

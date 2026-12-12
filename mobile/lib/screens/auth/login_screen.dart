@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../state/session.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
-import '../tracking_screen.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import '../site_menu.dart';
@@ -125,27 +124,40 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                               : const Text('Giriş Yap'),
                         ),
-                        const SizedBox(height: 14),
-                        Center(
-                          child: Wrap(alignment: WrapAlignment.center, children: [
-                            Text('Hesabın yok mu? ', style: TextStyle(color: Brand.ink)),
-                            GestureDetector(
-                              onTap: _busy
-                                  ? null
-                                  : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                              child: Text('Ücretsiz kayıt ol', style: link),
-                            ),
-                          ]),
-                        ),
                       ]),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const TrackingScreen(standalone: true))),
-                    icon: const Icon(Icons.local_shipping_outlined),
-                    label: const Text('Gönderi Takibi'),
+                  // Yeni müşteriyi kayda yönlendiren belirgin kart (giriş kartının hemen altında).
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    decoration: BoxDecoration(
+                      color: Brand.burgundy.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Brand.burgundy.withValues(alpha: 0.35), width: 1.5),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('Hesabın yok mu?',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Brand.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text('Ücretsiz üye ol, ilk mektubunu birkaç dakikada gönder.',
+                          textAlign: TextAlign.center, style: TextStyle(color: Brand.muted, fontSize: 14)),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Brand.burgundy,
+                          side: BorderSide(color: Brand.burgundy, width: 1.5),
+                          minimumSize: const Size.fromHeight(50),
+                          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+                        icon: const Icon(Icons.person_add_alt_1_outlined),
+                        label: const Text('Ücretsiz Kayıt Ol'),
+                      ),
+                    ]),
                   ),
                 ]),
               ),

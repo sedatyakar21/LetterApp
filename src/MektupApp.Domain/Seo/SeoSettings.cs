@@ -63,7 +63,7 @@ public sealed class SeoSettings : AggregateRoot
         new("Blog/Index", "Blog", "/blog"),
         new("Campaigns/Index", "Kampanyalar", "/kampanyalar"),
         new("Reviews/Index", "Müşteri Yorumları", "/yorumlar"),
-        new("Tracking/Index", "Gönderi Takibi", "/takip"),
+        new("Tracking/Index", "Gönderi Takibi", "/takip", InSitemap: false), // giriş gerektirir
         new("Home/Counter", "Özlem Sayacı", "/sayac"),
         new("Legal/Index", "Sözleşmeler", "/sozlesmeler"),
         new("Account/Register", "Kayıt Ol", "/kayit"),

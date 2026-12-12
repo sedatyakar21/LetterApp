@@ -210,6 +210,16 @@ public sealed class MobileLettersController(
     OrderConfirmationService orderConfirmations,
     IPaymentProvider provider) : MobileApiController
 {
+    /// <summary>Gönderi takibi (giriş gerektirir; yalnızca üyenin kendi mektubu). Adres eski sürümlerle aynı kalır.</summary>
+    [HttpGet("~/api/mobile/tracking/{code}")]
+    public async Task<ActionResult<TrackingApiDto>> Track(string code, CancellationToken ct)
+    {
+        var r = await letters.TrackAsync(CustomerId, code, ct);
+        if (r is null) return NotFound(new ApiError("Bu takip numarasıyla size ait bir gönderi bulunamadı."));
+        return new TrackingApiDto(r.TrackingCode, r.RecipientInitials, r.City, r.Status.ToString(), r.Status.DisplayName(),
+            r.History.Select(ApiMapping.ToApi).ToList());
+    }
+
     [HttpGet]
     public async Task<IReadOnlyList<LetterSummaryApiDto>> List(CancellationToken ct) =>
         (await letters.ListMineAsync(CustomerId, ct)).Select(l => new LetterSummaryApiDto(
