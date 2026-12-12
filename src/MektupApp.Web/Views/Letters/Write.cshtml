@@ -3,6 +3,7 @@
 @using MektupApp.Web.Infrastructure
 @inject MektupApp.Application.Letters.LetterColorService LetterColors
 @inject MektupApp.Application.Letters.OrderConfirmationService OrderConfirmations
+@inject MektupApp.Application.Seo.SeoService SiteSettings
 @{
     ViewData["Title"] = Model.Id is null ? "Mektup Yaz" : "Mektubu Düzenle";
     var prices = (PriceList)ViewBag.Prices;
@@ -340,7 +341,7 @@
                                         <svg viewBox="0 0 24 24" width="20" height="20"><rect x="3.5" y="5" width="17" height="15.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                                     </span>
                                     <input type="text" class="form-control fw-semibold" id="postingDate" readonly tabindex="-1"
-                                           value="@PostingSchedule.EarliestPostingDate().ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))" />
+                                           value="@((await SiteSettings.GetAsync()).EarliestPostingDate().ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")))" />
                                 </div>
                                 <div class="small mt-1">
                                     <span class="text-muted">↑ Yukarıdaki tarih mektubunuzun yola çıkabileceği en erken tarihtir.</span>
@@ -410,7 +411,7 @@
                                Alıcı ve gönderen ili değişince letter-editor.js yeniden hesaplar. *@
                             <div class="delivery-estimate mt-3 pt-3 border-top" id="deliveryEstimate"
                                  data-today="@DateOnly.FromDateTime(MektupApp.Domain.Common.TurkeyTime.Now).ToString("yyyy-MM-dd")"
-                                 data-posting="@PostingSchedule.EarliestPostingDate().ToString("yyyy-MM-dd")"
+                                 data-posting="@((await SiteSettings.GetAsync()).EarliestPostingDate().ToString("yyyy-MM-dd"))"
                                  data-same-city="@PostingSchedule.SameCityDeliveryDays" data-other-city="@PostingSchedule.OtherCityDeliveryDays">
                                 <div class="review-label mb-1">Adrese Tahmini Teslim Tarihi <span class="delivery-estimate-in" id="deliveryIn"></span></div>
                                 <div class="input-group">
@@ -531,7 +532,10 @@
                                 <strong id="estimate">—</strong>
                             </div>
                             <div class="text-muted small">Fotoğraf: <span id="photoCountText">@Model.PhotoCount</span> adet · Belge: <span id="documentCountText">@Model.DocumentCount</span> adet (<span id="documentPagesText">@Model.Documents.Sum(d => Math.Max(1, d.PageCount))</span> sayfa). Kesin tutar ödeme adımında gösterilir.</div>
-                            <div class="same-day-note small mt-2">Saat 16:00'a kadar ödemesi tamamlanan mektuplar aynı gün PTT Kargo/APS Şubesine teslim edilir! 🕊️</div>
+                            @if ((await SiteSettings.GetAsync()).SameDayNoteText is { } sameDayNote)
+                            {
+                                <div class="same-day-note small mt-2">@sameDayNote</div>
+                            }
                         </div>
                     </div>
                 </div>

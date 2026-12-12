@@ -119,6 +119,43 @@ public sealed class SeoSettings : AggregateRoot
         Touch(updatedBy);
     }
 
+    public const int SameDayNoteMax = 300;
+    /// <summary>Not metninde son ödeme saatinin yerine geçen yer tutucu ("16:00").</summary>
+    public const string CutoffPlaceholder = "{saat}";
+    public const string DefaultSameDayNote =
+        "Saat {saat}'a kadar ödemesi tamamlanan mektuplar aynı gün PTT Kargo/APS Şubesine teslim edilir! 🕊️";
+
+    /// <summary>
+    /// Ana sayfada, Mektup Yaz ekranında ve mobil ana sayfada görünen yeşil not (aynı gün postaya teslim).
+    /// Boşsa varsayılan metin (<see cref="DefaultSameDayNote"/>) kullanılır. {saat} son ödeme saatine dönüşür.
+    /// </summary>
+    public string? SameDayNote { get; private set; }
+    public bool ShowSameDayNote { get; private set; } = true;
+
+    /// <summary>
+    /// Aynı gün postaya verilmek için son ödeme saati (Türkiye saati). Postaya verilme ve tahmini teslim günü
+    /// hesabı (<see cref="Letters.PostingSchedule"/>) bunu kullanır. Boşsa 16:00.
+    /// </summary>
+    public TimeOnly? PostingCutoff { get; private set; }
+    public TimeOnly Cutoff => PostingCutoff ?? Letters.PostingSchedule.DefaultCutoff;
+
+    /// <summary>Gösterilecek metin ({saat} son ödeme saatiyle doldurulmuş); not kapalıysa null.</summary>
+    public string? SameDayNoteText => ShowSameDayNote
+        ? (SameDayNote ?? DefaultSameDayNote).Replace(CutoffPlaceholder, Cutoff.ToString("HH:mm"))
+        : null;
+
+    public void SetSameDayNote(bool show, string? text, TimeOnly cutoff, string updatedBy)
+    {
+        var note = Guard.Optional(text?.ReplaceLineEndings(" "), "Aynı gün teslim notu", SameDayNoteMax);
+        if (show && note is null) throw new DomainException("Not gösterilecekse metni boş bırakmayın.");
+        if (cutoff.Second != 0 || cutoff.Millisecond != 0) cutoff = new TimeOnly(cutoff.Hour, cutoff.Minute);
+        PostingCutoff = cutoff == Letters.PostingSchedule.DefaultCutoff ? null : cutoff;
+        ShowSameDayNote = show;
+        // Varsayılanla aynıysa saklanmaz (varsayılan değişirse bu kayıt da güncel kalır).
+        SameDayNote = note == DefaultSameDayNote ? null : note;
+        Touch(updatedBy);
+    }
+
     private static string? StoreUrl(string? value, string name, string host)
     {
         var url = Url(value, name);

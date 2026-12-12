@@ -126,6 +126,25 @@
     </div>
 
     <div class="col-xl-4">
+        <form asp-action="SameDayNote" method="post" class="admin-card p-3 mb-3" id="same-day-note">
+            <div class="fw-semibold mb-1">🕊️ Aynı gün teslim notu</div>
+            <p class="small text-muted mb-2">Ana sayfada, Mektup Yaz ekranındaki tutar kartında ve mobil uygulamanın ana sayfasında yeşil kutuda görünür.</p>
+            <label class="form-label small fw-semibold mb-1" for="postingCutoff">Son ödeme saati (aynı gün postaya verilme)</label>
+            <input type="time" id="postingCutoff" name="cutoff" class="form-control form-control-sm mb-1" style="max-width: 9rem"
+                   value="@Model.PostingCutoff.ToString("HH:mm")" required />
+            <div class="form-text mb-2">Hafta içi bu saatten önce ödenen mektup aynı gün, sonra ödenen bir sonraki iş günü postaya verilir.
+                Mektup Yaz'daki "postaya veriliş" ve "tahmini teslim" tarihleri bu saate göre hesaplanır.</div>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="showSameDay" name="show" value="true" @(Model.ShowSameDayNote ? "checked" : "") />
+                <input type="hidden" name="show" value="false" />
+                <label class="form-check-label" for="showSameDay">Notu göster</label>
+            </div>
+            <textarea name="text" class="form-control form-control-sm mb-1" rows="3" maxlength="@SeoSettings.SameDayNoteMax">@Model.SameDayNote</textarea>
+            <div class="form-text mb-2">En fazla @SeoSettings.SameDayNoteMax karakter, emoji kullanılabilir.
+                Metindeki <code>@SeoSettings.CutoffPlaceholder</code> yukarıdaki saate dönüşür (ör. "Saat @SeoSettings.CutoffPlaceholder'a kadar…" → "Saat @Model.PostingCutoff.ToString("HH:mm")'a kadar…").</div>
+            <button class="btn btn-sm btn-primary">Kaydet</button>
+        </form>
+
         <form asp-action="PaymentLogos" method="post" class="admin-card p-3 mb-3" id="payment-logos">
             <div class="fw-semibold mb-1">💳 Ödeme logoları</div>
             <p class="small text-muted mb-2">Sitenin alt bilgisinde ve ödeme sayfalarında gösterilir. Kart logoları (Mastercard, Visa, American Express, Troy) her zaman görünür.</p>

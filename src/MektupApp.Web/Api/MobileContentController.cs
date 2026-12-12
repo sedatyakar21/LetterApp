@@ -46,7 +46,9 @@ public sealed record MobileConfigDto(
     PaperWeights? Weights = null,
     IReadOnlyList<OptionDto>? TextSizes = null,
     PageLayoutDto? PageLayout = null,
-    IReadOnlyList<OrderConfirmationApiDto>? Confirmations = null);
+    IReadOnlyList<OrderConfirmationApiDto>? Confirmations = null,
+    string? SameDayNote = null,
+    int? PostingCutoffMinutes = null);
 
 /// <summary>Sipariş onayı (Kontrol → Ödeme). Audience null: tüm siparişlerde; değilse alıcı türü ("Soldier", "Inmate" ...).</summary>
 public sealed record OrderConfirmationApiDto(Guid Id, string Text, string? Audience);
@@ -92,6 +94,7 @@ public sealed class MobileContentController(
     WeightService weights,
     LetterColorService colors,
     OrderConfirmationService confirmations,
+    MektupApp.Application.Seo.SeoService seo,
     IOptions<SupportOptions> support) : MobileApiController
 {
     /// <summary>Formdaki seçenekler, fiyatlar ve sınırlar. Uygulama açılışta bir kez okur.</summary>
@@ -100,6 +103,7 @@ public sealed class MobileContentController(
     {
         var s = support.Value;
         var prices = await pricing.GetCurrentAsync(ct);
+        var site = await seo.GetAsync(ct);
         // Kağıt / zarf renkleri Yönetim → Renkler'den (silinmemişler, sırasıyla); "Beyaz" standart ve ücretsizdir.
         var palette = await colors.CatalogAsync(ct);
         IReadOnlyList<OptionDto> ColorOptions(LetterColorKind kind) =>
@@ -125,7 +129,11 @@ public sealed class MobileContentController(
             Options<TextSize>(),
             new PageLayoutDto(LetterPages.FirstPageLines, LetterPages.OtherPageLines, LetterPages.CharsPerLineTable()),
             // Yönetim → Sipariş Onayları (aktif): uygulama alıcı türüne göre süzer, ödemeye geçerken sorar.
-            (await confirmations.ListActiveAsync(ct)).Select(c => new OrderConfirmationApiDto(c.Id, c.Text, c.Audience?.ToString())).ToList());
+            (await confirmations.ListActiveAsync(ct)).Select(c => new OrderConfirmationApiDto(c.Id, c.Text, c.Audience?.ToString())).ToList(),
+            // Yönetim → SEO → Aynı gün teslim notu; kapalıysa boş metin (uygulama notu gizler).
+            site.SameDayNoteText ?? string.Empty,
+            // Aynı gün postaya verilme için son ödeme saati (gece yarısından itibaren dakika; varsayılan 960 = 16:00).
+            site.Cutoff.Hour * 60 + site.Cutoff.Minute);
     }
 
     /// <summary>81 il ve ilçeleri (adres formundaki açılır listeler için), Türkçe alfabeye göre sıralı.</summary>

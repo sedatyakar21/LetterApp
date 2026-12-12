@@ -1,10 +1,14 @@
 import 'package:intl/intl.dart';
 
 /// Postaya veriliş ve tahmini teslim tarihleri. Sunucudaki PostingSchedule ve sitedeki hesapla aynı kural:
-/// hafta içi saat 16:00'a (Türkiye saati) kadar ödemesi tamamlanan mektup aynı gün, sonrakiler bir sonraki iş günü
-/// postaya verilir; adrese aynı ilde 1, farklı ilde 2 iş günü sonra ulaşır. Resmi tatiller hesaba katılmaz.
+/// hafta içi son ödeme saatine (varsayılan 16:00, Türkiye saati; Yönetim → SEO'dan config ile gelir) kadar ödemesi
+/// tamamlanan mektup aynı gün, sonrakiler bir sonraki iş günü postaya verilir; adrese aynı ilde 1, farklı ilde 2 iş günü
+/// sonra ulaşır. Resmi tatiller hesaba katılmaz.
 class PostingSchedule {
-  static const cutoffHour = 16;
+  static const defaultCutoffMinutes = 16 * 60;
+
+  /// Son ödeme saati (gece yarısından itibaren dakika). Uygulama ayarları (/api/mobile/config) yüklenince güncellenir.
+  static int cutoffMinutes = defaultCutoffMinutes;
   static const sameCityDeliveryDays = 1;
   static const otherCityDeliveryDays = 2;
 
@@ -25,10 +29,10 @@ class PostingSchedule {
   static DateTime _nextDay(DateTime d) => DateTime.utc(d.year, d.month, d.day + 1);
 
   /// Mektubun postaya verilebileceği en erken gün.
-  static DateTime earliestPostingDate([DateTime? turkeyNowValue]) {
+  static DateTime earliestPostingDate([DateTime? turkeyNowValue, int? cutoff]) {
     final now = turkeyNowValue ?? turkeyNow();
     var day = DateTime.utc(now.year, now.month, now.day);
-    if (_workday(day) && now.hour < cutoffHour) return day;
+    if (_workday(day) && now.hour * 60 + now.minute < (cutoff ?? cutoffMinutes)) return day;
     do {
       day = _nextDay(day);
     } while (!_workday(day));

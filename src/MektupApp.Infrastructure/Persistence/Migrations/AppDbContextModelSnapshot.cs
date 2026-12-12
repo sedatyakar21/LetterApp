@@ -2117,6 +2117,13 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<TimeOnly?>("PostingCutoff")
+                        .HasColumnType("time");
+
+                    b.Property<string>("SameDayNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("ShareImageKey")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -2125,6 +2132,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("ShowPayTrLogo")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowSameDayNote")
                         .HasColumnType("bit");
 
                     b.Property<string>("SiteName")

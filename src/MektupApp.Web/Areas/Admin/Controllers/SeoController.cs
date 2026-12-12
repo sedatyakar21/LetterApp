@@ -61,6 +61,9 @@ public sealed class SeoForm
     public bool HasShareImage { get; set; }
     public bool ShowPayTrLogo { get; set; } = true;
     public bool ShowIyzicoLogo { get; set; } = true;
+    public bool ShowSameDayNote { get; set; } = true;
+    public string SameDayNote { get; set; } = SeoSettings.DefaultSameDayNote;
+    public TimeOnly PostingCutoff { get; set; } = MektupApp.Domain.Letters.PostingSchedule.DefaultCutoff;
     public DateTime? UpdatedAt { get; set; }
     public string? UpdatedBy { get; set; }
 
@@ -80,6 +83,9 @@ public sealed class SeoForm
         HasShareImage = s.HasShareImage,
         ShowPayTrLogo = s.ShowPayTrLogo,
         ShowIyzicoLogo = s.ShowIyzicoLogo,
+        ShowSameDayNote = s.ShowSameDayNote,
+        SameDayNote = s.SameDayNoteEdit,
+        PostingCutoff = s.Cutoff,
         UpdatedAt = s.UpdatedBy == "sistem" ? null : s.UpdatedAt,
         UpdatedBy = s.UpdatedBy
     };
@@ -120,6 +126,9 @@ public class SeoController(SeoService seo) : AdminControllerBase
         form.HasShareImage = current.HasShareImage;
         form.ShowPayTrLogo = current.ShowPayTrLogo;
         form.ShowIyzicoLogo = current.ShowIyzicoLogo;
+        form.ShowSameDayNote = current.ShowSameDayNote;
+        form.SameDayNote = current.SameDayNoteEdit;
+        form.PostingCutoff = current.Cutoff;
         form.UpdatedAt = SeoForm.From(current).UpdatedAt;
         form.UpdatedBy = current.UpdatedBy;
         foreach (var p in form.Pages)
@@ -134,6 +143,26 @@ public class SeoController(SeoService seo) : AdminControllerBase
         await seo.SetPaymentLogosAsync(showPayTr, showIyzico, By, ct);
         TempData["Success"] = $"Ödeme logoları kaydedildi: PayTR {(showPayTr ? "görünür" : "gizli")}, iyzico {(showIyzico ? "görünür" : "gizli")}.";
         return Redirect(Url.Action(nameof(Index))! + "#payment-logos");
+    }
+
+    /// <summary>Ana sayfa, Mektup Yaz ve mobil ana sayfadaki "aynı gün postaya teslim" notu.</summary>
+    [HttpPost]
+    public async Task<IActionResult> SameDayNote(bool show, string? text, string? cutoff, CancellationToken ct)
+    {
+        try
+        {
+            // <input type="time"> "HH:mm" gönderir.
+            if (!TimeOnly.TryParseExact(cutoff, ["HH:mm", "HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var time))
+                throw new DomainException("Son ödeme saatini SS:DD biçiminde girin (ör. 16:00).");
+            await seo.SetSameDayNoteAsync(show, text, time, By, ct);
+            TempData["Success"] = show ? "Aynı gün teslim notu kaydedildi." : "Aynı gün teslim notu gizlendi.";
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+        return Redirect(Url.Action(nameof(Index))! + "#same-day-note");
     }
 
     [HttpPost]

@@ -124,6 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _hero(ShellScope? shell, Prices? prices) {
     final counter = _counter;
+    final sameDayNote = AppScope.of(context).settings?.sameDayNote ?? AppSettings.defaultSameDayNote;
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -173,19 +174,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ]),
-        const SizedBox(height: 14),
-        // Aynı gün postaya teslim bilgisi (sitedeki yeşil not).
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: Brand.success.withValues(alpha: Brand.dark ? 0.18 : 0.10),
-            borderRadius: BorderRadius.circular(10),
+        // Aynı gün postaya teslim bilgisi (sitedeki yeşil not; metin Yönetim → SEO'dan, boşsa gizli).
+        if (sameDayNote.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Brand.success.withValues(alpha: Brand.dark ? 0.18 : 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              sameDayNote,
+              style: TextStyle(color: Brand.success, fontWeight: FontWeight.w600, fontSize: 13.5),
+            ),
           ),
-          child: Text(
-            "Saat 16:00'a kadar ödemesi tamamlanan mektuplar aynı gün PTT Kargo/APS Şubesine teslim edilir! 🕊️",
-            style: TextStyle(color: Brand.success, fontWeight: FontWeight.w600, fontSize: 13.5),
-          ),
-        ),
+        ],
         if (prices != null) ...[
           const SizedBox(height: 8),
           Text("Üyelik ücretsiz. Fiyatlar ${money(prices.basePrice)}${prices.vat}'den başlar.",

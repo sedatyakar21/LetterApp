@@ -1,5 +1,7 @@
 // Sunucudan gelen JSON modelleri (alan adları /api/mobile yanıtlarıyla aynıdır).
 
+import '../ui/posting_schedule.dart';
+
 double _d(dynamic v) => v == null ? 0 : (v as num).toDouble();
 String _utc(String s) => RegExp(r'(Z|[+-]\d\d:?\d\d)$').hasMatch(s) ? s : '${s}Z';
 double? _dn(dynamic v) => v == null ? null : (v as num).toDouble();
@@ -184,6 +186,7 @@ class AppSettings {
         charsPerLineBreak = j['charsPerLineBreak'] as int,
         pageLayout = j['pageLayout'] == null ? null : PageLayout.fromJson(j['pageLayout'] as Map<String, dynamic>),
         confirmations = j['confirmations'] == null ? const [] : _list(j['confirmations'], OrderConfirmationInfo.fromJson),
+        sameDayNote = j['sameDayNote'] as String? ?? defaultSameDayNote,
         minPasswordLength = j['minPasswordLength'] as int,
         loyaltyEnabled = j['loyaltyEnabled'] as bool,
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
@@ -191,10 +194,19 @@ class AppSettings {
         support = Support(j['support']['whatsAppNumber'] as String?, j['support']['whatsAppDisplay'] as String?,
             j['support']['email'] as String?, j['support']['hours'] as String?) {
     LetterPalette.register(paperColors, envelopeColors);
+    // Postaya veriliş / tahmini teslim günü hesabı panelden girilen son ödeme saatini kullanır (eski sunucuda 16:00).
+    PostingSchedule.cutoffMinutes = j['postingCutoffMinutes'] as int? ?? PostingSchedule.defaultCutoffMinutes;
   }
 
   final Prices prices;
   final List<Option> recipientTypes, paperColors, envelopeColors, fonts, inks, acquisitionChannels;
+
+  /// Ana sayfadaki "aynı gün postaya teslim" notu (Yönetim → SEO). Boşsa not gizlenir;
+  /// eski sunucu göndermezse varsayılan metin.
+  final String sameDayNote;
+  /// Eski sunucu notu göndermezse (sunucu yeni sürümde {saat} yerine son ödeme saatini yazarak gönderir).
+  static const defaultSameDayNote =
+      "Saat 16:00'a kadar ödemesi tamamlanan mektuplar aynı gün PTT Kargo/APS Şubesine teslim edilir! 🕊️";
 
   /// Mektup yazı boyutu seçenekleri (Küçük / Orta / Büyük).
   final List<Option> textSizes;

@@ -25,12 +25,16 @@
                     Sevdiklerine, askerdeki yakınına ya da cezaevindeki bir dostuna mektup göndermek için
                     kağıda, kaleme, postane kuyruğuna gerek yok.
                 </p>
-                <div class="d-flex flex-wrap gap-2 mt-4">
+                @* Gönderi takibi giriş gerektirdiği için burada mobil uygulama indirme rozetleri var (adres yoksa "Yakında"). *@
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-4">
                     <a class="btn btn-primary btn-lg px-4" asp-controller="Letters" asp-action="Write">Mektup Yaz</a>
-                    <a class="btn btn-outline-secondary btn-lg" asp-controller="Tracking" asp-action="Index">Gönderi Takibi</a>
+                    <partial name="_AppBadges" model="await SeoSettingsForApps.GetAsync()" />
                 </div>
                 @* Aynı gün postaya teslim bilgisi (mektup yazma ekranındaki tutar kartında da var). *@
-                <p class="same-day-note mt-3 mb-0">Saat 16:00'a kadar ödemesi tamamlanan mektuplar aynı gün PTT Kargo/APS Şubesine teslim edilir! 🕊️</p>
+                @if ((await SeoSettingsForApps.GetAsync()).SameDayNoteText is { } sameDayNote)
+                {
+                    <p class="same-day-note mt-3 mb-0">@sameDayNote</p>
+                }
                 <p class="text-muted small mt-2 mb-0">Üyelik ücretsiz. Fiyatlar @(new MektupApp.Domain.Common.Money(Model.BasePrice))@PriceText.Vat(Model)'den başlar.</p>
             </div>
             <div class="col-lg-6 order-1 order-lg-2 text-center hero-art-wrap">

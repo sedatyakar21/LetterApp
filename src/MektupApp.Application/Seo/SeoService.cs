@@ -20,8 +20,21 @@ public sealed record SeoSnapshot(
     string? AppStoreUrl = null,
     string? PlayStoreUrl = null,
     bool ShowPayTrLogo = true,
-    bool ShowIyzicoLogo = true)
+    bool ShowIyzicoLogo = true,
+    string? SameDayNoteText = null,
+    bool ShowSameDayNote = true,
+    string? SameDayNote = null,
+    TimeOnly? PostingCutoff = null)
 {
+    /// <summary>Aynı gün postaya verilmek için son ödeme saati (postaya verilme / teslim günü hesabı).</summary>
+    public TimeOnly Cutoff => PostingCutoff ?? MektupApp.Domain.Letters.PostingSchedule.DefaultCutoff;
+
+    /// <summary>Bugünden itibaren mektubun postaya verilebileceği en erken gün (son ödeme saatine göre).</summary>
+    public DateOnly EarliestPostingDate() => MektupApp.Domain.Letters.PostingSchedule.EarliestPostingDate(Cutoff);
+
+    /// <summary>Panelde düzenlenen metin (özel metin yoksa varsayılan).</summary>
+    public string SameDayNoteEdit => SameDayNote ?? SeoSettings.DefaultSameDayNote;
+
     public (string? Title, string? Description) PageFor(string key) =>
         Pages.TryGetValue(key, out var p) ? p : (null, null);
 
@@ -34,7 +47,8 @@ public sealed record SeoSnapshot(
         s.SiteName, s.DefaultDescription, s.Keywords, s.ShareImageKey is not null,
         s.GoogleVerification, s.BingVerification, s.YandexVerification, s.AllowIndexing, s.Social,
         s.PageOverrides.ToDictionary(p => p.Key, p => (p.Title, p.Description)),
-        s.UpdatedAt, s.UpdatedBy, s.AppStoreUrl, s.PlayStoreUrl, s.ShowPayTrLogo, s.ShowIyzicoLogo);
+        s.UpdatedAt, s.UpdatedBy, s.AppStoreUrl, s.PlayStoreUrl, s.ShowPayTrLogo, s.ShowIyzicoLogo,
+        s.SameDayNoteText, s.ShowSameDayNote, s.SameDayNote, s.PostingCutoff);
 }
 
 public sealed record UpdateSeoCommand(
@@ -96,6 +110,15 @@ public sealed class SeoService(ISeoSettingsRepository settings, IFileStorage fil
     {
         var s = await LoadOrCreateAsync(ct);
         s.SetPaymentLogos(showPayTr, showIyzico, updatedBy);
+        await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate();
+    }
+
+    /// <summary>Aynı gün postaya teslim notu (web ana sayfa, Mektup Yaz ve mobil ana sayfa).</summary>
+    public async Task SetSameDayNoteAsync(bool show, string? text, TimeOnly cutoff, string updatedBy, CancellationToken ct = default)
+    {
+        var s = await LoadOrCreateAsync(ct);
+        s.SetSameDayNote(show, text, cutoff, updatedBy);
         await unitOfWork.SaveChangesAsync(ct);
         cache.Invalidate();
     }

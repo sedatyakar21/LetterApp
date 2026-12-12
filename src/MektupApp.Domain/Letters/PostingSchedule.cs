@@ -3,21 +3,22 @@
 namespace MektupApp.Domain.Letters;
 
 /// <summary>
-/// Mektubun postaya (PTT Kargo / APS şubesine) verilebileceği en erken gün: hafta içi saat 16:00'a kadar ödemesi
-/// tamamlanan mektup aynı gün, sonrakiler bir sonraki iş günü verilir. Resmi tatiller hesaba katılmaz
-/// (müşteriye "tatile denk gelirse sonraki iş günü" notuyla gösterilir).
+/// Mektubun postaya (PTT Kargo / APS şubesine) verilebileceği en erken gün: hafta içi son ödeme saatine
+/// (varsayılan 16:00; Yönetim → SEO → Aynı gün teslim) kadar ödemesi tamamlanan mektup aynı gün, sonrakiler bir
+/// sonraki iş günü verilir. Resmi tatiller hesaba katılmaz (müşteriye "tatile denk gelirse sonraki iş günü" notuyla gösterilir).
 /// </summary>
 public static class PostingSchedule
 {
-    public static readonly TimeOnly Cutoff = new(16, 0);
+    public static readonly TimeOnly DefaultCutoff = new(16, 0);
 
-    public static DateOnly EarliestPostingDate() => EarliestPostingDate(TurkeyTime.Now);
+    public static DateOnly EarliestPostingDate(TimeOnly cutoff) => EarliestPostingDate(TurkeyTime.Now, cutoff);
 
     /// <param name="turkeyNow">Türkiye saatiyle şimdiki an.</param>
-    public static DateOnly EarliestPostingDate(DateTime turkeyNow)
+    /// <param name="cutoff">Aynı gün postaya verilmek için son ödeme saati (verilmezse 16:00).</param>
+    public static DateOnly EarliestPostingDate(DateTime turkeyNow, TimeOnly? cutoff = null)
     {
         var day = DateOnly.FromDateTime(turkeyNow);
-        if (IsWorkday(day) && TimeOnly.FromDateTime(turkeyNow) < Cutoff) return day;
+        if (IsWorkday(day) && TimeOnly.FromDateTime(turkeyNow) < (cutoff ?? DefaultCutoff)) return day;
         do day = day.AddDays(1); while (!IsWorkday(day));
         return day;
     }
