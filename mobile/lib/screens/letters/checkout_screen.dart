@@ -10,11 +10,15 @@ import 'payment_step.dart';
 /// adımıyla aynı ekran ([PaymentStep]; yöntem seçimi, havale hesap bilgileri, kupon, puan ve gömülü kart formu).
 /// Önce sipariş onayları sorulur; vazgeçilirse ekran kapanır. Sipariş oluşunca (ödeme veya havale) true döner.
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key, required this.letterId, required this.recipientType});
+  const CheckoutScreen({super.key, required this.letterId, required this.recipientType, this.alreadyConfirmed = false});
   final String letterId;
 
   /// Alıcı türü: ödemeden önce sorulacak sipariş onaylarını seçmek için.
   final String recipientType;
+
+  /// Onaylar bu sipariş için zaten işaretlendi (havaleden vazgeçip başka yöntemle ödeme; mektup değişmedi):
+  /// yeniden sorulmaz, sunucu kayıtlı onayı kullanır.
+  final bool alreadyConfirmed;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -23,11 +27,12 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _paymentKey = GlobalKey<PaymentStepState>();
   List<String>? _confirmations;
+  late bool _ready = widget.alreadyConfirmed;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askConfirmations());
+    if (!_ready) WidgetsBinding.instance.addPostFrameCallback((_) => _askConfirmations());
   }
 
   Future<void> _askConfirmations() async {
@@ -38,7 +43,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       Navigator.of(context).pop(false);
       return;
     }
-    setState(() => _confirmations = accepted);
+    setState(() {
+      _confirmations = accepted;
+      _ready = true;
+    });
   }
 
   /// Geri çıkarken açık ödeme denemesi kapatılır (sorulur; mektup yeniden düzenlenebilir olur).
@@ -67,7 +75,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final confirmations = _confirmations;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -76,7 +83,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       child: Scaffold(
         appBar: SiteAppBar(title: const Text('Ödeme')),
         body: SafeArea(
-          child: confirmations == null
+          child: !_ready
               ? const SizedBox.shrink()
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -85,7 +92,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     PaymentStep(
                       key: _paymentKey,
                       letterId: widget.letterId,
-                      confirmations: confirmations,
+                      confirmations: _confirmations, // null: onaylar zaten kayıtlı
                       onPaid: (free) => _finish(
                         title: 'Siparişiniz alındı!',
                         message: free

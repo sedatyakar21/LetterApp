@@ -152,9 +152,15 @@ class BiMektupApi {
 
   /// [confirmations]: işaretlenen sipariş onaylarının kimlikleri (sunucu eksikse ödemeyi başlatmaz).
   Future<PayResult> pay(String id,
-          {required String method, required bool usePoints, String? coupon, List<String> confirmations = const []}) async =>
-      PayResult.fromJson(await client.post('/api/mobile/letters/$id/pay',
-          {'method': method, 'usePoints': usePoints, 'coupon': coupon, 'confirmations': confirmations}));
+          {required String method, required bool usePoints, String? coupon, List<String>? confirmations = const []}) async =>
+      // confirmations null: onaylar bu siparişte zaten kaydedildi (ör. havaleden vazgeçip başka yöntemle ödeme);
+      // gönderilmez, sunucu mektuptaki son onayı geçerli sayar.
+      PayResult.fromJson(await client.post('/api/mobile/letters/$id/pay', {
+        'method': method,
+        'usePoints': usePoints,
+        'coupon': coupon,
+        'confirmations': ?confirmations,
+      }));
 
   Future<Letter> abandonPayment(String id) async =>
       Letter.fromJson(await client.post('/api/mobile/letters/$id/pay/abandon'));

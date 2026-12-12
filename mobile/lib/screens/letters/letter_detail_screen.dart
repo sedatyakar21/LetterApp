@@ -116,8 +116,10 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
     if (outcome.checkout) await _checkout();
   }
 
-  Future<void> _checkout() async {
-    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => CheckoutScreen(letterId: widget.letterId, recipientType: _letter!.recipientType)));
+  Future<void> _checkout({bool alreadyConfirmed = false}) async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => CheckoutScreen(
+            letterId: widget.letterId, recipientType: _letter!.recipientType, alreadyConfirmed: alreadyConfirmed)));
     if (mounted) _load();
   }
 
@@ -158,7 +160,8 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
       _show(await AppScope.read(context).api.abandonPayment(widget.letterId));
       abandoned = true;
     });
-    if (abandoned && mounted) await _checkout();
+    // Onaylar havale siparişinde işaretlendi ve mektup değişmedi: yeniden sorulmaz.
+    if (abandoned && mounted) await _checkout(alreadyConfirmed: true);
   }
 
   Future<void> _cancel() async {

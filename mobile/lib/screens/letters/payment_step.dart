@@ -25,7 +25,8 @@ class PaymentStep extends StatefulWidget {
   final String letterId;
 
   /// Kontrol → Ödeme penceresinde işaretlenen sipariş onayları (ödeme başlatılırken gönderilir).
-  final List<String> confirmations;
+  /// null: onaylar bu sipariş için zaten kaydedildi, yeniden gönderilmez.
+  final List<String>? confirmations;
 
   /// Ödeme tamamlandı ([free]: kart gerekmeden — puan / kampanya).
   final void Function(bool free) onPaid;
@@ -250,7 +251,7 @@ class PaymentStepState extends State<PaymentStep> {
           const SizedBox(height: 12),
         ],
         SectionCard(
-          title: 'Ödeme kalemleri',
+          title: 'Sipariş özeti',
           child: Column(children: [
             for (final l in q.lines) InfoRow(l.description, money(l.amount)),
             if (q.campaignDiscount > 0)
