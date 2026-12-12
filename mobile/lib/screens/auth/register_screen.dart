@@ -105,7 +105,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final settings = AppScope.of(context).settings!;
     return Scaffold(
-      appBar: SiteAppBar(title: const Text('Üye Ol')),
+      appBar: SiteAppBar(title: const Text('Kayıt Ol')),
       body: SafeArea(
         child: Form(
           key: _form,
@@ -213,7 +213,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                  : const Text('Üye Ol'),
+                  : const Text('Kayıt Ol'),
             ),
           ]),
         ),

@@ -177,8 +177,14 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
   }
 
   Future<void> _delete() async {
+    final draft = _letter?.status == 'Draft';
     if (!await confirm(context,
-        title: 'Mektup silinsin mi?', message: 'Taslak kalıcı olarak silinir.', ok: 'Sil', danger: true)) {
+        title: draft ? 'Taslak silinsin mi?' : 'Mektup silinsin mi?',
+        message: draft
+            ? 'Taslak silinir. Bu işlem geri alınamaz.'
+            : 'Mektup listenizden kaldırılır. Bu işlem geri alınamaz.',
+        ok: 'Sil',
+        danger: true)) {
       return;
     }
     await _run(() async {
@@ -339,7 +345,8 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
               itemBuilder: (_) => [
                 if (l.canChangeAddress) const PopupMenuItem(value: 'address', child: Text('Alıcı adresini değiştir')),
                 if (l.canCancel) const PopupMenuItem(value: 'cancel', child: Text('Mektubu iptal et')),
-                if (l.canDelete) const PopupMenuItem(value: 'delete', child: Text('Taslağı sil')),
+                if (l.canDelete)
+                  PopupMenuItem(value: 'delete', child: Text(l.status == 'Draft' ? 'Taslağı sil' : 'Mektubu sil')),
               ],
             ),
         ],

@@ -48,6 +48,9 @@ class LettersScreenState extends State<LettersScreen> {
 
   bool _writing = false;
 
+  /// Bu ekranda silinen mektuplar (liste sunucudan yeniden gelene kadar gizlenir).
+  final _removed = <String>{};
+
   /// Yeni mektup (menüdeki "Mektup Yaz" de bunu çağırır). Yarım kalmış taslak varsa web'deki gibi önce sorulur:
   /// taslağa devam mı, yeni mektup mu?
   Future<void> write() async {
@@ -97,6 +100,36 @@ class LettersScreenState extends State<LettersScreen> {
         Navigator.of(context).push<EditorOutcome>(MaterialPageRoute(builder: (_) => LetterEditorScreen(letter: letter))));
   }
 
+  /// Listeden silme (taslak, teslim edilen veya iptal edilen mektup; sunucudaki Letter.CanDelete ile aynı kural).
+  /// Taslaklar doğrudan düzenleyicide açıldığından mektup ekranındaki silme menüsüne ulaşılamıyordu.
+  /// Onaylanıp silinince true döner (kaydırarak silmede kart listeden kalkar).
+  Future<bool> _delete(LetterSummary l) async {
+    final draft = l.status == 'Draft';
+    if (!await confirm(context,
+        title: draft ? 'Taslak silinsin mi?' : 'Mektup silinsin mi?',
+        message: draft
+            ? '${l.recipientName} için yazdığınız taslak silinir. Bu işlem geri alınamaz.'
+            : '${l.recipientName} mektubu listenizden kaldırılır. Bu işlem geri alınamaz.',
+        ok: 'Sil',
+        danger: true)) {
+      return false;
+    }
+    if (!mounted) return false;
+    final session = AppScope.read(context);
+    try {
+      await session.api.deleteLetter(l.id);
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+      return false;
+    }
+    if (!mounted) return true;
+    // Liste yeniden gelene kadar da görünmesin (kaydırılarak kaldırılan kart ağaçta kalmamalı).
+    setState(() => _removed.add(l.id));
+    showMessage(context, draft ? 'Taslak silindi.' : 'Mektup silindi.');
+    session.lettersChanged();
+    return true;
+  }
+
   /// Düzenleyiciden dönülünce: ödeme yapıldıysa mektup ekranı açılır; taslak kaydedildiyse listede kalınır.
   Future<void> _afterEditor(Future<EditorOutcome?> editor) async {
     final outcome = await editor;
@@ -125,7 +158,8 @@ class LettersScreenState extends State<LettersScreen> {
         child: AsyncView<List<LetterSummary>>(
           future: _future,
           onRetry: _reload,
-          builder: (context, letters) {
+          builder: (context, all) {
+            final letters = all.where((l) => !_removed.contains(l.id)).toList();
             if (letters.isEmpty) {
               return ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: [
                 heading,
@@ -190,7 +224,27 @@ class LettersScreenState extends State<LettersScreen> {
                   ),
                   for (final l in shown) ...[
                     const SizedBox(height: 10),
-                    _LetterTile(letter: l, onTap: () => _openLetter(l)),
+                    if (canDeleteStatus(l.status))
+                      // Sola kaydırarak da silinebilir (önce onay sorulur).
+                      Dismissible(
+                        key: ValueKey('letter-${l.id}'),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (_) => _delete(l),
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.error, borderRadius: BorderRadius.circular(12)),
+                          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.delete_outline, color: Colors.white),
+                            SizedBox(width: 6),
+                            Text('Sil', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
+                        child: _LetterTile(letter: l, onTap: () => _openLetter(l), onDelete: () => _delete(l)),
+                      )
+                    else
+                      _LetterTile(letter: l, onTap: () => _openLetter(l)),
                   ],
                 ],
               ],
@@ -204,6 +258,9 @@ class LettersScreenState extends State<LettersScreen> {
 
 /// Ödemesi alınıp yola çıkmış mektup mu (web'deki Mektuplarım sayfasıyla aynı ayrım).
 bool isSentStatus(String status) => const {'Paid', 'InProduction', 'Shipped', 'Delivered'}.contains(status);
+
+/// Silinebilir mi (sunucudaki Letter.CanDelete ile aynı): taslak, teslim edilen veya iptal edilen mektup.
+bool canDeleteStatus(String status) => const {'Draft', 'Delivered', 'Cancelled'}.contains(status);
 
 enum _DraftChoice { continueDraft, newLetter }
 
@@ -257,9 +314,12 @@ class _TabLabel extends StatelessWidget {
 }
 
 class _LetterTile extends StatelessWidget {
-  const _LetterTile({required this.letter, required this.onTap});
+  const _LetterTile({required this.letter, required this.onTap, this.onDelete});
   final LetterSummary letter;
   final VoidCallback onTap;
+
+  /// Verilirse kartın altında çöp kutusu düğmesi görünür (silinebilir mektuplar).
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -306,6 +366,23 @@ class _LetterTile extends StatelessWidget {
                     Icon(Icons.local_shipping_outlined, size: 14, color: Brand.muted),
                     const SizedBox(width: 4),
                     Text(letter.trackingCode!, style: TextStyle(color: Brand.muted, fontSize: 12)),
+                  ],
+                  if (onDelete != null) ...[
+                    if (letter.trackingCode == null) const Spacer() else const SizedBox(width: 8),
+                    SizedBox(
+                      height: 28,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: onDelete,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Sil', style: TextStyle(fontSize: 13)),
+                      ),
+                    ),
                   ],
                 ]),
               ]),
