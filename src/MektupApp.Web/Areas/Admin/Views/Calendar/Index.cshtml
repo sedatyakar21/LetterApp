@@ -57,10 +57,10 @@
             @if (Model.HasPreview)
             {
                 <div class="mb-2"><img src="@MektupApp.Web.Controllers.CalendarImageController.PreviewUrl(Url, Model.UpdatedAt)" alt="Takvim önizlemesi"
-                                       class="img-thumbnail" style="width: 100%; max-width: 280px; aspect-ratio: 31 / 21; object-fit: contain" /></div>
+                                       class="img-thumbnail" style="max-width: 280px; max-height: 280px" /></div>
             }
             <input asp-for="Preview" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="form-control" />
-            <div class="form-text">Takvim 31×21 cm (yatay); görseli bu oranda hazırlayın (ör. 1550×1050 px). JPG, PNG veya WEBP, en çok 5 MB. @(Model.HasPreview ? "Yeni dosya seçerseniz eskisinin yerine geçer." : "")</div>
+            <div class="form-text">Takvim 31×21 cm; görseli yatay (ör. 1550×1050 px) ya da dikey (ör. 1050×1550 px) bu oranda hazırlayın. JPG, PNG veya WEBP, en çok 5 MB. @(Model.HasPreview ? "Yeni dosya seçerseniz eskisinin yerine geçer." : "")</div>
         </div>
         <div class="col-sm-6">
             <label asp-for="PrintFile" class="form-label small"></label>

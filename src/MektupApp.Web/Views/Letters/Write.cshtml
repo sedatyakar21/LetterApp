@@ -285,6 +285,7 @@
                                     <button type="button" class="calendar-offer-img" data-bs-toggle="modal" data-bs-target="#calendarModal"
                                             title="Takvimi büyük görmek için tıklayın" aria-label="@calendar.Title önizlemesini büyüt">
                                         <img src="@CalendarImageController.PreviewUrl(Url, calendar.UpdatedAt)" alt="@calendar.Title önizlemesi" loading="lazy" />
+                                        <span class="calendar-offer-zoom">🔍 Büyütmek için tıklayın</span>
                                     </button>
                                     <div class="calendar-offer-body">
                                         <div class="calendar-offer-title">📅 @calendar.Title
@@ -670,19 +671,15 @@
 @* Takvim önizlemesi (kartpostal penceresiyle aynı görünüm): "Ekle" takvimi seçer. *@
 @if (calendar.Offered)
 {
-    <div class="modal fade" id="calendarModal" tabindex="-1" aria-labelledby="calendarModalTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal fade calendar-modal" id="calendarModal" tabindex="-1" aria-labelledby="calendarModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="modal-title h4 fw-bold" id="calendarModalTitle">📅 @calendar.Title</h2>
+                    <h2 class="modal-title h6 fw-semibold" id="calendarModalTitle">📅 @calendar.Title</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
                 </div>
                 <div class="modal-body">
-                    <img class="calendar-preview-img" src="@CalendarImageController.PreviewUrl(Url, calendar.UpdatedAt)" alt="@calendar.Title önizlemesi" loading="lazy" />
-                    <div class="d-flex justify-content-between align-items-baseline gap-2 mt-2 small">
-                        <span class="text-muted">@calendar.Description</span>
-                        <span class="fw-semibold text-nowrap" id="calendarModalPrice"></span>
-                    </div>
+                    <img class="calendar-preview-img d-block mx-auto" src="@CalendarImageController.PreviewUrl(Url, calendar.UpdatedAt)" alt="@calendar.Title önizlemesi" />
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary fw-semibold" data-bs-dismiss="modal">Vazgeç</button>

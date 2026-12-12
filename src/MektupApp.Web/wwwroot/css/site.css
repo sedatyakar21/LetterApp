@@ -707,10 +707,23 @@ a:hover { color: var(--burgundy); }
 .review-photos img { overflow: hidden; overflow-wrap: anywhere; font-size: .6rem; line-height: 1.1; object-fit: cover; border-radius: .4rem; border: 1px solid var(--bs-border-color, #dee2e6); }
 /* Ekstralar: takvim seçeneği (önizleme solda, başlık / fiyat / seçim sağda; dar ekranda alt alta) */
 .calendar-offer { display: flex; gap: 1rem; align-items: flex-start; }
-/* Takvim 31×21 cm (yatay): önizleme bu oranda, görsel kırpılmadan tam sığar. */
-.calendar-offer-img { flex: 0 0 auto; width: 160px; padding: 0; border: 0; background: none; cursor: zoom-in; }
-.calendar-offer-img img, .calendar-preview-img { width: 100%; aspect-ratio: 31 / 21; object-fit: contain; background: #fff; border-radius: .5rem; border: 1px solid var(--bs-border-color, #dee2e6); display: block; }
+/* Takvim 31×21 cm, yatay ya da dikey: görsel kendi oranıyla, kırpılmadan tam gösterilir. */
+.calendar-offer-img { flex: 0 0 auto; width: 230px; padding: 0; border: 0; background: none; cursor: zoom-in;
+    display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.calendar-offer-img img, .calendar-preview-img { max-width: 100%; width: auto; height: auto; background: #fff;
+    border-radius: .5rem; border: 1px solid var(--bs-border-color, #dee2e6); display: block; }
+.calendar-offer-img img { max-height: 330px; transition: transform .15s ease; }
+.calendar-offer-img:hover img { transform: scale(1.02); }
+.calendar-offer-zoom { font-size: .78rem; color: var(--bs-secondary-color, #6c757d); }
 .calendar-offer-img img { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+/* Pencere: takvim ekranın neredeyse tamamını kullansın (başlık + düğmeler kadar yer bırakılır). */
+.calendar-modal .modal-dialog { width: fit-content; max-width: calc(100vw - 1rem); margin-left: auto; margin-right: auto; }
+.calendar-modal .modal-header { padding: .5rem 1rem; }
+.calendar-modal .modal-body { padding: .5rem; }
+.calendar-modal .modal-footer { padding: .4rem 1rem; }
+/* Boyut JS'te görselin oranına göre verilir (yatay da dikey de ekrana boşluksuz sığar); JS gelmeden makul sınır. */
+.calendar-modal .calendar-preview-img { max-width: calc(100vw - 2rem); max-height: calc(100vh - 9.5rem); border: 0; background: none; border-radius: .25rem; }
+.calendar-modal .modal-title { min-width: 0; }
 .calendar-offer-body { flex: 1 1 auto; min-width: 0; }
 .calendar-offer-title { font-weight: 600; margin-bottom: .25rem; display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; }
 .calendar-offer-price { font-weight: 500; font-size: .85rem; color: var(--bs-secondary-color, #6c757d); }

@@ -290,9 +290,26 @@
         return p.calendar <= 0 || (p.calendarFreeMinExtras > 0 && extras >= p.calendarFreeMinExtras);
     }
 
-    // Takvim önizleme penceresi: güncel fiyatı (ya da "Hediye") gösterir; "Ekle" takvimi seçer.
+    // Takvim görseli pencerede ekrana sığan en büyük boyutta, kendi oranıyla (yatay / dikey); pencere görsel kadar geniştir.
+    function fitCalendarImage() {
+        const img = document.querySelector("#calendarModal .calendar-preview-img");
+        if (!img?.naturalWidth) return;
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const maxW = window.innerWidth - 2 * rem, maxH = window.innerHeight - 9.5 * rem;
+        const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+        img.style.width = `${Math.floor(img.naturalWidth * scale)}px`;
+        img.style.height = `${Math.floor(img.naturalHeight * scale)}px`;
+    }
+    const calendarImg = document.querySelector("#calendarModal .calendar-preview-img");
+    if (calendarImg) {
+        calendarImg.loading = "eager";
+        calendarImg.addEventListener("load", fitCalendarImage);
+        window.addEventListener("resize", fitCalendarImage);
+    }
+
+    // Takvim önizleme penceresi: "Ekle" takvimi seçer (zaten seçiliyse "Eklendi ✓").
     $("calendarModal")?.addEventListener("show.bs.modal", () => {
-        $("calendarModalPrice").textContent = $("calendarPrice")?.textContent.trim() ?? "";
+        fitCalendarImage();
         $("calendarModalAdd").textContent = field("WithCalendar").value === "true" ? "Eklendi ✓" : "Ekle ＋";
     });
     $("calendarModalAdd")?.addEventListener("click", () => {

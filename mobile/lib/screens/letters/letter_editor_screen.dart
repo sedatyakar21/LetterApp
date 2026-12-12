@@ -802,30 +802,31 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
       trailing: Text(priceText,
           style: TextStyle(
               color: free ? const Color(0xFF198754) : Brand.muted, fontSize: 12, fontWeight: free ? FontWeight.w700 : null)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Takvim 31×21 cm, yatay ya da dikey: üstte büyük, kendi oranıyla ve kırpılmadan; dokununca tam ekran.
         GestureDetector(
           onTap: () => showPhotoViewer(context, urls: [url], titles: [c.title], initialIndex: 0),
           child: Semantics(
             button: true,
             label: 'Takvimi büyüt',
-            // Takvim 31×21 cm (yatay): önizleme bu oranda, görsel kırpılmadan tam sığar.
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                width: 124,
-                height: 124 * 21 / 31,
-                color: Colors.white,
-                child: Image.network(url,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) =>
-                        Container(color: Brand.paper2, child: const Icon(Icons.calendar_month_outlined))),
+            child: Column(children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280, maxHeight: 340),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(url,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Container(
+                          width: 220, height: 150, color: Brand.paper2, child: const Icon(Icons.calendar_month_outlined))),
+                ),
               ),
-            ),
+              const SizedBox(height: 4),
+              Text('🔍 Büyütmek için dokunun', style: TextStyle(color: Brand.muted, fontSize: 12)),
+            ]),
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 10),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (c.description != null) ...[
               Text(c.description!, style: TextStyle(color: Brand.muted, fontSize: 13)),
               const SizedBox(height: 8),
@@ -848,8 +849,7 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
                 onSelected: (_) => _change(() => _draft.withCalendar = false),
               ),
             ]),
-          ]),
-        ),
+        ]),
       ]),
     );
   }
