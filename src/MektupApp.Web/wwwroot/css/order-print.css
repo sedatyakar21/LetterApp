@@ -96,6 +96,17 @@
 .letter-head-from .label-caption { color: var(--navy, #26304E); font-weight: 700; }
 .letter-head-to .label-caption { color: var(--burgundy, #8E2235); font-weight: 700; }
 
+/* ---------- Zarf rengine göre yazı / logo ----------
+   Ekranda zarf kendi renginde önizlenir; baskıda zemin basılmaz (yazıcıya o renkte zarf konur). */
+.envelope-sheet { background-color: var(--env-color, #fff); }
+/* Koyu / renkli zarf (bordo ve lacivert seçilmiyor): yazı, çerçeve ve logo tek renk siyah.
+   Beyaz kullanılmaz: sıradan yazıcılar beyaz basamaz. */
+.envelope-sheet.env-ink-dark .label-caption { color: #000 !important; }
+.envelope-sheet.env-ink-dark .env-from,
+.envelope-sheet.env-ink-dark .env-to { border-color: #000; }
+.envelope-sheet.env-ink-dark .env-logo { filter: brightness(0); }
+.envelope-sheet .env-logo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
 /* Zarflama kontrol listesi (yalnızca ekranda, zarfın üstünde). */
 .envelope-checklist {
     width: 210mm; margin: 0 auto .5rem; padding: .5rem .75rem;
@@ -182,5 +193,6 @@
     .sheet.photo-landscape { width: 150mm; height: 100mm; break-inside: avoid; }
     .photo-sheet img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     /* Renkli kâğıt fiziksel kâğıtla sağlanır: arka plan basılmaz, mürekkep rengi korunur. */
+    .envelope-sheet { background-color: transparent !important; }
     .part-letter .paper { background-color: transparent !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

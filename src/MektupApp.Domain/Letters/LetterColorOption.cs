@@ -80,7 +80,10 @@ public sealed partial class LetterColorOption : AggregateRoot
     }
 
     /// <summary>Koyu renk mi (üstündeki yazı beyaz olmalı). Göreli parlaklığa göre.</summary>
-    public static bool IsDark(string hex)
+    public static bool IsDark(string hex) => Luminance(hex) < 0.18;
+
+    /// <summary>Göreli parlaklık (WCAG): 0 siyah, 1 beyaz.</summary>
+    public static double Luminance(string hex)
     {
         var h = NormalizeHex(hex);
         double Channel(int i)
@@ -88,7 +91,7 @@ public sealed partial class LetterColorOption : AggregateRoot
             var v = int.Parse(h.AsSpan(1 + i * 2, 2), NumberStyles.HexNumber) / 255.0;
             return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
         }
-        return 0.2126 * Channel(0) + 0.7152 * Channel(1) + 0.0722 * Channel(2) < 0.18;
+        return 0.2126 * Channel(0) + 0.7152 * Channel(1) + 0.0722 * Channel(2);
     }
 
     [GeneratedRegex("^[0-9a-f]{6}$")]

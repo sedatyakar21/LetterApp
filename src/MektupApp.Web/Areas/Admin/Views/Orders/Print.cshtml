@@ -91,7 +91,11 @@
             </div>
 
             @* 1b. Zarf çıktısı: sol üst gönderen, sağ alt alıcı, sol alt logo. Zarf boyutunda sayfa. *@
-            <section class="sheet part-label envelope-sheet">
+            @* Zarf rengi ekranda önizleme olarak zemine verilir (baskıda basılmaz, yazıcıya o renkte zarf konur);
+               logo renkleri zarf üstünde seçilmiyorsa yazı, çerçeve ve logo tek renk siyah basılır. *@
+            var envColor = palette.Envelope(l.Style.Envelope);
+            <section class="sheet part-label envelope-sheet @MektupApp.Web.Infrastructure.LetterColorStyles.EnvelopeInkClass(envColor)"
+                     style="--env-color:@envColor.Hex" data-envelope="@envColor.Name">
                 <div class="env-from-col">
                     <div class="env-from">
                         <div class="label-caption">GÖNDEREN</div>
