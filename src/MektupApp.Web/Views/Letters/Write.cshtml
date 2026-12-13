@@ -530,13 +530,12 @@
                                         <p class="small text-muted mb-2" id="payBankDays"></p>
                                         <button type="button" class="btn btn-primary btn-lg w-100" id="payBankButton">Havale ile Siparişi Oluştur</button>
                                     </div>
-                                    <div class="small text-muted mb-2 d-none" id="payNote">🔒 Kart bilgileriniz güvenli ödeme altyapısı <strong id="payProvider"></strong> üzerinden alınır; bizim sistemimizde saklanmaz.</div>
+                                    <div class="small text-muted mb-2 d-none" id="payNote">🔒 Kart bilgileriniz güvenli ödeme altyapısı <strong id="payProvider"></strong> üzerinden alınır; bizim sistemimizde saklanmaz.<span class="d-none" id="payFrameFallback"> Ödeme sayfası görünmüyorsa
+                                        <a id="payFrameOpen" href="#" target="_top">tam sayfada açın</a>.</span></div>
                                     <div class="alert alert-warning small d-none" id="paySimulation"><strong>Test modu:</strong> gerçek tahsilat yapılmaz; aşağıda ödemenin sonucunu seçin.</div>
                                     <div id="payStatus" class="small text-muted" role="status">Ödeme formu hazırlanıyor…</div>
                                     <div id="payFrameBox" class="d-none">
                                         <iframe id="payFrame" title="Güvenli ödeme formu" class="pay-frame"></iframe>
-                                        <p class="small text-muted mt-2 mb-0 d-none" id="payFrameFallback">Ödeme sayfası görünmüyorsa
-                                            <a id="payFrameOpen" href="#" target="_top">tam sayfada açın</a>.</p>
                                     </div>
                                     <div id="payFreeBox" class="d-none">
                                         <p class="small mb-2" id="payFreeText"></p>

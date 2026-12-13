@@ -1005,7 +1005,7 @@
                 frame.addEventListener("load", () => window.iFrameResize?.({}, "#payFrame"), { once: true });
             } else if (!started.formUrl.startsWith("/")) {
                 // PTT Akıllı Esnaf / Garanti ortak ödeme sayfası yüksekliğini bildirmez; banka 3D sayfasına yer bırakılır.
-                frame.style.minHeight = "640px";
+                frame.classList.add("pay-frame-bank");
                 // Tarayıcı banka sayfasını çerçevede açamazsa müşteri aynı ödemeyi tam sayfada sürdürebilir.
                 $("payFrameOpen").href = started.formUrl;
                 $("payFrameFallback").classList.remove("d-none");
