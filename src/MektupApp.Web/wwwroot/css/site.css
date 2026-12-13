@@ -698,6 +698,9 @@ a:hover { color: var(--burgundy); }
 
 /* Ödeme sekmesi: sağdaki güvenli kart formu çerçevesi (PayTR iFrame / test modu). */
 .pay-frame { display: block; width: 100%; min-height: 560px; border: 0; }
+/* Ödeme adımındaki sözleşme bağlantıları soluk metin içinde öne çıksın. */
+.legal-consent-link { color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.legal-consent-link:hover { color: var(--brand-dark); }
 /* Garanti / PTT sayfası başka alan adında ve boyunu bildirmez; formun kaydırmasız sığacağı yükseklik verilir. */
 .pay-frame.pay-frame-bank { height: 720px; }
 @media (max-width: 575.98px) { .pay-frame.pay-frame-bank { height: 820px; } }
