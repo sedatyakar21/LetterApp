@@ -142,6 +142,7 @@
                         <div class="text-end flex-shrink-0">
                             <div class="small fw-semibold">@(o.PaidAmount is { } a ? M(a).ToString() : "-")</div>
                             <partial name="_StatusBadge" model="o.Status" />
+                            @if (o.IsDeleted) { <span class="badge bg-secondary" title="Müşteri mektubu kendi listesinden sildi">Müşteri sildi</span> }
                         </div>
                     </a>
                 }

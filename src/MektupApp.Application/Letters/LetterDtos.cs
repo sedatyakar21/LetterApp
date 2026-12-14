@@ -134,6 +134,8 @@ public sealed record LetterDetailsDto(
     /// <summary>Müşterinin ödemeye geçerken işaretlediği sipariş onayları (o anki metinleriyle).</summary>
     public IReadOnlyList<string> AcceptedConfirmations { get; init; } = [];
     public DateTime? ConfirmationsAcceptedAt { get; init; }
+    /// <summary>Müşteri mektubu kendi listesinden sildi (sipariş kaydı yönetimde kalır).</summary>
+    public bool IsDeleted { get; init; }
 
     public static LetterDetailsDto From(Letter l) => new(
         l.Id, l.CustomerId, l.SenderName, AddressDto.From(l.SenderAddress),
@@ -159,7 +161,8 @@ public sealed record LetterDetailsDto(
         CanAttachInvoice = l.CanAttachInvoice,
         OrderNo = l.OrderNo,
         AcceptedConfirmations = l.AcceptedConfirmations?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? [],
-        ConfirmationsAcceptedAt = l.ConfirmationsAcceptedAt
+        ConfirmationsAcceptedAt = l.ConfirmationsAcceptedAt,
+        IsDeleted = l.IsDeleted
     };
 }
 

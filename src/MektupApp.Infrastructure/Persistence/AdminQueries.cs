@@ -210,7 +210,8 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             l.TrackingCode,
             l.PaidAt,
             l.UpdatedAt,
-            l.OrderNo));
+            l.OrderNo,
+            l.IsDeleted));
 
     private async Task<List<CustomerRowDto>> ToCustomerRows(IQueryable<Customer> query, CancellationToken ct)
     {

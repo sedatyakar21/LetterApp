@@ -9,7 +9,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <a asp-action="Index" class="small">← Siparişler</a>
-        <h1 class="h4 mb-0 mt-1">@l.RecipientName <partial name="_StatusBadge" model="l.Status" /></h1>
+        <h1 class="h4 mb-0 mt-1">@l.RecipientName <partial name="_StatusBadge" model="l.Status" />@if (l.IsDeleted) { <span class="badge bg-secondary ms-1 fs-6 fw-normal" title="Müşteri mektubu kendi listesinden sildi; sipariş kaydı yasal saklama için burada kalır.">Müşteri sildi</span> }</h1>
         <div class="small"><span class="text-muted">Sipariş No:</span> <strong class="font-monospace">#@l.OrderNo</strong>
             <span class="text-muted font-monospace ms-2" title="Tam kimlik">@l.Id</span></div>
     </div>

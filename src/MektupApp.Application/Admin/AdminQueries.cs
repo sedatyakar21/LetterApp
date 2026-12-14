@@ -36,7 +36,9 @@ public sealed record AdminLetterRowDto(
     string? TrackingCode,
     DateTime? PaidAt,
     DateTime UpdatedAt,
-    string OrderNo);
+    string OrderNo,
+    // Müşteri mektubu kendi listesinden sildi (ödenmiş / iptal sipariş kaydı yönetimde kalır).
+    bool IsDeleted = false);
 
 public sealed record DailyStatDto(DateOnly Day, int Orders, decimal Revenue);
 

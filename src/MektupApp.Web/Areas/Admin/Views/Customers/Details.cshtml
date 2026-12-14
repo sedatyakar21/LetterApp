@@ -254,7 +254,7 @@
                 @foreach (var o in Model.Letters.Items)
                 {
                     <tr>
-                        <td><partial name="_StatusBadge" model="o.Status" /></td>
+                        <td><partial name="_StatusBadge" model="o.Status" />@if (o.IsDeleted) { <span class="badge bg-secondary ms-1" title="Müşteri mektubu kendi listesinden sildi; sipariş kaydı burada kalır.">Müşteri sildi</span> }</td>
                         <td><a asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id">@o.RecipientName</a></td>
                         <td>@o.City</td>
                         <td class="text-end">@(o.PaidAmount is { } a ? new Money(a).ToString() : "-")</td>
