@@ -15,7 +15,9 @@ public class LetterTests
 
         letter.ShowDateOnEnvelope(true);
         Assert.True(letter.DateOnEnvelope);
-        Assert.Equal(DateOnly.FromDateTime(TurkeyTime.FromUtc(letter.CreatedAt)), letter.WrittenOn);
+        // Taslakta zarf tarihi mektubun son güncellendiği gün.
+        Assert.Equal(letter.UpdatedAt, letter.LastEditedAt);
+        Assert.Equal(DateOnly.FromDateTime(TurkeyTime.FromUtc(letter.UpdatedAt)), letter.WrittenOn);
 
         letter.ShowDateOnEnvelope(false);
         Assert.False(letter.DateOnEnvelope);
@@ -73,6 +75,18 @@ public class LetterTests
     [InlineData("16A10")]
     public void Postal_code_when_given_must_be_five_digits(string postal) =>
         Assert.Throws<DomainException>(() => new PostalAddress("Atatürk Cad. 1", "Nilüfer", "Bursa", postal));
+
+    [Fact]
+    public void Envelope_date_is_when_the_letter_left_draft_not_later_admin_updates()
+    {
+        var letter = NewDraft();
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        var paidAt = letter.History.Last().At;
+        Assert.Equal(paidAt, letter.LastEditedAt);
+
+        letter.AddInvoice("f.pdf", "fatura.pdf"); // sonraki yönetim işlemi tarihi değiştirmez
+        Assert.Equal(paidAt, letter.LastEditedAt);
+    }
 
     private static Letter NewDraft(string content = "Merhaba 😊")
     {

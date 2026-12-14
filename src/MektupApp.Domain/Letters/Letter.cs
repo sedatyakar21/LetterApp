@@ -174,8 +174,23 @@ public sealed class Letter : AggregateRoot
     /// <summary>Zarfta gönderen kutusunun altına mektubun yazılış tarihi basılsın mı (müşteri seçer).</summary>
     public bool DateOnEnvelope { get; private set; }
 
-    /// <summary>Zarfa basılan yazılış tarihi: mektubun oluşturulduğu gün (Türkiye saatiyle).</summary>
-    public DateOnly WrittenOn => DateOnly.FromDateTime(TurkeyTime.FromUtc(CreatedAt));
+    /// <summary>
+    /// Zarfa basılan tarih: mektubun en son güncellendiği gün (Türkiye saatiyle). Taslakta son kayıt;
+    /// sipariş olduktan sonra taslaktan çıktığı an (sonraki kargo / fatura işlemleri tarihi değiştirmez).
+    /// </summary>
+    public DateOnly WrittenOn => DateOnly.FromDateTime(TurkeyTime.FromUtc(LastEditedAt));
+
+    /// <summary>Müşterinin mektubu en son değiştirdiği an: taslakta son güncelleme, siparişte taslaktan çıkış anı.</summary>
+    public DateTime LastEditedAt
+    {
+        get
+        {
+            if (Status == LetterStatus.Draft) return UpdatedAt;
+            var history = _history.OrderBy(h => h.At).ToList();
+            var lastDraft = history.FindLastIndex(h => h.Status == LetterStatus.Draft);
+            return history.Skip(lastDraft + 1).FirstOrDefault()?.At ?? UpdatedAt;
+        }
+    }
 
     public void ShowDateOnEnvelope(bool show)
     {
