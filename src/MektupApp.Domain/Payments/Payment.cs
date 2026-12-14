@@ -194,6 +194,8 @@ public interface IPaymentRepository
     Task<Payment?> GetByMerchantOidAsync(string merchantOid, CancellationToken ct = default);
     Task<Payment?> GetSucceededForLetterAsync(Guid letterId, CancellationToken ct = default);
     Task<IReadOnlyList<Payment>> ListForLetterAsync(Guid letterId, CancellationToken ct = default);
+    /// <summary>Mektubun bekleyen kart / mobil ödeme denemeleri (değiştirilmek üzere; havale / EFT hariç).</summary>
+    Task<IReadOnlyList<Payment>> ListPendingCardAttemptsForLetterAsync(Guid letterId, CancellationToken ct = default);
     /// <summary>Bekleyen kart / mobil ödemeler (havale / EFT hariç; onların süresi gün olarak ayrı işlenir).</summary>
     Task<IReadOnlyList<Payment>> ListPendingOlderThanAsync(DateTime createdBefore, int maxCount, CancellationToken ct = default);
     Task<IReadOnlyList<Payment>> ListPendingBankTransfersOlderThanAsync(DateTime createdBefore, int maxCount, CancellationToken ct = default);

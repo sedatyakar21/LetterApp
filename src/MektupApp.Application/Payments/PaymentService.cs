@@ -110,8 +110,7 @@ public sealed class PaymentService(
         letter.EnsureReadyForCheckout();
         // Taslakta açık kalmış önceki kart denemesi (ödeme sekmesi yeniden açıldı, yöntem / kupon değişti) kapatılır;
         // ayırdığı puan iade edilir ki yeni tutar hesabında kullanılabilsin.
-        if (letter.PaymentReference is { } previous && await payments.GetByMerchantOidAsync(previous, ct) is { IsPending: true } open)
-            await CloseUnpaidAsync(open, letter, p => p.Expire("Yeni ödeme denemesi başlatıldı."), "Yeni ödeme denemesi başlatıldı.", ct);
+        await CloseOpenCardAttemptsAsync(letter, "Yeni ödeme denemesi başlatıldı.", ct);
         if (cmd.Method == PaymentMethod.Mobile && !provider.SupportsMobilePayment)
             throw new AppException("Mobil ödeme şu an kullanılamıyor. Lütfen başka bir ödeme yöntemi seçin.");
         var bank = await bankTransfers.GetAsync(ct) ?? BankTransferSettings.CreateDefault();
@@ -249,7 +248,18 @@ public sealed class PaymentService(
     public async Task AbandonAsync(Guid letterId, Guid customerId, CancellationToken ct = default)
     {
         var letter = await LoadOwnedLetterAsync(letterId, customerId, ct);
-        if (letter.PaymentReference is null || letter.Status is not (LetterStatus.AwaitingPayment or LetterStatus.Draft)) return;
+        // Taslak: bağı kopmuş olanlar dahil açık kart denemelerinin hepsi kapanır, ayrılan puan iade edilir.
+        if (letter.Status == LetterStatus.Draft)
+        {
+            await CloseOpenCardAttemptsAsync(letter, "Müşteri ödemeden vazgeçti.", ct);
+            if (letter.PaymentReference is not null)
+            {
+                letter.AbandonPayment("Ödemeden vazgeçildi.");
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+            return;
+        }
+        if (letter.PaymentReference is null || letter.Status != LetterStatus.AwaitingPayment) return;
 
         var payment = await payments.GetByMerchantOidAsync(letter.PaymentReference, ct);
         if (payment is { IsPending: true })
@@ -377,6 +387,25 @@ public sealed class PaymentService(
         letter.MarkPaid(new Money(p.Amount), p.Method, p.MerchantOid, p.PointsUsed, p.PointsToEarn,
             p.ReferrerCustomerId, p.ReferralPointsToEarn, pointsDiscount: p.PointsDiscount,
             campaign: p.CampaignId is { } id ? new AppliedCampaign(id, p.CampaignTitle!, p.CampaignDiscount) : null);
+
+    /// <summary>
+    /// Taslaktaki mektubun açık kalmış kart / mobil denemelerini kapatır ve ayırdıkları puanı iade eder.
+    /// Mektup düzenlenince (ör. Mektuplarım'dan dönüp kaydedince) denemeyle bağı kopar ama deneme ve ayrılan puan
+    /// açık kalır; bu yüzden yalnızca mektubun referansına değil, mektuba ait tüm bekleyen denemelere bakılır.
+    /// </summary>
+    private async Task CloseOpenCardAttemptsAsync(Letter letter, string note, CancellationToken ct)
+    {
+        if (letter.Status != LetterStatus.Draft) return;
+        foreach (var open in await payments.ListPendingCardAttemptsForLetterAsync(letter.Id, ct))
+            await CloseUnpaidAsync(open, letter, p => p.Expire(note), note, ct);
+        // Denemesi kapanmış ama iadesi yapılmamış eski bir puan ayırması kaldıysa o da iade edilir
+        // (taslaktaki mektubun ödenmiş bir denemesi olamaz).
+        if (await loyaltyAccounts.GetByCustomerAsync(letter.CustomerId, ct) is { } account && account.ReservedFor(letter.Id) > 0)
+        {
+            account.RefundSpent(letter.Id, "Ödeme tamamlanmadı, ayrılan puan iade edildi.");
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+    }
 
     /// <summary>Ödenmeden kapanan deneme: durumu işaretle, mektubu taslağa döndür, ayrılan puanı iade et.</summary>
     private async Task CloseUnpaidAsync(Payment payment, Letter? letter, Action<Payment> close, string letterNote, CancellationToken ct)
