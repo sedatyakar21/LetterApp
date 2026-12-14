@@ -59,6 +59,24 @@ public class LoyaltyTests
     }
 
     [Fact]
+    public void Reserved_points_for_letter_until_refunded()
+    {
+        var acc = LoyaltyAccount.Open(Guid.NewGuid());
+        acc.Earn(Guid.NewGuid(), 50);
+        var letter = Guid.NewGuid();
+        Assert.Equal(0m, acc.ReservedFor(letter));
+
+        acc.Spend(letter, 40);
+        Assert.Equal(40m, acc.ReservedFor(letter));
+        Assert.Equal(0m, acc.ReservedFor(Guid.NewGuid()));
+        // Ödeme ekranı: bakiye + bu mektuba ayrılan = kullanılabilir puan.
+        Assert.Equal(50m, acc.Balance + acc.ReservedFor(letter));
+
+        acc.RefundSpent(letter);
+        Assert.Equal(0m, acc.ReservedFor(letter));
+    }
+
+    [Fact]
     public void Point_value_converts_points_to_money()
     {
         var s = LoyaltySettings.CreateDefault();

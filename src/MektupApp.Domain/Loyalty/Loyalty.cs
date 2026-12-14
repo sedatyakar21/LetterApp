@@ -251,6 +251,9 @@ public sealed class LoyaltyAccount : AggregateRoot
         return spent is null ? null : Add(PointTransactionType.Refunded, -spent.Points, letterId, note);
     }
 
+    /// <summary>Mektup için ayrılmış ve henüz iade edilmemiş puan (yoksa 0).</summary>
+    public decimal ReservedFor(Guid letterId) => OpenSpend(letterId) is { } spent ? -spent.Points : 0;
+
     /// <summary>İade edilmemiş son harcama (harcama sayısı iade sayısından fazlaysa).</summary>
     private PointTransaction? OpenSpend(Guid letterId)
     {

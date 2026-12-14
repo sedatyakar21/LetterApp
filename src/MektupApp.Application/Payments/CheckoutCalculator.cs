@@ -32,6 +32,9 @@ public sealed class CheckoutCalculator(
         var price = pricing.Calculate(letter, method, prices);
         var account = await loyaltyAccounts.GetByCustomerAsync(letter.CustomerId, ct);
         var balance = account?.Balance ?? 0;
+        // Taslaktaki mektubun yarım kalmış kart denemesinin (sayfa yenilendi, ödeme yapılmadı) ayırdığı puan
+        // yeni ödeme başlarken iade edilir; tutar hesabında da kullanılabilir sayılır.
+        if (letter.Status == LetterStatus.Draft && account is not null) balance += account.ReservedFor(letter.Id);
         var settings = await loyalty.GetSettingsAsync(ct);
 
         // Kampanya: tek kampanya, müşteriye en avantajlı olanı. Mobil ödeme farkı indirim konusu ürüne de eklenir.
