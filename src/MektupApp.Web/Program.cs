@@ -10,6 +10,9 @@ using Microsoft.AspNetCore.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Günlük log dosyaları (App_Data/logs, 30 gün); yönetim → Loglar ekranından okunur.
+MektupApp.Infrastructure.Logging.FileLoggingExtensions.AddDailyFileLogs(builder.Logging, builder.Configuration, builder.Environment.ContentRootPath);
+
 var priceList = builder.Configuration.GetSection("Pricing").Get<PriceList>() ?? new PriceList();
 
 builder.Services

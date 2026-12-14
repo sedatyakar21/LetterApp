@@ -1,0 +1,109 @@
+@using MektupApp.Application.Admin
+@model MektupApp.Web.Areas.Admin.Controllers.LogsViewModel
+@{
+    ViewData["Title"] = "Loglar";
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    string DayValue(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var levels = new (AppLogLevel Level, string Label)[]
+    {
+        (AppLogLevel.Error, "Hatalar"),
+        (AppLogLevel.Warning, "Uyarı ve hatalar"),
+        (AppLogLevel.Information, "Tümü (bilgi dahil)")
+    };
+    string Badge(AppLogLevel l) => l switch
+    {
+        AppLogLevel.Critical or AppLogLevel.Error => "bg-danger",
+        AppLogLevel.Warning => "bg-warning text-dark",
+        AppLogLevel.Information => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+    string LevelText(AppLogLevel l) => l switch
+    {
+        AppLogLevel.Critical => "Kritik",
+        AppLogLevel.Error => "Hata",
+        AppLogLevel.Warning => "Uyarı",
+        AppLogLevel.Information => "Bilgi",
+        _ => "Ayrıntı"
+    };
+    // "MektupApp.Infrastructure.Payments.GarantiPaymentProvider" → "GarantiPaymentProvider"
+    string Short(string category) => category[(category.LastIndexOf('.') + 1)..];
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">🧾 Loglar</h1>
+    <form method="get" class="d-flex flex-wrap gap-2" role="search">
+        <select name="day" class="form-select form-select-sm w-auto" aria-label="Gün" onchange="this.form.submit()">
+            @if (!Model.Days.Contains(Model.Day))
+            {
+                <option value="@DayValue(Model.Day)" selected>@Model.Day.ToString("d MMMM yyyy", tr) (kayıt yok)</option>
+            }
+            @foreach (var d in Model.Days)
+            {
+                <option value="@DayValue(d)" selected="@(d == Model.Day)">@d.ToString("d MMMM yyyy, dddd", tr)</option>
+            }
+        </select>
+        <select name="level" class="form-select form-select-sm w-auto" aria-label="Seviye" onchange="this.form.submit()">
+            @foreach (var (level, label) in levels)
+            {
+                <option value="@level" selected="@(level == Model.Level)">@label</option>
+            }
+        </select>
+        <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" style="min-width:220px"
+               placeholder="Mesajda ara (ör. sipariş no, Garanti)" aria-label="Loglarda ara" />
+        <button class="btn btn-sm btn-primary" type="submit">Ara</button>
+    </form>
+</div>
+
+<p class="small text-muted">
+    Loglar her gün ayrı dosyaya yazılır ve 30 gün saklanır. En yeni kayıt üstte.
+    @if (Model.Page.Truncated)
+    {
+        <span>Uyan @Model.Page.TotalMatches kaydın en yeni @Model.Page.Entries.Count tanesi gösteriliyor; daraltmak için arama yapın.</span>
+    }
+    else
+    {
+        <span>@Model.Page.TotalMatches kayıt.</span>
+    }
+</p>
+
+<div class="admin-card overflow-hidden">
+    @if (Model.Page.Entries.Count == 0)
+    {
+        <div class="p-4 text-center text-muted">Bu gün için seçilen seviyede kayıt yok. 🎉</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-admin table-sm align-top mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:1%">Saat</th>
+                        <th style="width:1%">Seviye</th>
+                        <th style="width:1%">Kaynak</th>
+                        <th>Mesaj</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Model.Page.Entries)
+                    {
+                        <tr>
+                            <td class="text-nowrap small font-monospace">@TurkeyTime.FromUtc(e.Time.UtcDateTime).ToString("HH:mm:ss")</td>
+                            <td><span class="badge @Badge(e.Level)">@LevelText(e.Level)</span></td>
+                            <td class="small text-nowrap" title="@e.Category">@Short(e.Category)</td>
+                            <td class="small" style="overflow-wrap:anywhere">
+                                <div style="white-space:pre-wrap">@e.Message</div>
+                                @if (e.Exception is not null)
+                                {
+                                    <details class="mt-1">
+                                        <summary class="text-danger">Hata ayrıntısı</summary>
+                                        <pre class="small mb-0 mt-1 p-2 bg-light border rounded" style="white-space:pre-wrap">@e.Exception</pre>
+                                    </details>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
