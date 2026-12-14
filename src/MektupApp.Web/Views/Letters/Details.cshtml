@@ -263,12 +263,7 @@
             </div>
 
             <div class="letter-detail-actions">
-                @if (Model.CanCancel && !Model.IsEditable)
-                {
-                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Mektubu iptal etmek istediğinize emin misiniz? Ücret iade edilecektir.')">
-                        <button class="btn btn-outline-danger btn-sm" type="submit">Siparişi İptal Et</button>
-                    </form>
-                }
+                @* Ödemesi alınmış siparişi müşteri iptal edemez; iptali yalnızca yönetici yapar. *@
                 @if (Model.CanDelete)
                 {
                     <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Bu mektup silinecek. Emin misiniz?')">

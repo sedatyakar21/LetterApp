@@ -90,7 +90,10 @@ public sealed class Letter : AggregateRoot
     public int PageCount => LetterPages.Count(Content, Style.Font, Style.Size);
     public bool IsEditable => Status == LetterStatus.Draft;
     public bool CanChangeAddress => Status is LetterStatus.Draft or LetterStatus.Paid or LetterStatus.InProduction;
+    /// <summary>Yönetici iptali: taslak veya ödenmiş (henüz basıma alınmamış) mektup.</summary>
     public bool CanCancel => Status is LetterStatus.Draft or LetterStatus.Paid;
+    /// <summary>Müşteri ödemesi alınmış siparişi kendisi iptal edemez; yalnızca yönetici iptal eder (ücret iadesiyle).</summary>
+    public bool CanCustomerCancel => Status == LetterStatus.Draft;
     public bool CanDelete => Status is LetterStatus.Draft or LetterStatus.Delivered or LetterStatus.Cancelled;
 
     // ---------- Oluşturma ----------

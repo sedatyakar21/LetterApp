@@ -499,7 +499,8 @@ public sealed class MobileLettersController(
             l.Carrier, l.CarrierLastMovement, l.CarrierLastMovementAt,
             l.Photos.Select(ph => new PhotoApiDto(ph.Id, ph.OriginalFileName, $"/api/mobile/letters/{l.Id}/photos/{ph.Id}")).ToList(),
             l.History.Select(ApiMapping.ToApi).ToList(),
-            l.IsEditable, l.CanCancel, l.CanDelete, l.CanChangeAddress,
+            // Ödemesi alınmış siparişi müşteri iptal edemez: uygulamada iptal düğmesi gösterilmez.
+            l.IsEditable, l.CanCustomerCancel, l.CanDelete, l.CanChangeAddress,
             l.PointsUsed, l.PointsDiscount, l.PointsToEarn, l.CampaignTitle, l.CampaignDiscount, l.CreatedAt,
             l.Status == LetterStatus.Delivered && review is null, review, pending,
             l.RecipientFatherName, l.RecipientWard, l.RecipientNote,

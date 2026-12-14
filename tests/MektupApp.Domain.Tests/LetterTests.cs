@@ -88,6 +88,20 @@ public class LetterTests
         Assert.Equal(paidAt, letter.LastEditedAt);
     }
 
+    [Fact]
+    public void Paid_letter_can_be_cancelled_only_by_admin()
+    {
+        var letter = NewDraft();
+        Assert.True(letter.CanCustomerCancel);
+
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        Assert.False(letter.CanCustomerCancel); // müşteri iptal edemez
+        Assert.True(letter.CanCancel);          // yönetici iptal edebilir
+
+        letter.Cancel("Müşteri telefonla istedi.");
+        Assert.Equal(LetterStatus.Cancelled, letter.Status);
+    }
+
     private static Letter NewDraft(string content = "Merhaba 😊")
     {
         var letter = Letter.CreateDraft(Guid.NewGuid(), "Ali Veli", Address,

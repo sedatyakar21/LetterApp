@@ -271,6 +271,9 @@ public sealed class LetterService(
     public async Task CancelAsync(Guid letterId, Guid customerId, CancellationToken ct = default)
     {
         var letter = await LoadOwnedAsync(letterId, customerId, ct);
+        // Ödemesi alınmış sipariş yalnızca yönetimden iptal edilir (eski mobil sürümler düğmeyi hâlâ gösterebilir).
+        if (!letter.CanCustomerCancel)
+            throw new AppException("Ödemesi alınmış siparişinizi iptal etmek için lütfen bizimle iletişime geçin.");
         letter.Cancel("Müşteri tarafından iptal edildi.");
         await unitOfWork.SaveChangesAsync(ct);
     }
