@@ -132,6 +132,13 @@ public sealed class PaymentService(
             throw new AppException($"\"{quote.CouponCode}\" kupon kodu geçerli değil veya bu sipariş için kullanılamıyor.");
         var (referrerId, referralPoints) = await ReferralRewardAsync(customer, quote.AmountToPay, ct);
 
+        // Boştaki bakiye yetmiyorsa puan, başka taslakta yarım kalmış denemeden alınır (müşteri ödemeden başka
+        // mektuba geçti): o deneme kapanır, puanı iade edilir. Kapanan denemeden sonradan para gelirse otomatik iade edilir.
+        if (quote.PointsUsed > 0 && account is not null && quote.PointsUsed > account.Balance)
+            foreach (var (attempt, other) in await checkout.OtherPointAttemptsAsync(letter, ct))
+                await CloseUnpaidAsync(attempt, other, p => p.Expire("Başka bir mektubun ödemesine geçildi."),
+                    "Başka bir mektubun ödemesine geçildi; ayrılan puan serbest bırakıldı.", ct);
+
         // Kampanya indirimiyle tutar 0'a inerse de ödeme formu açılmaz.
         var pointsOnly = quote.AmountToPay == 0;
         var bankTransfer = !pointsOnly && cmd.Method == PaymentMethod.BankTransfer;

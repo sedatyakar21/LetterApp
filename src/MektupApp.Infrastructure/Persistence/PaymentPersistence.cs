@@ -109,6 +109,11 @@ internal sealed class PaymentRepository(AppDbContext db) : IPaymentRepository
             .Where(p => p.LetterId == letterId && p.Status == PaymentStatus.Pending && p.Provider != BankTransferSettings.ProviderName)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Payment>> ListPendingCardAttemptsForCustomerAsync(Guid customerId, CancellationToken ct = default) =>
+        await db.Set<Payment>()
+            .Where(p => p.CustomerId == customerId && p.Status == PaymentStatus.Pending && p.Provider != BankTransferSettings.ProviderName)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<Payment>> ListPendingOlderThanAsync(DateTime createdBefore, int maxCount, CancellationToken ct = default) =>
         await db.Set<Payment>()
             .Where(p => p.Status == PaymentStatus.Pending && p.CreatedAt < createdBefore && p.Provider != BankTransferSettings.ProviderName)

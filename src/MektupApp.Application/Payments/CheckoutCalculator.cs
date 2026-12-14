@@ -22,8 +22,28 @@ public sealed class CheckoutCalculator(
     ICampaignRepository campaigns,
     MektupApp.Domain.Customers.ICustomerRepository customers,
     IPaymentProvider provider,
-    IBankTransferSettingsRepository bankTransfers)
+    IBankTransferSettingsRepository bankTransfers,
+    IPaymentRepository payments,
+    ILetterRepository letters)
 {
+    /// <summary>
+    /// Müşterinin başka taslak mektuplarında yarım kalmış, puan ayırmış kart / mobil denemeleri.
+    /// Bu mektubun ödemesi o puanı gerektirirse denemeler kapatılır ve puan buraya aktarılır
+    /// (kapanan denemeden sonradan para gelirse otomatik iade edilir).
+    /// </summary>
+    public async Task<IReadOnlyList<(Payment Attempt, Letter Letter)>> OtherPointAttemptsAsync(Letter letter, CancellationToken ct)
+    {
+        var result = new List<(Payment, Letter)>();
+        foreach (var attempt in await payments.ListPendingCardAttemptsForCustomerAsync(letter.CustomerId, ct))
+        {
+            if (attempt.LetterId == letter.Id || attempt.PointsUsed <= 0) continue;
+            // Yalnızca taslak: ödenmiş mektubun puanı serbest bırakılamaz.
+            if (await letters.GetAsync(attempt.LetterId, ct) is { Status: LetterStatus.Draft } other)
+                result.Add((attempt, other));
+        }
+        return result;
+    }
+
     public async Task<(QuoteDto Quote, LoyaltyAccount? Account)> CalculateAsync(
         Letter letter, PaymentMethod method, bool usePoints, CancellationToken ct, string? couponCode = null,
         CheckoutChannel channel = CheckoutChannel.Web)
@@ -34,7 +54,13 @@ public sealed class CheckoutCalculator(
         var balance = account?.Balance ?? 0;
         // Taslaktaki mektubun yarım kalmış kart denemesinin (sayfa yenilendi, ödeme yapılmadı) ayırdığı puan
         // yeni ödeme başlarken iade edilir; tutar hesabında da kullanılabilir sayılır.
-        if (letter.Status == LetterStatus.Draft && account is not null) balance += account.ReservedFor(letter.Id);
+        if (letter.Status == LetterStatus.Draft && account is not null)
+        {
+            balance += account.ReservedFor(letter.Id);
+            // Başka taslakta yarım kalan denemenin ayırdığı puan da (müşteri ödemeden başka mektuba geçti) kullanılabilir.
+            foreach (var id in (await OtherPointAttemptsAsync(letter, ct)).Select(o => o.Letter.Id).Distinct())
+                balance += account.ReservedFor(id);
+        }
         var settings = await loyalty.GetSettingsAsync(ct);
 
         // Kampanya: tek kampanya, müşteriye en avantajlı olanı. Mobil ödeme farkı indirim konusu ürüne de eklenir.
