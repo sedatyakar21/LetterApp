@@ -273,6 +273,13 @@ internal sealed class CustomerRepository(AppDbContext db) : ICustomerRepository
     public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) =>
         db.Customers.AnyAsync(c => c.Phone == phone && c.DeletedAt == null && c.EmailConfirmedAt != null && c.Id != exceptCustomerId, ct);
 
+    public async Task<IReadOnlyList<Customer>> ListByPhoneAsync(PhoneNumber phone, CancellationToken ct = default) =>
+        await db.Customers
+            .Where(c => c.Phone == phone && c.DeletedAt == null)
+            .OrderBy(c => c.EmailConfirmedAt == null).ThenByDescending(c => c.CreatedAt)
+            .Take(5)
+            .ToListAsync(ct);
+
     public Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default) =>
         db.Customers.FirstOrDefaultAsync(c => c.ReferralCode == referralCode, ct);
 

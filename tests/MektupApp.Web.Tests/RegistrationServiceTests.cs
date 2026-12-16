@@ -345,6 +345,7 @@ public class RegistrationServiceTests
             Task.FromResult(Items.FirstOrDefault(c => c.GoogleSubject == googleSubject));
         public Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Email == email));
         public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Phone == phone && !c.IsDeleted && c.IsEmailConfirmed && c.Id != exceptCustomerId));
+        public Task<IReadOnlyList<Customer>> ListByPhoneAsync(PhoneNumber phone, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Customer>>(Items.Where(c => c.Phone == phone && !c.IsDeleted).OrderBy(c => !c.IsEmailConfirmed).ToList());
         public Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default) =>
             Task.FromResult(Items.FirstOrDefault(c => c.ReferralCode == referralCode));
         public Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default) => Task.FromResult(false);

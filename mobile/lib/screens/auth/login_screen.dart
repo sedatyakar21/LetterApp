@@ -50,10 +50,21 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// E-posta ("@" içerir) ya da Türkiye cep numarası (0 / +90 öneki olabilir, 5 ile başlayan 10 hane).
+  static bool _validLogin(String v) {
+    final t = v.trim();
+    if (t.contains('@')) return t.length > 3;
+    var d = t.replaceAll(RegExp(r'\D'), '');
+    if (d.startsWith('90')) d = d.substring(2);
+    if (d.startsWith('0')) d = d.substring(1);
+    return d.length == 10 && d.startsWith('5');
+  }
+
   /// Şifremi unuttum ekranı; SMS koduyla şifre değişince girilen e-posta giriş formuna geri gelir.
   Future<void> _forgotPassword() async {
     final email = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim())));
+        MaterialPageRoute(builder: (_) => ForgotPasswordScreen(
+            initialEmail: _email.text.contains('@') ? _email.text.trim() : '')));
     if (!mounted || email == null || email.isEmpty) return;
     setState(() {
       _email.text = email;
@@ -87,13 +98,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           _ErrorBox(_error!),
                           const SizedBox(height: 16),
                         ],
-                        const FieldLabel('E-posta'),
+                        const FieldLabel('E-posta veya cep telefonu'),
                         TextFormField(
                           controller: _email,
                           keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.email],
+                          autofillHints: const [AutofillHints.username, AutofillHints.email, AutofillHints.telephoneNumber],
                           textInputAction: TextInputAction.next,
-                          validator: (v) => (v ?? '').contains('@') ? null : 'Geçerli bir e-posta girin.',
+                          decoration: const InputDecoration(hintText: 'ornek@mail.com ya da 05XX XXX XX XX'),
+                          validator: (v) => _validLogin(v ?? '') ? null : 'Geçerli bir e-posta ya da cep telefonu girin.',
                         ),
                         const SizedBox(height: 16),
                         FieldLabel(

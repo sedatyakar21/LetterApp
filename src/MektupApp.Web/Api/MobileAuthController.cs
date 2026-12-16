@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace MektupApp.Web.Api;
 
+/// <param name="Email">E-posta adresi ya da kayıtlı cep telefonu (alan adı eski uygulama sürümleri için korunuyor).</param>
 public sealed record LoginRequest(string? Email, string? Password);
 
 public sealed record RegisterRequest(
@@ -56,7 +57,7 @@ public sealed class MobileAuthController(
     public async Task<IActionResult> Login(LoginRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrEmpty(req.Password))
-            throw new AppException("E-posta ve şifre zorunludur.");
+            throw new AppException("E-posta / telefon ve şifre zorunludur.");
         AuthenticatedCustomer? customer;
         try { customer = await accounts.AuthenticateAsync(req.Email, req.Password, ct); }
         catch (EmailNotConfirmedException ex)
@@ -66,7 +67,7 @@ public sealed class MobileAuthController(
             var pending = await registrations.ResumeAsync(ex.CustomerId, ct);
             return Conflict(new EmailNotConfirmedResponse("email_not_confirmed", ex.Message, ToResponse(pending)));
         }
-        return Issue(customer ?? throw new AppException("E-posta veya şifre hatalı."));
+        return Issue(customer ?? throw new AppException("E-posta / telefon veya şifre hatalı."));
     }
 
     /// <summary>

@@ -338,6 +338,11 @@ public interface ICustomerRepository
     /// Onaysız üyeler numarayı tutmaz (e-postayı yanlış yazıp başka adresle yeniden kayıt olabilsinler).
     /// </summary>
     Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default);
+    /// <summary>
+    /// Bu numarayla kayıtlı, silinmemiş üyeler (telefonla giriş için); e-postası onaylı olanlar önce, sonra en yeni kayıt.
+    /// Numara yalnızca onaylı üyeler arasında tekildir; onaysız kayıtlarda birden fazla eşleşme olabilir.
+    /// </summary>
+    Task<IReadOnlyList<Customer>> ListByPhoneAsync(PhoneNumber phone, CancellationToken ct = default);
     Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default);
     Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default);
     Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default);

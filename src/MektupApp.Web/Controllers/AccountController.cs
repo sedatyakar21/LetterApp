@@ -47,7 +47,7 @@ public class AccountController(AccountService accounts, ContactChangeService con
         }
         if (customer is null)
         {
-            ModelState.AddModelError(string.Empty, "E-posta veya şifre hatalı.");
+            ModelState.AddModelError(string.Empty, "E-posta / telefon veya şifre hatalı.");
             return View(model);
         }
 

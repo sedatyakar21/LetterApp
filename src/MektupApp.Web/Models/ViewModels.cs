@@ -43,8 +43,9 @@ public sealed class ResetPasswordViewModel
 
 public sealed class LoginViewModel
 {
-    [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta girin.")]
-    [Display(Name = "E-posta")]
+    /// <summary>E-posta adresi ya da üyelikte kayıtlı cep telefonu.</summary>
+    [Required(ErrorMessage = "E-posta veya cep telefonu zorunludur."), StringLength(200)]
+    [Display(Name = "E-posta veya cep telefonu")]
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Şifre zorunludur."), DataType(DataType.Password)]

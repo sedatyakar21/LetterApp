@@ -14,7 +14,8 @@
         <input type="hidden" asp-for="ReturnUrl" />
         <div class="mb-3">
             <label asp-for="Email" class="form-label"></label>
-            <input asp-for="Email" class="form-control" autocomplete="username" />
+            <input asp-for="Email" type="text" inputmode="email" class="form-control" autocomplete="username"
+                   placeholder="ornek@mail.com ya da 05XX XXX XX XX" />
             <span asp-validation-for="Email" class="text-danger small"></span>
         </div>
         <div class="mb-3">

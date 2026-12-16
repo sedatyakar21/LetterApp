@@ -101,13 +101,30 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         return new ReferralInfoDto(c.ReferralCode, await customers.CountReferredAsync(customerId, ct));
     }
 
-    public async Task<AuthenticatedCustomer?> AuthenticateAsync(string email, string password, CancellationToken ct = default)
+    /// <param name="login">E-posta adresi ya da üyelikte kayıtlı cep telefonu (0555 123 45 67, 5551234567, +90 ...).</param>
+    public async Task<AuthenticatedCustomer?> AuthenticateAsync(string login, string password, CancellationToken ct = default)
     {
-        Email parsed;
-        try { parsed = new Email(email); }
-        catch (Domain.Common.DomainException) { return null; }
+        login = (login ?? "").Trim();
+        Customer? customer;
+        if (login.Contains('@'))
+        {
+            Email parsed;
+            try { parsed = new Email(login); }
+            catch (Domain.Common.DomainException) { return null; }
+            customer = await customers.GetByEmailAsync(parsed, ct);
+        }
+        else
+        {
+            PhoneNumber phone;
+            try { phone = new PhoneNumber(login); }
+            catch (Domain.Common.DomainException) { return null; }
+            // Numara onaylı üyeler arasında tekildir; onaysız kayıtlar da olabileceğinden şifresi tutan ilk üyelik seçilir.
+            var matches = await customers.ListByPhoneAsync(phone, ct);
+            customer = matches.FirstOrDefault(c => c.HasPassword && hasher.Verify(c.PasswordHash, password))
+                ?? (matches.Count > 0 && matches.All(c => !c.HasPassword) ? matches[0] : null);
+            if (customer is null) return null;
+        }
 
-        var customer = await customers.GetByEmailAsync(parsed, ct);
         if (customer is { HasPassword: false })
             throw new AppException("Bu hesap Google ile oluşturuldu. Lütfen \"Google ile devam et\" butonunu kullanın.");
         if (customer is null || !hasher.Verify(customer.PasswordHash, password)) return null;

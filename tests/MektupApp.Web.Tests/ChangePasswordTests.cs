@@ -61,6 +61,33 @@ public class ChangePasswordTests
         Assert.Equal("google-sub-1", _google.GoogleSubject); // Google bağlantısı sürer
     }
 
+    [Theory]
+    [InlineData("05551234567")]
+    [InlineData("0555 123 45 67")]
+    [InlineData("5551234567")]
+    [InlineData("+90 555 123 45 67")]
+    [InlineData(" ALI@example.com ")]
+    public async Task Signs_in_with_email_or_registered_phone(string login)
+    {
+        var auth = await Service().AuthenticateAsync(login, "sifre123");
+        Assert.Equal(_ali.Id, auth?.Id);
+    }
+
+    [Theory]
+    [InlineData("05551234567", "yanlis")]
+    [InlineData("05550000000", "sifre123")]
+    [InlineData("12345", "sifre123")]
+    [InlineData("", "sifre123")]
+    public async Task Phone_sign_in_fails_for_wrong_password_or_unknown_number(string login, string password) =>
+        Assert.Null(await Service().AuthenticateAsync(login, password));
+
+    [Fact]
+    public async Task Phone_sign_in_on_google_only_account_points_to_google_button()
+    {
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().AuthenticateAsync("05559876543", "herhangi"));
+        Assert.Contains("Google", ex.Message);
+    }
+
     private sealed class Customers : ICustomerRepository
     {
         public readonly List<Customer> Items = [];
@@ -69,6 +96,8 @@ public class ChangePasswordTests
         public Task<Customer?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken ct = default) => Task.FromResult(Items.FirstOrDefault(c => c.GoogleSubject == googleSubject));
         public Task<bool> EmailExistsAsync(Email email, CancellationToken ct = default) => Task.FromResult(Items.Any(c => c.Email == email));
         public Task<bool> PhoneExistsAsync(PhoneNumber phone, Guid? exceptCustomerId = null, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<Customer>> ListByPhoneAsync(PhoneNumber phone, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Customer>>(Items.Where(c => c.Phone == phone && !c.IsDeleted).OrderBy(c => !c.IsEmailConfirmed).ToList());
         public Task<Customer?> GetByReferralCodeAsync(string referralCode, CancellationToken ct = default) => Task.FromResult<Customer?>(null);
         public Task<bool> ReferralCodeExistsAsync(string referralCode, CancellationToken ct = default) => Task.FromResult(false);
         public Task<int> CountReferredAsync(Guid referrerId, CancellationToken ct = default) => Task.FromResult(0);
