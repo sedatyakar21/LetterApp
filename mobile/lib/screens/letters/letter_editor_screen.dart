@@ -882,13 +882,18 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     }
   }
 
+  /// Baskı kalitesi için: 12 MP telefon fotoğrafı (4032 px) küçültülmez; daha büyükler 4032 px'e iner.
+  /// HEIC gibi biçimler JPEG'e çevrilir. Sunucu sınırı (15 MB) buna göre ayarlı.
+  static const double _photoMaxSide = 4032;
+  static const int _photoQuality = 95;
+
   Future<void> _addPhoto(ImageSource source) async {
     final settings = AppScope.read(context).settings!;
     if (_photos.length >= settings.maxPhotos) {
       showMessage(context, 'En fazla ${settings.maxPhotos} fotoğraf eklenebilir.', error: true);
       return;
     }
-    final file = await ImagePicker().pickImage(source: source, maxWidth: 2400, maxHeight: 2400, imageQuality: 85);
+    final file = await ImagePicker().pickImage(source: source, maxWidth: _photoMaxSide, maxHeight: _photoMaxSide, imageQuality: _photoQuality);
     if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;

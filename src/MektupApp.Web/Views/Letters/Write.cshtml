@@ -183,7 +183,7 @@
                                     <div class="col-lg-6">
                                         <div class="attach-panel h-100">
                                             <div class="attach-panel-title">📷 Fotoğraf Ekle</div>
-                                            <div class="attach-panel-sub">Her biri +@prices.Photo.ToString("N2") ₺@PriceText.Vat(prices) · en fazla @Letter.MaxPhotos · JPG, PNG, WEBP, 5 MB</div>
+                                            <div class="attach-panel-sub">Her biri +@prices.Photo.ToString("N2") ₺@PriceText.Vat(prices) · en fazla @Letter.MaxPhotos · JPG, PNG, WEBP, @(MektupApp.Application.Letters.LetterService.MaxPhotoBytes / (1024 * 1024)) MB</div>
                                             @* Metin / evrak görselleri fotoğraf kağıdına değil A4'e basılmalı. *@
                                             <div class="small text-warning-emphasis bg-warning-subtle border border-warning-subtle rounded px-2 py-1 mb-2" role="note">
                                                 ⚠️ Galerinizden eklediğiniz görsel bir metin, evrak, dilekçe vb. ise lütfen bu görseli <strong>"Belge Ekle"</strong> alanından yükleyiniz.

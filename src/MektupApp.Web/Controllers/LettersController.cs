@@ -105,7 +105,8 @@ public class LettersController(LetterService letters, AccountService accounts, P
     }
 
     [HttpPost("mektup/{id:guid}/fotograf")]
-    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestSizeLimit(LetterService.MaxPhotoRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LetterService.MaxPhotoRequestBytes)]
     public async Task<IActionResult> AddPhoto(Guid id, IFormFile? photo, CancellationToken ct)
     {
         if (photo is null) return Fail("Lütfen bir fotoğraf seçin.");

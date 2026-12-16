@@ -275,7 +275,8 @@ public sealed class MobileLettersController(
     // ---------------- Fotoğraflar ----------------
 
     [HttpPost("{id:guid}/photos")]
-    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestSizeLimit(LetterService.MaxPhotoRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LetterService.MaxPhotoRequestBytes)]
     public async Task<LetterApiDto> AddPhoto(Guid id, IFormFile? photo, CancellationToken ct)
     {
         if (photo is null) throw new AppException("Lütfen bir fotoğraf seçin.");

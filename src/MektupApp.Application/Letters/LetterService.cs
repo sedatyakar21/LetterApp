@@ -21,7 +21,10 @@ public sealed class LetterService(
     IPricingSettingsRepository pricing)
 {
     private static readonly HashSet<string> AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
-    public const long MaxPhotoBytes = 5 * 1024 * 1024;
+    /// <summary>Telefonun tam çözünürlüklü fotoğrafı (12–24 MP, yüksek kalite JPEG) sığsın diye 15 MB.</summary>
+    public const long MaxPhotoBytes = 15 * 1024 * 1024;
+    /// <summary>Fotoğraf yükleme isteğinin üst sınırı (dosya + form alanları).</summary>
+    public const long MaxPhotoRequestBytes = MaxPhotoBytes + 1024 * 1024;
     public const long MaxDocumentBytes = 10 * 1024 * 1024;
     public static readonly IReadOnlyList<string> AllowedDocumentExtensions = [".pdf", ".jpg", ".jpeg", ".png"];
     /// <summary>Alıcısı henüz girilmemiş taslağın listede görünen adı.</summary>
@@ -150,7 +153,7 @@ public sealed class LetterService(
         if (!AllowedPhotoExtensions.Contains(ext))
             throw new AppException("Sadece JPG, PNG veya WEBP fotoğraf yükleyebilirsiniz.");
         if (length is <= 0 or > MaxPhotoBytes)
-            throw new AppException("Fotoğraf boyutu en fazla 5 MB olabilir.");
+            throw new AppException($"Fotoğraf boyutu en fazla {MaxPhotoBytes / (1024 * 1024)} MB olabilir.");
 
         var letter = await LoadOwnedAsync(letterId, customerId, ct);
         if (letter.Photos.Count >= Letter.MaxPhotos)
