@@ -110,6 +110,12 @@ class BiMektupApi {
     return j == null ? null : LetterDraft.fromPrefill(j as Map<String, dynamic>);
   }
 
+  /// Fotoğraf eklerken gösterilen "X al Y öde" kampanyası; yoksa null.
+  Future<PhotoBundleOffer?> photoBundle() async {
+    final j = await client.get('/api/mobile/letters/photo-bundle');
+    return j == null ? null : PhotoBundleOffer.fromJson(j as Map<String, dynamic>);
+  }
+
   Future<Letter> letter(String id) async => Letter.fromJson(await client.get('/api/mobile/letters/$id'));
 
   Future<Letter> saveLetter(String? id, LetterDraft draft) async => Letter.fromJson(id == null

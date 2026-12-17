@@ -56,6 +56,8 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
   late List<LetterDocument> _documents = widget.letter?.documents ?? const [];
   bool _attachBusy = false;
   bool _dirty = false;
+  /// Fotoğraf eklerken gösterilen "X al Y öde" kampanyası (yoksa null; yüklenemezse sessizce gösterilmez).
+  PhotoBundleOffer? _photoBundle;
 
   /// Kontrol → Ödeme penceresinde işaretlenen sipariş onayları ve hangi alıcı türü için işaretlendikleri
   /// (tür değişirse sorulacak maddeler de değişir; yeniden sorulur).
@@ -87,6 +89,40 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     _senderAddress.addListener(_markDirty);
     _content.addListener(() => setState(() {})); // sayfa sayısı ve önizleme
     if (l == null) WidgetsBinding.instance.addPostFrameCallback((_) => _applyPrefill());
+    AppScope.read(context).api.photoBundle().then((b) {
+      if (mounted && b != null) setState(() => _photoBundle = b);
+    }).catchError((_) {});
+  }
+
+  /// "Fotoğraf: X al, Y öde" kutusu: kaç hediye kazanıldığı / kaç fotoğraf kaldığı. Hediye kazanılınca yeşile döner.
+  Widget _photoBundleBox(PhotoBundleOffer b, int maxPhotos) {
+    final earned = b.freeFor(_photos.length) > 0;
+    final accent = earned ? const Color(0xFF1F7A3D) : Brand.navy;
+    final note = TextStyle(color: Brand.muted, fontSize: 12);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: earned ? const Color(0xFFEEF8F1) : Brand.navy.withValues(alpha: 0.06),
+          border: Border.all(color: earned ? const Color(0xFF6FBF87) : Brand.navy.withValues(alpha: 0.45)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('🎁 Kampanya: ${b.headline}!', style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 2),
+          Text(b.progressText(_photos.length, maxPhotos), style: const TextStyle(fontSize: 13.5)),
+          if (b.couponCode != null) ...[
+            const SizedBox(height: 2),
+            Text('Ödeme adımında ${b.couponCode} kodunu girmeyi unutmayın.', style: note),
+          ],
+          if (b.minOrderAmount != null) ...[
+            const SizedBox(height: 2),
+            Text('En az ${money(b.minOrderAmount!)} tutarındaki siparişlerde geçerlidir.', style: note),
+          ],
+        ]),
+      ),
+    );
   }
 
   /// Yeni mektupta cezaevi / asker seçiliyken o türdeki son mektubun alıcı ve gönderen bilgilerini yazar.
@@ -990,6 +1026,10 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         _attachNote('⚠️ Galerinizden eklediğiniz görsel bir metin, evrak, dilekçe vb. ise lütfen "Belgeler" bölümünden yükleyin.',
             const Color(0x1FF2B705), const Color(0x66F2B705)),
         const SizedBox(height: 8),
+        if (_photoBundle case final b?) ...[
+          _photoBundleBox(b, s.maxPhotos),
+          const SizedBox(height: 8),
+        ],
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (i, ph) in _photos.indexed)
             Stack(children: [

@@ -5,8 +5,11 @@
 @inject MektupApp.Application.Letters.OrderConfirmationService OrderConfirmations
 @inject MektupApp.Application.Seo.SeoService SiteSettings
 @inject MektupApp.Application.Pricing.PricingService Pricing
+@inject MektupApp.Application.Campaigns.CampaignService Campaigns
 @{
     var calendar = await Pricing.GetCalendarAsync();
+    // "Fotoğraf: X al, Y öde" kampanyası varsa fotoğraf ekleme kutusunda duyurulur (sayaç letter-editor.js'te).
+    var photoBundle = await Campaigns.GetPhotoBundleOfferAsync(User.ViewerId());
     ViewData["Title"] = Model.Id is null ? "Mektup Yaz" : "Mektubu Düzenle";
     var prices = (PriceList)ViewBag.Prices;
     // Aktif kartpostallar; mektupta seçili olup sonradan pasife alınanlar da gösterilir (seçim kaybolmasın).
@@ -188,6 +191,32 @@
                                             <div class="small text-warning-emphasis bg-warning-subtle border border-warning-subtle rounded px-2 py-1 mb-2" role="note">
                                                 ⚠️ Galerinizden eklediğiniz görsel bir metin, evrak, dilekçe vb. ise lütfen bu görseli <strong>"Belge Ekle"</strong> alanından yükleyiniz.
                                             </div>
+                                            @if (photoBundle is { } bundle)
+                                            {
+                                                <div class="photo-bundle" id="photoBundle" role="status" aria-live="polite"
+                                                     data-buy="@bundle.Buy" data-pay="@bundle.Pay" data-max="@Letter.MaxPhotos">
+                                                    <div class="photo-bundle-title">
+                                                        🎁 Kampanya: @bundle.Headline!
+                                                        @if (!bundle.IsPrivate)
+                                                        {
+                                                            <a asp-controller="Campaigns" asp-action="Detail" asp-route-slug="@bundle.Slug" target="_blank" rel="noopener" class="photo-bundle-link">Detay</a>
+                                                        }
+                                                    </div>
+                                                    <div class="photo-bundle-text" data-bundle-text></div>
+                                                    @if (bundle.CouponCode is not null)
+                                                    {
+                                                        <div class="photo-bundle-note">Ödeme adımında <strong>@bundle.CouponCode</strong> kodunu girmeyi unutmayın.</div>
+                                                    }
+                                                    @if (bundle.MobileAppOnly)
+                                                    {
+                                                        <div class="photo-bundle-note">📱 İndirim mobil uygulamadan yapılan ödemelerde geçerlidir.</div>
+                                                    }
+                                                    @if (bundle.MinOrderAmount is { } min)
+                                                    {
+                                                        <div class="photo-bundle-note">En az @min.ToString("N2") ₺ tutarındaki siparişlerde geçerlidir.</div>
+                                                    }
+                                                </div>
+                                            }
                                             <div class="attach-list" id="photoList" aria-live="polite" data-gallery>
                                                 @foreach (var p in Model.Photos)
                                                 {

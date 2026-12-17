@@ -70,7 +70,10 @@ public sealed class CheckoutCalculator(
             price.Total.Amount,
             letter.Scent is not null ? prices.Scent * surcharge : 0,
             // "Ücretsiz kartpostal" kampanyası bir kartpostalın ücretini düşer (birden fazla seçilse de).
-            letter.Postcards.Count > 0 ? prices.Postcard * surcharge : 0);
+            letter.Postcards.Count > 0 ? prices.Postcard * surcharge : 0,
+            // "Fotoğraf: X al, Y öde" kampanyası fotoğraf başı ücretin katları kadar düşer.
+            prices.Photo * surcharge,
+            letter.Photos.Count);
         var today = TurkeyCalendar.Today;
         var current = await campaigns.ListCurrentAsync(today, ct);
         // Müşteri bilgisi yalnızca hedef kitlesi / kullanım sınırı olan kampanyalar varsa okunur.

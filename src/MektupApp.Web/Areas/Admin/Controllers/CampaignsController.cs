@@ -46,6 +46,12 @@ public sealed class CampaignForm
      Display(Name = "En düşük sepet tutarı (₺)")]
     public decimal? MinOrderAmount { get; set; }
 
+    [Range(2, MektupApp.Domain.Letters.Letter.MaxPhotos, ErrorMessage = "Alınacak fotoğraf sayısı 2 ile 30 arasında olmalıdır."), Display(Name = "Alınan fotoğraf (X)")]
+    public int? PhotoBuyQuantity { get; set; }
+
+    [Range(1, MektupApp.Domain.Letters.Letter.MaxPhotos, ErrorMessage = "Ödenecek fotoğraf sayısı en az 1 olmalıdır."), Display(Name = "Ödenen fotoğraf (Y)")]
+    public int? PhotoPayQuantity { get; set; }
+
     [Display(Name = "Kimlere uygulanır")]
     public CampaignAudience Audience { get; set; }
 
@@ -74,7 +80,8 @@ public sealed class CampaignForm
     public SaveCampaignCommand ToCommand() =>
         new(Title, Slug, Summary, DescriptionMarkdown, BadgeText, CouponCode, StartDate, EndDate,
             DiscountType, DiscountValue, MinOrderAmount, Audience, AudienceDays, UsageLimitPerCustomer, SortOrder,
-            Audience == CampaignAudience.SpecificCustomer ? TargetCustomerId : null, MobileAppOnly);
+            Audience == CampaignAudience.SpecificCustomer ? TargetCustomerId : null, MobileAppOnly,
+            PhotoBuyQuantity, PhotoPayQuantity);
 }
 
 /// <summary>Kampanya yönetimi: duyuru ve ödeme ekranında uygulanan indirim kuralı.</summary>
@@ -129,7 +136,8 @@ public class CampaignsController(CampaignService campaigns) : AdminControllerBas
             IsPublished = c.IsPublished, HasCover = c.HasCover, Phase = c.Phase,
             DiscountType = c.DiscountType, DiscountValue = c.DiscountValue, MinOrderAmount = c.MinOrderAmount,
             Audience = c.Audience, AudienceDays = c.AudienceDays, UsageLimitPerCustomer = c.UsageLimitPerCustomer,
-            SortOrder = c.SortOrder, TargetCustomerId = c.TargetCustomerId, MobileAppOnly = c.MobileAppOnly
+            SortOrder = c.SortOrder, TargetCustomerId = c.TargetCustomerId, MobileAppOnly = c.MobileAppOnly,
+            PhotoBuyQuantity = c.PhotoBuyQuantity, PhotoPayQuantity = c.PhotoPayQuantity
         }, ct));
     }
 

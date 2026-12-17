@@ -19,7 +19,9 @@ public enum CampaignDiscountType
     [Display(Name = "Yüzde indirim")] Percentage = 1,
     [Display(Name = "Sabit tutar indirim (₺)")] FixedAmount = 2,
     [Display(Name = "Ücretsiz koku")] FreeScent = 3,
-    [Display(Name = "Ücretsiz kartpostal")] FreePostcard = 4
+    [Display(Name = "Ücretsiz kartpostal")] FreePostcard = 4,
+    /// <summary>Fotoğraf: X al, Y öde (ör. 5 yükle 4 öde = 1 hediye). Her X fotoğrafta (X − Y) fotoğrafın ücreti düşülür.</summary>
+    [Display(Name = "Fotoğraf: X yükle, Y öde (hediye)")] PhotoBundle = 5
 }
 
 /// <summary>Kampanyadan kimlerin yararlanabileceği.</summary>
@@ -49,7 +51,9 @@ public sealed record CampaignCustomer(Guid CustomerId, DateOnly MemberSince, Dat
 /// <param name="Total">Fiyat listesine göre toplam tutar.</param>
 /// <param name="ScentAmount">Sepetteki koku ücreti (koku seçilmediyse 0).</param>
 /// <param name="PostcardAmount">Bir kartpostalın ücreti (kartpostal yoksa 0); "ücretsiz kartpostal" bu kadar indirim yapar.</param>
-public sealed record CampaignCart(decimal Total, decimal ScentAmount, decimal PostcardAmount);
+/// <param name="PhotoAmount">Bir fotoğrafın ücreti (fotoğraf yoksa 0); "X al Y öde" bunun katları kadar indirim yapar.</param>
+/// <param name="PhotoCount">Sepetteki fotoğraf sayısı.</param>
+public sealed record CampaignCart(decimal Total, decimal ScentAmount, decimal PostcardAmount, decimal PhotoAmount = 0, int PhotoCount = 0);
 
 /// <summary>
 /// Kampanya (aggregate root). İndirim türü "Sadece duyuru" ise fiyatı etkilemez; aksi halde ödeme ekranında uygulanır.
@@ -80,6 +84,10 @@ public sealed class Campaign : AggregateRoot
     public decimal DiscountValue { get; private set; }
     /// <summary>İndirimin geçerli olması için gereken en düşük sepet tutarı (yoksa null).</summary>
     public decimal? MinOrderAmount { get; private set; }
+    /// <summary>"Fotoğraf: X al, Y öde" kampanyasında X (diğer türlerde null).</summary>
+    public int? PhotoBuyQuantity { get; private set; }
+    /// <summary>"Fotoğraf: X al, Y öde" kampanyasında Y (diğer türlerde null).</summary>
+    public int? PhotoPayQuantity { get; private set; }
     public CampaignAudience Audience { get; private set; }
     /// <summary>Yeni üyeler: üyelikten sonraki gün sayısı. Doğum günü: doğum gününden önce ve sonra kaç gün geçerli.</summary>
     public int? AudienceDays { get; private set; }
@@ -145,7 +153,9 @@ public sealed class Campaign : AggregateRoot
         Touch();
     }
 
-    public void SetDiscount(CampaignDiscountType type, decimal value, decimal? minOrderAmount)
+    /// <param name="photoBuy">"Fotoğraf: X al, Y öde" için X (2 – bir mektuptaki en fazla fotoğraf).</param>
+    /// <param name="photoPay">"Fotoğraf: X al, Y öde" için Y (1 – X−1).</param>
+    public void SetDiscount(CampaignDiscountType type, decimal value, decimal? minOrderAmount, int? photoBuy = null, int? photoPay = null)
     {
         if (!Enum.IsDefined(type)) throw new DomainException("Geçersiz indirim türü.");
         switch (type)
@@ -154,9 +164,15 @@ public sealed class Campaign : AggregateRoot
                 throw new DomainException("İndirim yüzdesi 0'dan büyük, en fazla 100 olmalıdır.");
             case CampaignDiscountType.FixedAmount when value <= 0:
                 throw new DomainException("İndirim tutarı 0'dan büyük olmalıdır.");
+            case CampaignDiscountType.PhotoBundle when photoBuy is not { } buy || buy < 2 || buy > Letters.Letter.MaxPhotos:
+                throw new DomainException($"Alınacak fotoğraf sayısı 2 ile {Letters.Letter.MaxPhotos} arasında olmalıdır.");
+            case CampaignDiscountType.PhotoBundle when photoPay is not { } pay || pay < 1 || pay >= photoBuy:
+                throw new DomainException("Ödenecek fotoğraf sayısı en az 1, alınacak sayıdan az olmalıdır (ör. 5 yükle 4 öde = 1 hediye).");
         }
         if (minOrderAmount < 0) throw new DomainException("En düşük sepet tutarı negatif olamaz.");
 
+        PhotoBuyQuantity = type == CampaignDiscountType.PhotoBundle ? photoBuy : null;
+        PhotoPayQuantity = type == CampaignDiscountType.PhotoBundle ? photoPay : null;
         DiscountType = type;
         DiscountValue = type is CampaignDiscountType.Percentage or CampaignDiscountType.FixedAmount ? decimal.Round(value, 2) : 0;
         MinOrderAmount = type == CampaignDiscountType.None || minOrderAmount is null or 0 ? null : decimal.Round(minOrderAmount.Value, 2);
@@ -255,6 +271,9 @@ public sealed class Campaign : AggregateRoot
             CampaignDiscountType.FixedAmount => DiscountValue,
             CampaignDiscountType.FreeScent => cart.ScentAmount,
             CampaignDiscountType.FreePostcard => cart.PostcardAmount,
+            // 5 al 4 öde: her 5 fotoğrafta 1 fotoğraf ücreti (10 fotoğrafta 2); 5'ten azsa indirim yok.
+            CampaignDiscountType.PhotoBundle when PhotoBuyQuantity is { } buy and > 0 && PhotoPayQuantity is { } pay =>
+                cart.PhotoCount / buy * (buy - pay) * cart.PhotoAmount,
             _ => 0
         };
         return decimal.Round(Math.Min(discount, cart.Total), 2, MidpointRounding.AwayFromZero);

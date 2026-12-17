@@ -67,6 +67,61 @@ public class CampaignTests
         Assert.Equal(0m, Discounted(CampaignDiscountType.None, 0).DiscountFor(Cart, Nov10));
     }
 
+    private static Campaign PhotoBundle(int buy, int pay)
+    {
+        var c = Campaign.Create("5 al 4 öde", "Özet", "", Nov10, Nov10.AddDays(10));
+        c.SetDiscount(CampaignDiscountType.PhotoBundle, 0, null, buy, pay);
+        c.Publish();
+        return c;
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(4, 0)]     // 5'ten az: indirim yok
+    [InlineData(5, 30)]    // 5 al 4 öde: 1 fotoğraf bedava
+    [InlineData(9, 30)]
+    [InlineData(10, 60)]   // 10 fotoğrafta 2 bedava
+    [InlineData(14, 60)]
+    [InlineData(15, 90)]
+    public void Photo_bundle_gives_one_free_photo_per_five(int photos, decimal expected)
+    {
+        var cart = new CampaignCart(Total: 1000m, ScentAmount: 0, PostcardAmount: 0, PhotoAmount: 30m, PhotoCount: photos);
+        Assert.Equal(expected, PhotoBundle(5, 4).DiscountFor(cart, Nov10));
+    }
+
+    [Fact]
+    public void Photo_bundle_with_more_free_photos_and_cap()
+    {
+        // 3 al 1 öde: her 3 fotoğrafta 2 bedava; indirim sepet tutarını aşmaz.
+        Assert.Equal(120m, PhotoBundle(3, 1).DiscountFor(new CampaignCart(1000m, 0, 0, 30m, 6), Nov10));
+        Assert.Equal(100m, PhotoBundle(3, 1).DiscountFor(new CampaignCart(100m, 0, 0, 30m, 6), Nov10));
+    }
+
+    [Theory]
+    [InlineData(null, 4)]
+    [InlineData(1, 1)]
+    [InlineData(31, 4)]
+    [InlineData(5, null)]
+    [InlineData(5, 0)]
+    [InlineData(5, 5)]
+    [InlineData(5, 6)]
+    public void Photo_bundle_requires_valid_quantities(int? buy, int? pay)
+    {
+        var c = Campaign.Create("Kampanya", "Özet", "", Nov10, null);
+        Assert.Throws<DomainException>(() => c.SetDiscount(CampaignDiscountType.PhotoBundle, 0, null, buy, pay));
+    }
+
+    [Fact]
+    public void Switching_away_from_photo_bundle_clears_quantities()
+    {
+        var c = PhotoBundle(5, 4);
+        Assert.Equal((5, 4), (c.PhotoBuyQuantity, c.PhotoPayQuantity));
+        c.SetDiscount(CampaignDiscountType.Percentage, 10, null, 5, 4);
+        Assert.Null(c.PhotoBuyQuantity);
+        Assert.Null(c.PhotoPayQuantity);
+        Assert.Equal(10m, c.DiscountValue);
+    }
+
     [Fact]
     public void Discount_respects_dates_and_minimum_order()
     {

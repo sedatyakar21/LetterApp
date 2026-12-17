@@ -563,6 +563,17 @@ a:hover { color: var(--burgundy); }
 }
 .attach-panel-title { font-size: 1.15rem; font-weight: 700; color: var(--brand); margin-bottom: .15rem; }
 .attach-panel-sub { font-size: .8rem; color: var(--bs-secondary-color, #6c757d); margin-bottom: .6rem; }
+/* "Fotoğraf: X al, Y öde" kampanyası (Ekstralar → Fotoğraf Ekle). Bedava kazanılınca yeşile döner. */
+.photo-bundle {
+    border: 1px dashed color-mix(in srgb, var(--brand) 55%, transparent); border-radius: .6rem;
+    background: color-mix(in srgb, var(--brand) 7%, #fff); padding: .55rem .75rem; margin-bottom: .6rem; font-size: .88rem;
+}
+.photo-bundle-title { font-weight: 700; color: var(--brand); }
+.photo-bundle-link { font-weight: 400; font-size: .8rem; margin-left: .25rem; }
+.photo-bundle-text { margin-top: .1rem; }
+.photo-bundle-note { font-size: .78rem; color: var(--bs-secondary-color, #6c757d); margin-top: .15rem; }
+.photo-bundle.is-earned { border-style: solid; border-color: #6fbf87; background: #eef8f1; }
+.photo-bundle.is-earned .photo-bundle-title { color: #1f7a3d; }
 .attach-add {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; cursor: pointer;
     border: 0; color: #fff; background: var(--brand); font-size: 1.6rem;

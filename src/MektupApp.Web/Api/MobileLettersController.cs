@@ -1,4 +1,5 @@
 using MektupApp.Application.Abstractions;
+using MektupApp.Application.Campaigns;
 using MektupApp.Application.Letters;
 using MektupApp.Application.Payments;
 using MektupApp.Application.Reviews;
@@ -202,6 +203,11 @@ public sealed record SimulateRequest(bool Success);
 
 public sealed record ReviewRequest(int Rating, string? Comment);
 
+/// <param name="Slug">Kampanya sayfası (üyeye özelse null).</param>
+/// <param name="Headline">"5 fotoğraf al 4 öde"</param>
+public sealed record PhotoBundleApiDto(string Title, string? Slug, string Headline, int Buy, int Pay, string? CouponCode,
+    bool MobileAppOnly, decimal? MinOrderAmount);
+
 // ---------------- Denetleyici ----------------
 
 /// <summary>Mektuplarım: taslak, fotoğraf, ödeme, iptal, adres değişikliği ve yorum.</summary>
@@ -232,6 +238,16 @@ public sealed class MobileLettersController(
 
     [HttpGet("{id:guid}")]
     public Task<LetterApiDto> Get(Guid id, CancellationToken ct) => DetailsAsync(id, ct);
+
+    /// <summary>
+    /// "Ekstralar" adımında fotoğraf eklerken gösterilecek "X al Y öde" kampanyası (müşterinin yararlanabileceği
+    /// en avantajlısı); yoksa 204. Sayaç metnini uygulama fotoğraf sayısına göre kendisi yazar.
+    /// </summary>
+    [HttpGet("photo-bundle")]
+    public async Task<ActionResult<PhotoBundleApiDto>> PhotoBundle([FromServices] CampaignService campaigns, CancellationToken ct) =>
+        await campaigns.GetPhotoBundleOfferAsync(CustomerId, ct) is { } b
+            ? new PhotoBundleApiDto(b.Title, b.IsPrivate ? null : b.Slug, b.Headline, b.Buy, b.Pay, b.CouponCode, b.MobileAppOnly, b.MinOrderAmount)
+            : NoContent();
 
     /// <summary>Bu türdeki (Inmate / Soldier) son mektubun alıcı ve gönderen bilgileri; yoksa 204.</summary>
     [HttpGet("prefill")]

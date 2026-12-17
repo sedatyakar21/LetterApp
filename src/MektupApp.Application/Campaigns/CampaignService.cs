@@ -1,4 +1,4 @@
-﻿using MektupApp.Application.Abstractions;
+using MektupApp.Application.Abstractions;
 using MektupApp.Domain.Campaigns;
 using MektupApp.Domain.Common;
 
@@ -47,7 +47,9 @@ public sealed record CampaignDto(
     int? UsageLimitPerCustomer,
     int SortOrder = 0,
     Guid? TargetCustomerId = null,
-    bool MobileAppOnly = false);
+    bool MobileAppOnly = false,
+    int? PhotoBuyQuantity = null,
+    int? PhotoPayQuantity = null);
 
 public sealed record SaveCampaignCommand(
     string Title,
@@ -66,11 +68,24 @@ public sealed record SaveCampaignCommand(
     int? UsageLimitPerCustomer = null,
     int SortOrder = 0,
     Guid? TargetCustomerId = null,
-    bool MobileAppOnly = false);
+    bool MobileAppOnly = false,
+    int? PhotoBuyQuantity = null,
+    int? PhotoPayQuantity = null);
 
 /// <summary>Uygulamaya özel indirimin sitedeki duyurusu: "Uygulamadan mektup yaz, %20 indirim kazan".</summary>
 /// <param name="Headline">İndirim metni (ör. "%20 indirim", "50 ₺ indirim", "ücretsiz koku").</param>
 public sealed record MobileAppOfferDto(string Title, string Slug, string Headline, string? CouponCode, CampaignAudience Audience);
+
+/// <summary>Fotoğraf eklerken gösterilen "X al Y öde" kampanyası.</summary>
+/// <param name="Buy">X: alınan fotoğraf.</param>
+/// <param name="Pay">Y: ücreti ödenen fotoğraf.</param>
+/// <param name="IsPrivate">Üyeye özel (kampanya sayfası herkese açık değil, bağlantı verilmez).</param>
+public sealed record PhotoBundleOfferDto(string Title, string Slug, int Buy, int Pay, string? CouponCode, bool MobileAppOnly,
+    decimal? MinOrderAmount, bool IsPrivate)
+{
+    /// <summary>"5 fotoğraf al 4 öde"</summary>
+    public string Headline => CampaignService.OfferHeadline(CampaignDiscountType.PhotoBundle, 0, Buy, Pay);
+}
 
 /// <summary>Üyeye özel indirimin tanımlandığı üye (yönetim formunda gösterilir).</summary>
 public sealed record CampaignTargetDto(Guid Id, string FullName, string Email);
@@ -153,11 +168,38 @@ public sealed class CampaignService(
             .Where(c => c.MobileAppOnly && c.HasDiscount && !c.IsPrivate && c.PhaseOn(today) == CampaignPhase.Active)
             .OrderBy(c => c.SortOrder).ThenBy(c => c.EndDate ?? DateOnly.MaxValue)
             .FirstOrDefault();
-        return c is null ? null : new MobileAppOfferDto(c.Title, c.Slug, OfferHeadline(c.DiscountType, c.DiscountValue), c.CouponCode, c.Audience);
+        return c is null ? null : new MobileAppOfferDto(c.Title, c.Slug, OfferHeadline(c.DiscountType, c.DiscountValue, c.PhotoBuyQuantity, c.PhotoPayQuantity), c.CouponCode, c.Audience);
     }
 
-    /// <summary>"%20 indirim", "50 ₺ indirim", "ücretsiz koku", "ücretsiz kartpostal".</summary>
-    public static string OfferHeadline(CampaignDiscountType type, decimal value)
+    /// <summary>
+    /// Mektubun "Ekstralar" adımında fotoğraf eklerken gösterilen "X al Y öde" kampanyası: devam eden, müşterinin
+    /// yararlanabileceği (hedef kitle / kullanım sınırı), herkese açık ya da ona özel olanlardan en avantajlısı. Yoksa null.
+    /// </summary>
+    public async Task<PhotoBundleOfferDto?> GetPhotoBundleOfferAsync(Guid? customerId, CancellationToken ct = default)
+    {
+        var today = TurkeyCalendar.Today;
+        var candidates = (await campaigns.ListCurrentAsync(today, ct))
+            .Where(c => c.DiscountType == CampaignDiscountType.PhotoBundle && c.PhaseOn(today) == CampaignPhase.Active
+                        && c.PhotoBuyQuantity is not null && c.PhotoPayQuantity is not null
+                        && (!c.IsPrivate || c.TargetCustomerId == customerId))
+            .ToList();
+        if (candidates.Count == 0) return null;
+
+        CampaignCustomer? who = null;
+        if (customerId is { } id && await customers.GetAsync(id, ct) is { } customer)
+            who = new CampaignCustomer(customer.Id, customer.CampaignMemberSince, customer.BirthDate, await campaigns.ListUsesAsync(customer.Id, ct));
+        var c = candidates
+            .Where(c => c.IsEligible(who, today))
+            // En avantajlısı: fotoğraf başına hediye oranı yüksek olan; eşitse sıra no, sonra bitişi yakın olan.
+            .OrderByDescending(c => (decimal)(c.PhotoBuyQuantity!.Value - c.PhotoPayQuantity!.Value) / c.PhotoBuyQuantity.Value)
+            .ThenBy(c => c.SortOrder).ThenBy(c => c.EndDate ?? DateOnly.MaxValue)
+            .FirstOrDefault();
+        return c is null ? null : new PhotoBundleOfferDto(c.Title, c.Slug, c.PhotoBuyQuantity!.Value, c.PhotoPayQuantity!.Value,
+            c.CouponCode, c.MobileAppOnly, c.MinOrderAmount, c.IsPrivate);
+    }
+
+    /// <summary>"%20 indirim", "50 ₺ indirim", "ücretsiz koku", "ücretsiz kartpostal", "5 fotoğraf al 4 öde".</summary>
+    public static string OfferHeadline(CampaignDiscountType type, decimal value, int? photoBuy = null, int? photoPay = null)
     {
         var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
         return type switch
@@ -166,6 +208,7 @@ public sealed class CampaignService(
             CampaignDiscountType.FixedAmount => $"{value.ToString("0.##", tr)} ₺ indirim",
             CampaignDiscountType.FreeScent => "ücretsiz koku",
             CampaignDiscountType.FreePostcard => "ücretsiz kartpostal",
+            CampaignDiscountType.PhotoBundle => $"{photoBuy} fotoğraf yükle, {photoBuy - photoPay} tanesi hediye",
             _ => "indirim"
         };
     }
@@ -215,7 +258,7 @@ public sealed class CampaignService(
     {
         var c = Campaign.Create(cmd.Title, cmd.Summary, cmd.DescriptionMarkdown ?? string.Empty, cmd.StartDate, cmd.EndDate,
             cmd.BadgeText, cmd.CouponCode, cmd.Slug);
-        c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
+        c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount, cmd.PhotoBuyQuantity, cmd.PhotoPayQuantity);
         await SetAudienceAsync(c, cmd, ct);
         c.SetMobileAppOnly(cmd.MobileAppOnly);
         c.SetSortOrder(cmd.SortOrder);
@@ -230,7 +273,7 @@ public sealed class CampaignService(
     {
         var c = await LoadAsync(id, ct);
         c.Edit(cmd.Title, cmd.Summary, cmd.DescriptionMarkdown ?? string.Empty, cmd.StartDate, cmd.EndDate, cmd.BadgeText, cmd.CouponCode);
-        c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount);
+        c.SetDiscount(cmd.DiscountType, cmd.DiscountValue, cmd.MinOrderAmount, cmd.PhotoBuyQuantity, cmd.PhotoPayQuantity);
         await SetAudienceAsync(c, cmd, ct);
         c.SetMobileAppOnly(cmd.MobileAppOnly);
         c.SetSortOrder(cmd.SortOrder);
@@ -324,5 +367,5 @@ public sealed class CampaignService(
         new(c.Id, c.Title, c.Slug, c.Summary, c.DescriptionMarkdown, c.BadgeText, c.CouponCode, c.StartDate, c.EndDate,
             c.CoverImageKey is not null, c.IsPublished, c.PhaseOn(today), c.DaysLeftOn(today), c.UpdatedAt,
             c.DiscountType, c.DiscountValue, c.MinOrderAmount, c.Audience, c.AudienceDays, c.UsageLimitPerCustomer,
-            c.SortOrder, c.TargetCustomerId, c.MobileAppOnly);
+            c.SortOrder, c.TargetCustomerId, c.MobileAppOnly, c.PhotoBuyQuantity, c.PhotoPayQuantity);
 }

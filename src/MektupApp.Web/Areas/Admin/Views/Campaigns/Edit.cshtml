@@ -63,6 +63,17 @@
                         <label asp-for="DiscountValue" class="form-label"><span data-value-label>İndirim değeri</span></label>
                         <input asp-for="DiscountValue" type="number" step="0.01" min="0" class="form-control" />
                     </div>
+                    <div class="col-md-3" data-discount-bundle>
+                        <label class="form-label">Fotoğraf: X yükle, Y öde</label>
+                        <div class="input-group">
+                            <input asp-for="PhotoBuyQuantity" type="number" min="2" max="@MektupApp.Domain.Letters.Letter.MaxPhotos" class="form-control" placeholder="5" aria-label="Alınan fotoğraf (X)" />
+                            <span class="input-group-text">yükle</span>
+                            <input asp-for="PhotoPayQuantity" type="number" min="1" max="@MektupApp.Domain.Letters.Letter.MaxPhotos" class="form-control" placeholder="4" aria-label="Ödenen fotoğraf (Y)" />
+                            <span class="input-group-text">öde</span>
+                        </div>
+                        <span asp-validation-for="PhotoBuyQuantity" class="text-danger small"></span>
+                        <span asp-validation-for="PhotoPayQuantity" class="text-danger small"></span>
+                    </div>
                     <div class="col-md-4" data-discount-min>
                         <label asp-for="MinOrderAmount" class="form-label"></label>
                         <input asp-for="MinOrderAmount" type="number" step="0.01" min="0" class="form-control" placeholder="yok" />
@@ -211,9 +222,16 @@
             const valueBox = document.querySelector("[data-discount-value]");
             const minBox = document.querySelector("[data-discount-min]");
             const label = document.querySelector("[data-value-label]");
+            const bundleBox = document.querySelector("[data-discount-bundle]");
             const sync = () => {
-                const t = type.value; // 0 duyuru, 1 yüzde, 2 tutar, 3 koku, 4 kartpostal
+                const t = type.value; // 0 duyuru, 1 yüzde, 2 tutar, 3 koku, 4 kartpostal, 5 fotoğraf X al Y öde
                 valueBox.hidden = !(t === "1" || t === "2");
+                bundleBox.hidden = t !== "5";
+                if (t === "5") {
+                    const buy = document.getElementById("PhotoBuyQuantity"), pay = document.getElementById("PhotoPayQuantity");
+                    if (!buy.value) buy.value = 5;
+                    if (!pay.value) pay.value = 4;
+                }
                 minBox.hidden = t === "0";
                 label.textContent = t === "1" ? "Yüzde (%)" : "Tutar (₺)";
             };

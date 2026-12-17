@@ -516,6 +516,40 @@ class LetterInvoice {
   final String format;
 }
 
+/// "Fotoğraf: X al, Y öde" kampanyası (Ekstralar adımında fotoğraf eklerken gösterilir).
+class PhotoBundleOffer {
+  PhotoBundleOffer.fromJson(Map<String, dynamic> j)
+      : title = j['title'] as String,
+        slug = j['slug'] as String?,
+        headline = j['headline'] as String,
+        buy = j['buy'] as int,
+        pay = j['pay'] as int,
+        couponCode = j['couponCode'] as String?,
+        mobileAppOnly = j['mobileAppOnly'] as bool? ?? false,
+        minOrderAmount = _dn(j['minOrderAmount']);
+
+  final String title, headline;
+  final String? slug, couponCode;
+  final int buy, pay;
+  final bool mobileAppOnly;
+  final double? minOrderAmount;
+
+  /// Bu kadar fotoğrafta kaç fotoğraf hediye.
+  int freeFor(int count) => count ~/ buy * (buy - pay);
+
+  /// Sayaç metni: "2 fotoğraf daha yükleyin, 1 fotoğraf hediye olsun." / "Tebrikler, 1 fotoğraf hediye! ..."
+  String progressText(int count, int maxPhotos) {
+    final perBundle = buy - pay;
+    final free = freeFor(count);
+    final need = buy - count % buy;
+    if (free == 0) return '$need fotoğraf daha yükleyin, $perBundle fotoğraf hediye olsun.';
+    if (count + need <= maxPhotos) {
+      return '🎉 Tebrikler, $free fotoğraf hediye! $need fotoğraf daha yüklerseniz $perBundle hediye daha.';
+    }
+    return '🎉 Tebrikler, $free fotoğraf hediye!';
+  }
+}
+
 class MyReview {
   MyReview.fromJson(Map<String, dynamic> j)
       : rating = j['rating'] as int,

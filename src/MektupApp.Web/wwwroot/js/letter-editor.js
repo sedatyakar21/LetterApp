@@ -641,6 +641,25 @@
         return json;
     }
 
+    /// "Fotoğraf: X al, Y öde" kutusu: eklenen fotoğrafa göre kaç hediye kazanıldığını / kaç fotoğraf kaldığını yazar.
+    function updatePhotoBundle() {
+        const box = $("photoBundle");
+        if (!box) return;
+        const buy = Number(box.dataset.buy), pay = Number(box.dataset.pay), max = Number(box.dataset.max);
+        const count = document.querySelectorAll("#photoList .attach-photo").length;
+        const perBundle = buy - pay;
+        const free = Math.floor(count / buy) * perBundle;
+        const need = buy - (count % buy);
+        const canReachNext = count + need <= max;
+        const freeText = n => `${n} fotoğraf hediye`;
+        let text;
+        if (free === 0) text = `${need} fotoğraf daha yükleyin, ${freeText(perBundle)} olsun.`;
+        else if (canReachNext) text = `🎉 Tebrikler, ${freeText(free)}! ${need} fotoğraf daha yüklerseniz ${perBundle} hediye daha.`;
+        else text = `🎉 Tebrikler, ${freeText(free)}!`;
+        box.querySelector("[data-bundle-text]").textContent = text;
+        box.classList.toggle("is-earned", free > 0);
+    }
+
     function renderAttachments({ photos, documents }) {
         const photoList = $("photoList"), addPhoto = $("photoAdd");
         photoList.querySelectorAll(".attach-photo").forEach(el => el.remove());
@@ -657,6 +676,7 @@
             box.append(img, remove);
             photoList.insertBefore(box, addPhoto);
         });
+        updatePhotoBundle();
         const docList = $("documentList");
         docList.replaceChildren(...documents.map(d => {
             const li = document.createElement("li");
@@ -713,6 +733,7 @@
     }
 
     if (attach) {
+        updatePhotoBundle();
         $("photoInput").addEventListener("change", async (e) => { const files = [...e.target.files]; e.target.value = ""; await upload(files, "photo"); });
         $("documentInput").addEventListener("change", async (e) => { const files = [...e.target.files]; e.target.value = ""; await upload(files, "document"); });
         attach.addEventListener("click", async (e) => {

@@ -144,6 +144,12 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<bool>("MobileAppOnly")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("PhotoBuyQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PhotoPayQuantity")
+                        .HasColumnType("int");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(120)
