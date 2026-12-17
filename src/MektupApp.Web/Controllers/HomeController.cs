@@ -43,17 +43,18 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
     public IActionResult About() => View();
 
     [HttpGet("iletisim")]
-    public IActionResult Contact() => View(new ContactForm
+    public IActionResult Contact([FromServices] SecurityCodeService securityCodes) => View(new ContactForm
     {
         // Giriş yapmış üyede ad ve e-posta hazır gelir (değiştirilebilir).
         Name = User.Identity?.IsAuthenticated == true ? User.Identity.Name ?? "" : "",
-        Email = User.FindFirstValue(ClaimTypes.Email) ?? ""
+        Email = User.FindFirstValue(ClaimTypes.Email) ?? "",
+        SecurityToken = securityCodes.CreateToken()
     });
 
     /// <summary>İletişim formu: mesaj kaydedilir (Yönetim → İletişim Mesajları), destek adresine e-postayla bildirilir.</summary>
     [HttpPost("iletisim"), ValidateAntiForgeryToken, EnableRateLimiting(PasswordResetRateLimit.ContactPolicy)]
     public async Task<IActionResult> Contact(ContactForm form, [FromServices] ContactMessageService messages,
-        [FromServices] IOptions<SupportOptions> support, CancellationToken ct)
+        [FromServices] IOptions<SupportOptions> support, [FromServices] SecurityCodeService securityCodes, CancellationToken ct)
     {
         // Gizli alan doluysa otomatik gönderimdir: kaydedilmez, ama başarılı gibi görünür.
         if (!string.IsNullOrEmpty(form.Website))
@@ -61,7 +62,13 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
             TempData["Success"] = ContactSentMessage;
             return RedirectToAction(nameof(Contact));
         }
-        if (!ModelState.IsValid) return View(form);
+        // Güvenlik kodu diğer alanlardan önce denetlenir; hata olursa her durumda yeni kod gösterilir.
+        if (ModelState.IsValid && !securityCodes.Verify(form.SecurityToken, form.SecurityCode))
+            ModelState.AddModelError(nameof(ContactForm.SecurityCode),
+                securityCodes.CodeOf(form.SecurityToken) is null
+                    ? "Güvenlik kodunun süresi doldu. Lütfen yeni kodu girin."
+                    : "Güvenlik kodu hatalı. Lütfen resimdeki rakamları girin.");
+        if (!ModelState.IsValid) return ContactAgain(form, securityCodes);
         try
         {
             await messages.SendAsync(new SendContactMessageCommand(form.Name, form.Email, form.Phone, form.Topic!.Value, form.Message,
@@ -70,11 +77,39 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
         catch (DomainException ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
-            return View(form);
+            return ContactAgain(form, securityCodes);
         }
         TempData["Success"] = ContactSentMessage;
         return RedirectToAction(nameof(Contact));
     }
+
+    /// <summary>Form hatayla geri döner: girilenler korunur, güvenlik kodu yenilenir (eski kod tekrar kullanılamaz).</summary>
+    private ViewResult ContactAgain(ContactForm form, SecurityCodeService securityCodes)
+    {
+        // Form alanları değeri ModelState'ten okur: anahtar yenilenir, girilen kod silinir (hata mesajı kalır).
+        ModelState.Remove(nameof(ContactForm.SecurityToken));
+        ModelState.SetModelValue(nameof(ContactForm.SecurityCode), null, "");
+        form.SecurityToken = securityCodes.CreateToken();
+        form.SecurityCode = null;
+        return View(nameof(Contact), form);
+    }
+
+    /// <summary>Güvenlik kodu görseli (SVG). Önbelleğe alınmaz.</summary>
+    [HttpGet("guvenlik-kodu")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult SecurityCodeImage(string? t, [FromServices] SecurityCodeService securityCodes)
+    {
+        if (securityCodes.CodeOf(t) is not { } code) return NotFound();
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
+        return Content(SecurityCodeService.RenderSvg(code), "image/svg+xml; charset=utf-8");
+    }
+
+    /// <summary>"Yeni kod" düğmesi: yeni anahtar üretir (görsel bu anahtarla /guvenlik-kodu adresinden yüklenir).</summary>
+    // Ayrı ve daha geniş sınır: "yeni kod" istemek iletişim formunun 15 dakikada 5 mesaj hakkından düşmez.
+    [HttpPost("guvenlik-kodu/yeni"), ValidateAntiForgeryToken, EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
+    public IActionResult NewSecurityCode([FromServices] SecurityCodeService securityCodes) =>
+        Json(new { token = securityCodes.CreateToken() });
 
     private const string ContactSentMessage = "Mesajınız bize ulaştı. En kısa sürede e-posta ya da telefonla size dönüş yapacağız.";
 
@@ -121,4 +156,10 @@ public sealed class ContactForm
 
     /// <summary>Gizli alan (botlar doldurur); insanlar görmez.</summary>
     public string? Website { get; set; }
+
+    /// <summary>Güvenlik kodunun şifreli anahtarı (gizli alan; kodun kendisi bunun içinde).</summary>
+    public string? SecurityToken { get; set; }
+
+    [Required(ErrorMessage = "Resimdeki güvenlik kodunu girin."), StringLength(20), Display(Name = "Güvenlik kodu")]
+    public string? SecurityCode { get; set; }
 }

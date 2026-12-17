@@ -86,6 +86,21 @@
                                       placeholder="Siparişinizle ilgiliyse sipariş numaranızı da yazabilirsiniz."></textarea>
                             <span asp-validation-for="Message" class="text-danger small"></span>
                         </div>
+                        @* Resimli güvenlik kodu: kod şifreli anahtarın içindedir, görsel /guvenlik-kodu adresinden gelir. *@
+                        <div class="col-12">
+                            <label asp-for="SecurityCode" class="form-label small"></label>
+                            <input type="hidden" asp-for="SecurityToken" id="SecurityToken" />
+                            <div class="security-code">
+                                <img src="@Url.Action("SecurityCodeImage", new { t = Model.SecurityToken })" id="securityCodeImage"
+                                     width="@SecurityCodeService.Width" height="@SecurityCodeService.Height"
+                                     alt="Güvenlik kodu: resimdeki @SecurityCodeService.Length rakamı girin" />
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="securityCodeRefresh"
+                                        title="Kodu okuyamıyorsanız yeni kod alın">↻ Yeni kod</button>
+                                <input asp-for="SecurityCode" class="form-control" autocomplete="off" inputmode="numeric"
+                                       maxlength="@SecurityCodeService.Length" placeholder="@(new string('•', SecurityCodeService.Length))" />
+                            </div>
+                            <span asp-validation-for="SecurityCode" class="text-danger small"></span>
+                        </div>
                         @* Botlar için gizli alan: ekranda ve ekran okuyucuda görünmez. *@
                         <div class="visually-hidden" aria-hidden="true">
                             <label for="Website">Web siteniz</label>
@@ -204,6 +219,27 @@
         }
         mapButton?.addEventListener("click", showMap);
         document.addEventListener("bm:consent", e => { if (e.detail.includes("@CookieConsent.External")) showMap(); });
+        // Güvenlik kodu: "Yeni kod" yeni anahtar alır ve görseli yeniler.
+        document.getElementById("securityCodeRefresh")?.addEventListener("click", async (e) => {
+            const button = e.currentTarget;
+            button.disabled = true;
+            try {
+                const form = button.closest("form");
+                const body = new FormData();
+                body.append("__RequestVerificationToken", form.querySelector('input[name="__RequestVerificationToken"]').value);
+                const res = await fetch("@Url.Action("NewSecurityCode")", { method: "POST", body, headers: { "Accept": "application/json" } });
+                if (!res.ok) throw new Error();
+                const { token } = await res.json();
+                document.getElementById("SecurityToken").value = token;
+                document.getElementById("securityCodeImage").src = "@Url.Action("SecurityCodeImage")?t=" + encodeURIComponent(token);
+                const input = document.getElementById("SecurityCode");
+                input.value = ""; input.focus();
+            } catch {
+                alert("Yeni kod alınamadı. Lütfen sayfayı yenileyin.");
+            } finally {
+                button.disabled = false;
+            }
+        });
         // Form hatayla geri döndüyse forma kaydır.
         if (document.querySelector("#iletisim-formu .field-validation-error, #iletisim-formu .validation-summary-errors"))
             document.getElementById("iletisim-formu").scrollIntoView({ block: "start" });

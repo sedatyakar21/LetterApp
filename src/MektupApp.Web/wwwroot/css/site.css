@@ -563,6 +563,10 @@ a:hover { color: var(--burgundy); }
 }
 .attach-panel-title { font-size: 1.15rem; font-weight: 700; color: var(--brand); margin-bottom: .15rem; }
 .attach-panel-sub { font-size: .8rem; color: var(--bs-secondary-color, #6c757d); margin-bottom: .6rem; }
+/* İletişim formu güvenlik kodu: görsel, "Yeni kod" ve giriş kutusu yan yana (dar ekranda alt alta). */
+.security-code { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.security-code img { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .4rem; background: #f7f1e3; }
+.security-code .form-control { width: 9rem; font-size: 1.15rem; letter-spacing: .3em; text-align: center; }
 /* "Fotoğraf: X al, Y öde" kampanyası (Ekstralar → Fotoğraf Ekle). Bedava kazanılınca yeşile döner. */
 .photo-bundle {
     border: 1px dashed color-mix(in srgb, var(--brand) 55%, transparent); border-radius: .6rem;

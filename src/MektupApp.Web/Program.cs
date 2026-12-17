@@ -68,6 +68,9 @@ if (googleConfigured)
 builder.Services.AddSingleton(new GoogleSignIn(googleConfigured, Simulation: !googleConfigured && builder.Environment.IsDevelopment()));
 builder.Services.AddAuthorization();
 builder.Services.AddPasswordResetRateLimit();
+// İletişim formundaki resimli güvenlik kodu (kullanılmış kodlar bellekte tutulur).
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<SecurityCodeService>();
 builder.Services.AddSingleton(TurkeyLocations.Load(builder.Environment.WebRootPath));
 builder.Services.Configure<SupportOptions>(builder.Configuration.GetSection(SupportOptions.Section));
 
