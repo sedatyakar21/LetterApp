@@ -209,7 +209,11 @@ public sealed class MobileContentController(
     }
 
     private static IReadOnlyList<OptionDto> Options<T>() where T : struct, Enum =>
-        Enum.GetValues<T>().Select(v => new OptionDto(v.ToString(), v.DisplayName())).ToList();
+        // [Display(Order = n)] varsa ona göre sıralanır (sitedeki açılır listeyle aynı); yoksa tanım sırası.
+        Enum.GetValues<T>()
+            .OrderBy(v => typeof(T).GetField(v.ToString())?.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.DisplayAttribute), false)
+                .OfType<System.ComponentModel.DataAnnotations.DisplayAttribute>().FirstOrDefault()?.GetOrder() ?? 10000)
+            .Select(v => new OptionDto(v.ToString(), v.DisplayName())).ToList();
 
     private static string? AudienceText(CampaignAudience audience, int? days, int? limit) =>
         audience == CampaignAudience.Everyone && limit is null ? null : CampaignText.Audience(audience, days, limit);

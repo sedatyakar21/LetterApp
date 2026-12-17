@@ -16,9 +16,10 @@ public enum LetterStatus
 
 public enum RecipientType
 {
-    [Display(Name = "Sevgili / Aile / Arkadaş")] Standard = 0,
-    [Display(Name = "Asker")] Soldier = 1,
-    [Display(Name = "Cezaevi")] Inmate = 2
+    // Sayısal değerler veritabanında saklanır, değiştirmeyin. Listelerdeki sıra Order ile belirlenir (Cezaevi, Asker, Sevgili).
+    [Display(Name = "Sevgili / Aile / Arkadaş", Order = 3)] Standard = 0,
+    [Display(Name = "Asker", Order = 2)] Soldier = 1,
+    [Display(Name = "Cezaevi", Order = 1)] Inmate = 2
 }
 
 public enum LetterFont
