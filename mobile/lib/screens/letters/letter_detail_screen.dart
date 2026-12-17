@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/models.dart';
 import '../../state/session.dart';
+import '../../state/store_review.dart';
 import '../../ui/address_fields.dart';
 import '../../ui/common.dart';
 import '../../ui/letter_style.dart';
@@ -43,6 +44,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
     final f = AppScope.read(context).api.letter(widget.letterId);
     f.then((l) {
       if (mounted) setState(() => _letter = l);
+      if (l.status == 'Delivered') StoreReview.askAfterDelivery();
     }).catchError((_) {});
     // initState'ten çağrıldığında setState gerekmez; sonraki yenilemelerde ekranı günceller.
     if (_future == null) {

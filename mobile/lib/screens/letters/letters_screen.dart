@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/models.dart';
 import '../../state/session.dart';
+import '../../state/store_review.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
 import 'letter_detail_screen.dart';
@@ -30,7 +31,15 @@ class LettersScreenState extends State<LettersScreen> {
     if (session.lettersVersion != _version) {
       _version = session.lettersVersion;
       _future = session.api.letters();
+      _askReviewIfDelivered(_future!);
     }
+  }
+
+  /// Teslim edilmiş mektubu olan müşteriye mağaza puanlama penceresi (StoreReview kendi sıklık sınırını uygular).
+  void _askReviewIfDelivered(Future<List<LetterSummary>> letters) {
+    letters.then((list) {
+      if (mounted && list.any((l) => l.status == 'Delivered')) StoreReview.askAfterDelivery();
+    }).catchError((_) {});
   }
 
   Future<void> _reload() async {
