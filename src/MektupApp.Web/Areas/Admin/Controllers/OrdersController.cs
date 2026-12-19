@@ -140,6 +140,18 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         return BackWith("Mektup teslim edildi olarak işaretlendi.", DetailsUrl(id));
     }
 
+    /// <summary>Alıcı / gönderen (iade) adresini, cezaevi alıcısında baba adı ve koğuşu düzeltir; mektup postaya verilene kadar.</summary>
+    [HttpPost]
+    public async Task<IActionResult> ChangeAddresses(Guid id, AddressInput recipientAddress, AddressInput senderAddress,
+        string? recipientDetail, string? recipientFatherName, string? recipientWard, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            throw new AppException("Lütfen alıcı ve gönderen adresini eksiksiz girin (il, ilçe ve adres).");
+        await fulfillment.ChangeDeliveryInfoAsync(id, recipientAddress.ToDto(), senderAddress.ToDto(),
+            recipientDetail, recipientFatherName, recipientWard, ct);
+        return BackWith("Alıcı / gönderen bilgileri güncellendi.", DetailsUrl(id) + "#adresler");
+    }
+
     [HttpPost]
     public async Task<IActionResult> Cancel(Guid id, string? reason, CancellationToken ct)
     {

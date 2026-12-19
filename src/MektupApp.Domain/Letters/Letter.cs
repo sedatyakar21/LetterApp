@@ -562,14 +562,55 @@ public sealed class Letter : AggregateRoot
         if (wasPaid) Raise(new LetterCancelledAfterPayment(Id, CustomerId, PaidAmount ?? 0, PointsUsed));
     }
 
-    /// <summary>Mektup dağıtıma çıkmadan önce alıcı adresi değiştirilebilir.</summary>
-    public void ChangeRecipientAddress(PostalAddress newAddress)
+    /// <summary>
+    /// Mektup dağıtıma çıkmadan önce alıcı adresi değiştirilebilir. Cezaevi alıcısında yeni adres başka bir kuruma
+    /// aitse <paramref name="institution"/> o kurumun adıdır (null: kurum adı değişmez).
+    /// </summary>
+    public void ChangeRecipientAddress(PostalAddress newAddress, string? institution = null)
     {
         if (!CanChangeAddress)
             throw new DomainException("Dağıtıma çıkmış bir mektubun adresi değiştirilemez.");
-        Recipient = Recipient.WithAddress(newAddress);
+        var updated = Recipient.WithAddress(newAddress);
+        if (institution is not null)
+            updated = updated.WithInmateInfo(institution, updated.FatherName, updated.Ward);
+        var institutionChanged = updated.Detail != Recipient.Detail;
+        Recipient = updated;
         if (Status != LetterStatus.Draft)
-            AddHistory(Status, "Alıcı adresi güncellendi.");
+            AddHistory(Status, institutionChanged ? $"Alıcı cezaevi ve adresi güncellendi ({updated.Detail})." : "Alıcı adresi güncellendi.");
+        Touch();
+    }
+
+    /// <summary>
+    /// Yönetici, mektup postaya verilene kadar alıcı ve gönderen (iade) adresini, cezaevi alıcısında ayrıca
+    /// kurum (cezaevi) adını, baba adını ve koğuş numarasını düzeltebilir. Ödenmiş siparişte adresler eksiksiz olmalıdır;
+    /// değişenler durum geçmişine yazılır. Cezaevi dışındaki alıcılarda kurum / baba adı / koğuş yok sayılır.
+    /// </summary>
+    public void ChangeDeliveryInfoByAdmin(PostalAddress recipientAddress, PostalAddress senderAddress,
+        string? institution = null, string? fatherName = null, string? ward = null)
+    {
+        if (!CanChangeAddress)
+            throw new DomainException("Postaya verilmiş bir mektubun adresi değiştirilemez.");
+        ArgumentNullException.ThrowIfNull(recipientAddress);
+        ArgumentNullException.ThrowIfNull(senderAddress);
+        if (Status != LetterStatus.Draft && (!recipientAddress.IsComplete || !senderAddress.IsComplete))
+            throw new DomainException("Adres, ilçe ve il bilgileri eksiksiz olmalıdır.");
+
+        var newRecipient = Recipient.WithAddress(recipientAddress).WithInmateInfo(institution, fatherName, ward);
+        var changes = new List<string>();
+        if (newRecipient.Detail != Recipient.Detail) changes.Add("cezaevi adı");
+        if (newRecipient.Address != Recipient.Address) changes.Add("alıcı adresi");
+        if (newRecipient.FatherName != Recipient.FatherName) changes.Add("baba adı");
+        if (newRecipient.Ward != Recipient.Ward) changes.Add("koğuş numarası");
+        if (senderAddress != SenderAddress) changes.Add("gönderen adresi");
+        if (changes.Count == 0) return;
+
+        Recipient = newRecipient;
+        SenderAddress = senderAddress;
+        if (Status != LetterStatus.Draft)
+        {
+            var what = string.Join(", ", changes);
+            AddHistory(Status, $"{char.ToUpperInvariant(what[0])}{what[1..]} yönetici tarafından güncellendi.");
+        }
         Touch();
     }
 

@@ -118,6 +118,14 @@ public sealed record Recipient
     public Recipient WithAddress(PostalAddress address) =>
         this with { Address = address ?? throw new DomainException("Alıcı adresi zorunludur.") };
 
+    /// <summary>Cezaevi alıcısının kurum adını, baba adını ve koğuş numarasını değiştirir (diğer türlerde değişiklik yapmaz).</summary>
+    public Recipient WithInmateInfo(string? institution, string? fatherName, string? ward) => Type != RecipientType.Inmate ? this : this with
+    {
+        Detail = Guard.Optional(institution, "Kurum adı", 200),
+        FatherName = Guard.Optional(fatherName, "Baba adı", FatherNameMax),
+        Ward = Guard.Optional(ward, "Koğuş numarası", WardMax)
+    };
+
     /// <summary>Zarfta ve PTT kaydında adın altına yazılan ek bilgiler (ör. "Baba adı: Ali · Koğuş: B-12").</summary>
     public string? Note
     {

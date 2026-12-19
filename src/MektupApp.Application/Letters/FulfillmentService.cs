@@ -128,6 +128,12 @@ public sealed class FulfillmentService(ILetterRepository letters, IUnitOfWork un
     public Task CorrectTrackingCodeAsync(Guid letterId, string trackingCode, CancellationToken ct = default) =>
         ExecuteAsync(letterId, l => l.CorrectTrackingCode(trackingCode), ct);
 
+    /// <summary>Yönetici alıcı / gönderen adresini ve cezaevi alıcısının kurum adı / baba adı / koğuşunu düzeltir (postaya verilene kadar).</summary>
+    public Task ChangeDeliveryInfoAsync(Guid letterId, AddressDto recipientAddress, AddressDto senderAddress,
+        string? institution, string? fatherName, string? ward, CancellationToken ct = default) =>
+        ExecuteAsync(letterId, l => l.ChangeDeliveryInfoByAdmin(recipientAddress.ToDomain(), senderAddress.ToDomain(),
+            institution, fatherName, ward), ct);
+
     public Task CancelAsync(Guid letterId, string reason, CancellationToken ct = default) =>
         ExecuteAsync(letterId, l => l.Cancel($"Yönetici tarafından iptal: {reason}"), ct);
 

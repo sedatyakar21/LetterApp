@@ -210,6 +210,99 @@ public class LetterTests
     }
 
     [Fact]
+    public void Admin_changes_both_addresses_until_shipped_and_logs_history()
+    {
+        var letter = NewDraft();
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        letter.StartProduction();
+        var historyBefore = letter.History.Count;
+
+        letter.ChangeDeliveryInfoByAdmin(new PostalAddress("Yeni Sok. 5", "Kadıköy", "İstanbul", null),
+            new PostalAddress("İade Cad. 9", "Çankaya", "Ankara", null));
+
+        Assert.Equal("Kadıköy", letter.Recipient.Address.District);
+        Assert.Equal("Çankaya", letter.SenderAddress.District);
+        Assert.Equal(LetterStatus.InProduction, letter.Status);
+        Assert.Equal(historyBefore + 1, letter.History.Count);
+        Assert.Equal("Alıcı adresi, gönderen adresi yönetici tarafından güncellendi.", letter.History.Last().Note);
+
+        // Değişiklik yoksa geçmişe yeni kayıt düşmez.
+        letter.ChangeDeliveryInfoByAdmin(letter.Recipient.Address, letter.SenderAddress);
+        Assert.Equal(historyBefore + 1, letter.History.Count);
+
+        letter.ChangeDeliveryInfoByAdmin(letter.Recipient.Address, new PostalAddress("Başka Sok. 1", "Çankaya", "Ankara", null));
+        Assert.Equal("Gönderen adresi yönetici tarafından güncellendi.", letter.History.Last().Note);
+
+        letter.Ship("RR123456789TR");
+        Assert.Throws<DomainException>(() => letter.ChangeDeliveryInfoByAdmin(Address, Address));
+    }
+
+    [Fact]
+    public void Admin_changes_inmate_father_name_and_ward()
+    {
+        var letter = Letter.CreateDraft(Guid.NewGuid(), "Ali Veli", Address,
+            new Recipient("Mehmet Demir", RecipientType.Inmate, "Sincan T Tipi", Address, "Ali", "B-12"));
+        letter.WriteContent("Merhaba");
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+
+        letter.ChangeDeliveryInfoByAdmin(letter.Recipient.Address, letter.SenderAddress, "Sincan T Tipi", " Hasan ", "C-3");
+
+        Assert.Equal("Hasan", letter.Recipient.FatherName);
+        Assert.Equal("C-3", letter.Recipient.Ward);
+        Assert.Equal("Sincan T Tipi", letter.Recipient.Detail);
+        Assert.Equal("Baba adı, koğuş numarası yönetici tarafından güncellendi.", letter.History.Last().Note);
+
+        // Yanlış cezaevi: kurum adı ve adres birlikte değişir.
+        letter.ChangeDeliveryInfoByAdmin(new PostalAddress("Kandıra Yolu", "Kandıra", "Kocaeli", null), letter.SenderAddress,
+            "Kocaeli F Tipi", "Hasan", "C-3");
+        Assert.Equal("Kocaeli F Tipi", letter.Recipient.Detail);
+        Assert.Equal("Kandıra", letter.Recipient.Address.District);
+        Assert.Equal("Cezaevi adı, alıcı adresi yönetici tarafından güncellendi.", letter.History.Last().Note);
+
+        // Boş bırakılırsa silinir.
+        letter.ChangeDeliveryInfoByAdmin(letter.Recipient.Address, letter.SenderAddress, "Kocaeli F Tipi", null, "");
+        Assert.Null(letter.Recipient.FatherName);
+        Assert.Null(letter.Recipient.Ward);
+    }
+
+    [Fact]
+    public void Customer_address_change_to_another_prison_updates_institution()
+    {
+        var letter = Letter.CreateDraft(Guid.NewGuid(), "Ali Veli", Address,
+            new Recipient("Mehmet Demir", RecipientType.Inmate, "Marmara 4 Nolu L Tipi", Address, "Ali", "B-12"));
+        letter.WriteContent("Merhaba");
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+
+        letter.ChangeRecipientAddress(new PostalAddress("Cezaevi Cad. No: 2", "Yayladağı", "Hatay", null), "Hatay Açık Ceza İnfaz Kurumu");
+
+        Assert.Equal("Hatay Açık Ceza İnfaz Kurumu", letter.Recipient.Detail);
+        Assert.Equal("Ali", letter.Recipient.FatherName);
+        Assert.Equal("B-12", letter.Recipient.Ward);
+        Assert.Equal("Alıcı cezaevi ve adresi güncellendi (Hatay Açık Ceza İnfaz Kurumu).", letter.History.Last().Note);
+
+        // Listede olmayan adres: kurum adı korunur.
+        letter.ChangeRecipientAddress(new PostalAddress("Başka Sok. 1", "Antakya", "Hatay", null));
+        Assert.Equal("Hatay Açık Ceza İnfaz Kurumu", letter.Recipient.Detail);
+        Assert.Equal("Alıcı adresi güncellendi.", letter.History.Last().Note);
+    }
+
+    [Fact]
+    public void Admin_change_ignores_inmate_fields_for_other_recipients()
+    {
+        var letter = NewDraft();
+        letter.MarkPaid(new Money(290), PaymentMethod.Card, "REF");
+        var historyBefore = letter.History.Count;
+
+        var detail = letter.Recipient.Detail;
+        letter.ChangeDeliveryInfoByAdmin(letter.Recipient.Address, letter.SenderAddress, "Sincan T Tipi", "Hasan", "C-3");
+
+        Assert.Equal(detail, letter.Recipient.Detail);
+        Assert.Null(letter.Recipient.FatherName);
+        Assert.Null(letter.Recipient.Ward);
+        Assert.Equal(historyBefore, letter.History.Count);
+    }
+
+    [Fact]
     public void Full_lifecycle_raises_shipped_event_and_blocks_address_change()
     {
         var letter = NewDraft();

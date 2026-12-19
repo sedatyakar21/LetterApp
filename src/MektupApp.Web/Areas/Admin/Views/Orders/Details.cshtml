@@ -223,6 +223,47 @@
             </ul>
         </div>
 
+        @if (l.CanChangeAddress)
+        {
+            <div class="card admin-card mb-3" id="adresler">
+                <details>
+                    <summary class="card-header">✏️ Alıcı / gönderen bilgilerini düzenle</summary>
+                    <div class="card-body small">
+                        <form asp-action="ChangeAddresses" asp-route-id="@l.Id" method="post"
+                              onsubmit="return confirm('Bilgiler güncellensin mi? Değişiklik durum geçmişine yazılır ve müşteri görür.')">
+                            <div class="fw-semibold mb-1">Alıcı adresi <span class="text-muted fw-normal">(@l.RecipientName)</span></div>
+                            <partial name="~/Views/Letters/_AddressFields.cshtml" model='new AddressFieldsModel("RecipientAddress", AddressInput.From(l.RecipientAddress),
+                                l.RecipientType == RecipientType.Inmate ? new PrisonPickerOptions(true, DetailSelector: "#recipientDetail") : null)' />
+                            @if (l.RecipientType == RecipientType.Inmate)
+                            {
+                                <div class="row g-2 mt-1">
+                                    <div class="col-12">
+                                        <label class="form-label small" for="recipientDetail">Cezaevi (kurum) adı</label>
+                                        <input class="form-control" id="recipientDetail" name="recipientDetail" value="@l.RecipientDetail" maxlength="200" />
+                                        <div class="form-text">Yukarıdaki listeden cezaevi seçince ad, ilçe ve adres otomatik dolar; listede yoksa elle yazın.</div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small" for="recipientFatherName">Baba adı</label>
+                                        <input class="form-control" id="recipientFatherName" name="recipientFatherName" value="@l.RecipientFatherName"
+                                               maxlength="@MektupApp.Domain.Letters.Recipient.FatherNameMax" />
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small" for="recipientWard">Koğuş numarası</label>
+                                        <input class="form-control" id="recipientWard" name="recipientWard" value="@l.RecipientWard"
+                                               maxlength="@MektupApp.Domain.Letters.Recipient.WardMax" placeholder="ör. B-12" />
+                                    </div>
+                                </div>
+                            }
+                            <div class="fw-semibold mb-1 mt-3">Gönderen (iade) adresi <span class="text-muted fw-normal">(@l.SenderName)</span></div>
+                            <partial name="~/Views/Letters/_AddressFields.cshtml" model='new AddressFieldsModel("SenderAddress", AddressInput.From(l.SenderAddress))' />
+                            <button class="btn btn-sm btn-primary mt-3">Kaydet</button>
+                            <div class="form-text">Mektup postaya verilene kadar düzenlenebilir. Basıma alındıysa zarfı yeniden yazdırmayı unutmayın.</div>
+                        </form>
+                    </div>
+                </details>
+            </div>
+        }
+
         @{
             // Fiyat dökümü: ödenen (ya da bekleyen) denemede sabitlenen tutarlardan hesaplanır.
             var bd = Model.Payments.FirstOrDefault(p => p.Status == MektupApp.Domain.Payments.PaymentStatus.Succeeded && p.FailureReason is null)
@@ -455,3 +496,10 @@
 </div>
 
 <partial name="_PhotoViewer" />
+
+@section Scripts {
+    @if (l.CanChangeAddress)
+    {
+        <script src="~/js/address-picker.js" asp-append-version="true"></script>
+    }
+}

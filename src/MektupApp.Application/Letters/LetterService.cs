@@ -18,7 +18,8 @@ public sealed class LetterService(
     IUnitOfWork unitOfWork,
     ILetterColorRepository colors,
     MektupApp.Domain.Customers.ICustomerRepository customers,
-    IPricingSettingsRepository pricing)
+    IPricingSettingsRepository pricing,
+    MektupApp.Domain.Prisons.IPrisonRepository prisons)
 {
     private static readonly HashSet<string> AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     /// <summary>Telefonun tam çözünürlüklü fotoğrafı (12–24 MP, yüksek kalite JPEG) sığsın diye 15 MB.</summary>
@@ -291,8 +292,25 @@ public sealed class LetterService(
     public async Task ChangeRecipientAddressAsync(Guid letterId, Guid customerId, AddressDto address, CancellationToken ct = default)
     {
         var letter = await LoadOwnedAsync(letterId, customerId, ct);
-        letter.ChangeRecipientAddress(address.ToDomain());
+        var newAddress = address.ToDomain();
+        // Cezaevi alıcısında listeden başka bir kurum seçildiyse kurum adı da güncellenir (web ve mobil yalnızca adresi gönderir).
+        var institution = letter.Recipient.Type == RecipientType.Inmate ? await FindPrisonNameAsync(newAddress, ct) : null;
+        letter.ChangeRecipientAddress(newAddress, institution);
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Adresi listedeki bir cezaevinin adresiyle birebir aynıysa o cezaevinin adı; değilse null.</summary>
+    private async Task<string?> FindPrisonNameAsync(PostalAddress address, CancellationToken ct)
+    {
+        static string Norm(string s) => string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            .ToLower(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+        var line = Norm(address.Line);
+        var district = Norm(address.District);
+        var matches = (await prisons.ListActiveByCityAsync(address.City, ct))
+            .Where(p => Norm(p.AddressLine) == line && Norm(p.District) == district)
+            .Select(p => p.Name).Distinct().ToList();
+        // Aynı adreste birden çok kurum (ör. kampüs) varsa hangisi olduğu bilinemez; kurum adı değiştirilmez.
+        return matches.Count == 1 ? matches[0] : null;
     }
 
     /// <summary>
