@@ -284,6 +284,22 @@ public class LetterTests
         letter.ChangeRecipientAddress(new PostalAddress("Başka Sok. 1", "Antakya", "Hatay", null));
         Assert.Equal("Hatay Açık Ceza İnfaz Kurumu", letter.Recipient.Detail);
         Assert.Equal("Alıcı adresi güncellendi.", letter.History.Last().Note);
+
+        // Müşteri baba adı ve koğuşu da değiştirir; boş koğuş silinir.
+        letter.ChangeRecipientAddress(letter.Recipient.Address, null, (" Hasan ", ""));
+        Assert.Equal("Hasan", letter.Recipient.FatherName);
+        Assert.Null(letter.Recipient.Ward);
+        Assert.Equal("Hatay Açık Ceza İnfaz Kurumu", letter.Recipient.Detail);
+        Assert.Equal("Alıcı adresi güncellendi; baba adı ve koğuş numarası değiştirildi.", letter.History.Last().Note);
+    }
+
+    [Fact]
+    public void Customer_inmate_note_is_ignored_for_other_recipients()
+    {
+        var letter = NewDraft();
+        letter.ChangeRecipientAddress(letter.Recipient.Address, null, ("Hasan", "C-3"));
+        Assert.Null(letter.Recipient.FatherName);
+        Assert.Null(letter.Recipient.Ward);
     }
 
     [Fact]

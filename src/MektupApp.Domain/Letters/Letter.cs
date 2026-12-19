@@ -565,18 +565,32 @@ public sealed class Letter : AggregateRoot
     /// <summary>
     /// Mektup dağıtıma çıkmadan önce alıcı adresi değiştirilebilir. Cezaevi alıcısında yeni adres başka bir kuruma
     /// aitse <paramref name="institution"/> o kurumun adıdır (null: kurum adı değişmez).
+    /// <paramref name="inmateNote"/> verilirse cezaevi alıcısının baba adı ve koğuş numarası da güncellenir (boş değer siler);
+    /// null ise mevcut değerler korunur. Diğer alıcı türlerinde yok sayılır.
     /// </summary>
-    public void ChangeRecipientAddress(PostalAddress newAddress, string? institution = null)
+    public void ChangeRecipientAddress(PostalAddress newAddress, string? institution = null,
+        (string? FatherName, string? Ward)? inmateNote = null)
     {
         if (!CanChangeAddress)
             throw new DomainException("Dağıtıma çıkmış bir mektubun adresi değiştirilemez.");
         var updated = Recipient.WithAddress(newAddress);
-        if (institution is not null)
-            updated = updated.WithInmateInfo(institution, updated.FatherName, updated.Ward);
-        var institutionChanged = updated.Detail != Recipient.Detail;
+        if (institution is not null || inmateNote is not null)
+            updated = updated.WithInmateInfo(institution ?? updated.Detail,
+                inmateNote is { } n ? n.FatherName : updated.FatherName,
+                inmateNote is { } w ? w.Ward : updated.Ward);
+
+        var others = new List<string>();
+        if (updated.FatherName != Recipient.FatherName) others.Add("baba adı");
+        if (updated.Ward != Recipient.Ward) others.Add("koğuş numarası");
+        var note = updated.Detail != Recipient.Detail
+            ? $"Alıcı cezaevi ve adresi güncellendi ({updated.Detail})."
+            : "Alıcı adresi güncellendi.";
+        if (others.Count > 0)
+            note = note.TrimEnd('.') + $"; {string.Join(" ve ", others)} değiştirildi.";
+
         Recipient = updated;
         if (Status != LetterStatus.Draft)
-            AddHistory(Status, institutionChanged ? $"Alıcı cezaevi ve adresi güncellendi ({updated.Detail})." : "Alıcı adresi güncellendi.");
+            AddHistory(Status, note);
         Touch();
     }
 

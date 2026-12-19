@@ -202,6 +202,9 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
 
   Future<void> _changeAddress() async {
     final controllers = AddressControllers(_letter!.recipientAddress);
+    final isInmate = _letter!.recipientType == 'Inmate';
+    final fatherName = TextEditingController(text: _letter!.recipientFatherName ?? '');
+    final ward = TextEditingController(text: _letter!.recipientWard ?? '');
     final form = GlobalKey<FormState>();
     final address = await showModalBottomSheet<Address>(
       context: context,
@@ -213,28 +216,56 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
           key: form,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Alıcı adresini değiştir', style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+              Text(isInmate ? 'Alıcı bilgilerini değiştir' : 'Alıcı adresini değiştir',
+                  style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text('Mektup postaya verilmeden önce değiştirilebilir.', style: TextStyle(color: Brand.muted)),
               const SizedBox(height: 16),
-              AddressFields(controllers: controllers, prisonMode: _letter!.recipientType == 'Inmate'),
+              AddressFields(controllers: controllers, prisonMode: isInmate),
+              if (isInmate) ...[
+                const SizedBox(height: 12),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      controller: fatherName,
+                      maxLength: 60,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(labelText: 'Alıcının baba adı', counterText: ''),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      controller: ward,
+                      maxLength: 30,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(labelText: 'Koğuş no', hintText: 'Ör. B-12', counterText: ''),
+                    ),
+                  ),
+                ]),
+              ],
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () {
                   if (form.currentState!.validate()) Navigator.pop(c, controllers.value);
                 },
-                child: const Text('Adresi kaydet'),
+                child: Text(isInmate ? 'Bilgileri kaydet' : 'Adresi kaydet'),
               ),
             ]),
           ),
         ),
       ),
     );
+    final inmate = isInmate ? (fatherName: fatherName.text.trim(), ward: ward.text.trim()) : null;
     controllers.dispose();
+    fatherName.dispose();
+    ward.dispose();
     if (address == null || !mounted) return;
     await _run(() async {
-      _show(await AppScope.read(context).api.changeAddress(widget.letterId, address));
-      if (mounted) showMessage(context, 'Alıcı adresi güncellendi.');
+      _show(await AppScope.read(context).api.changeAddress(widget.letterId, address, inmate: inmate));
+      if (mounted) showMessage(context, isInmate ? 'Alıcı bilgileri güncellendi.' : 'Alıcı adresi güncellendi.');
     });
   }
 

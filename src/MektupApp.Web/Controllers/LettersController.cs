@@ -467,12 +467,15 @@ public class LettersController(LetterService letters, AccountService accounts, P
     }
 
     [HttpPost("mektup/{id:guid}/adres")]
-    public async Task<IActionResult> ChangeAddress(Guid id, AddressInput address, CancellationToken ct)
+    public async Task<IActionResult> ChangeAddress(Guid id, AddressInput address, bool inmateFields,
+        string? fatherName, string? ward, CancellationToken ct)
     {
         if (!ModelState.IsValid)
             throw new AppException("Lütfen adres bilgilerini eksiksiz girin.");
-        await letters.ChangeRecipientAddressAsync(id, CustomerId, address.ToDto(), ct);
-        TempData["Success"] = "Alıcı adresi güncellendi.";
+        // Baba adı / koğuş yalnızca formda gösterildiyse (cezaevi alıcısı) güncellenir.
+        await letters.ChangeRecipientAddressAsync(id, CustomerId, address.ToDto(),
+            inmateFields ? new InmateNoteDto(fatherName, ward) : null, ct);
+        TempData["Success"] = inmateFields ? "Alıcı bilgileri güncellendi." : "Alıcı adresi güncellendi.";
         return RedirectToAction(nameof(Details), new { id });
     }
 

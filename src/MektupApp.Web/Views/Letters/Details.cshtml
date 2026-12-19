@@ -234,13 +234,29 @@
             @if (Model.CanChangeAddress && !Model.IsEditable)
             {
                 <div class="card mb-3">
-                    <div class="card-header fw-semibold">Alıcı adresini değiştir</div>
+                    <div class="card-header fw-semibold">@(Model.RecipientType == RecipientType.Inmate ? "Alıcı bilgilerini değiştir" : "Alıcı adresini değiştir")</div>
                     <div class="card-body letter-detail-address">
                         <p class="small text-muted">Mektubunuz postaya verilene kadar adresi değiştirebilirsiniz.</p>
                         <form asp-action="ChangeAddress" asp-route-id="@Model.Id" method="post">
                             <partial name="_AddressFields" model='new AddressFieldsModel("address", AddressInput.From(Model.RecipientAddress),
                                 Model.RecipientType == RecipientType.Inmate ? new PrisonPickerOptions(true) : null)' />
-                            <button class="btn btn-sm btn-outline-primary mt-2" type="submit">Adresi Güncelle</button>
+                            @if (Model.RecipientType == RecipientType.Inmate)
+                            {
+                                <input type="hidden" name="inmateFields" value="true" />
+                                <div class="row g-2 mt-1">
+                                    <div class="col-sm-6">
+                                        <label class="form-label small" for="fatherName">Baba adı</label>
+                                        <input class="form-control" id="fatherName" name="fatherName" value="@Model.RecipientFatherName"
+                                               maxlength="@Recipient.FatherNameMax" autocomplete="off" />
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small" for="ward">Koğuş numarası</label>
+                                        <input class="form-control" id="ward" name="ward" value="@Model.RecipientWard"
+                                               maxlength="@Recipient.WardMax" placeholder="ör. B-12" autocomplete="off" />
+                                    </div>
+                                </div>
+                            }
+                            <button class="btn btn-sm btn-outline-primary mt-2" type="submit">@(Model.RecipientType == RecipientType.Inmate ? "Bilgileri Güncelle" : "Adresi Güncelle")</button>
                         </form>
                     </div>
                 </div>

@@ -201,6 +201,10 @@ public sealed record PaymentStatusApiDto(string MerchantOid, Guid LetterId, stri
 
 public sealed record SimulateRequest(bool Success);
 
+/// <summary>Alıcı adresi değişikliği; cezaevi alıcısında InmateFields=true ile baba adı ve koğuş da gönderilir (boş değer siler).</summary>
+public sealed record ChangeAddressApiRequest(string? Line, string? District, string? City, string? PostalCode,
+    bool InmateFields = false, string? FatherName = null, string? Ward = null);
+
 public sealed record ReviewRequest(int Rating, string? Comment);
 
 /// <param name="Slug">Kampanya sayfası (üyeye özelse null).</param>
@@ -281,10 +285,16 @@ public sealed class MobileLettersController(
         return await DetailsAsync(id, ct);
     }
 
+    /// <summary>
+    /// Alıcı adresini değiştirir. Cezaevi alıcısında InmateFields=true ise baba adı ve koğuş da güncellenir
+    /// (eski uygulama sürümleri yalnızca adres alanlarını gönderir; o zaman bu bilgiler korunur).
+    /// </summary>
     [HttpPut("{id:guid}/address")]
-    public async Task<LetterApiDto> ChangeAddress(Guid id, AddressDto address, CancellationToken ct)
+    public async Task<LetterApiDto> ChangeAddress(Guid id, ChangeAddressApiRequest request, CancellationToken ct)
     {
-        await letters.ChangeRecipientAddressAsync(id, CustomerId, Clean(address, "Alıcı"), ct);
+        var address = Clean(new AddressDto(request.Line ?? "", request.District ?? "", request.City ?? "", request.PostalCode), "Alıcı");
+        await letters.ChangeRecipientAddressAsync(id, CustomerId, address,
+            request.InmateFields ? new InmateNoteDto(request.FatherName, request.Ward) : null, ct);
         return await DetailsAsync(id, ct);
     }
 

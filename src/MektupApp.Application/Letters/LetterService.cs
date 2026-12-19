@@ -289,13 +289,19 @@ public sealed class LetterService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    public async Task ChangeRecipientAddressAsync(Guid letterId, Guid customerId, AddressDto address, CancellationToken ct = default)
+    public Task ChangeRecipientAddressAsync(Guid letterId, Guid customerId, AddressDto address, CancellationToken ct = default) =>
+        ChangeRecipientAddressAsync(letterId, customerId, address, null, ct);
+
+    /// <param name="inmateNote">Cezaevi alıcısının baba adı ve koğuşu (null: değiştirilmez; boş değer siler).</param>
+    public async Task ChangeRecipientAddressAsync(Guid letterId, Guid customerId, AddressDto address,
+        InmateNoteDto? inmateNote, CancellationToken ct = default)
     {
         var letter = await LoadOwnedAsync(letterId, customerId, ct);
         var newAddress = address.ToDomain();
-        // Cezaevi alıcısında listeden başka bir kurum seçildiyse kurum adı da güncellenir (web ve mobil yalnızca adresi gönderir).
+        // Cezaevi alıcısında listeden başka bir kurum seçildiyse kurum adı da güncellenir (istemci yalnızca adresi gönderir).
         var institution = letter.Recipient.Type == RecipientType.Inmate ? await FindPrisonNameAsync(newAddress, ct) : null;
-        letter.ChangeRecipientAddress(newAddress, institution);
+        letter.ChangeRecipientAddress(newAddress, institution,
+            inmateNote is null ? null : (inmateNote.FatherName, inmateNote.Ward));
         await unitOfWork.SaveChangesAsync(ct);
     }
 

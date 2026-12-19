@@ -2,6 +2,9 @@ using MektupApp.Domain.Letters;
 
 namespace MektupApp.Application.Letters;
 
+/// <summary>Cezaevi alıcısının baba adı ve koğuş numarası (adres değişikliğinde birlikte güncellenir).</summary>
+public sealed record InmateNoteDto(string? FatherName, string? Ward);
+
 /// <param name="PostalCode">İsteğe bağlı (formlarda şimdilik gizli).</param>
 public sealed record AddressDto(string Line, string District, string City, string? PostalCode = null)
 {

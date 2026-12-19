@@ -126,8 +126,12 @@ class BiMektupApi {
 
   Future<Letter> cancelLetter(String id) async => Letter.fromJson(await client.post('/api/mobile/letters/$id/cancel'));
 
-  Future<Letter> changeAddress(String id, Address a) async =>
-      Letter.fromJson(await client.put('/api/mobile/letters/$id/address', a.toJson()));
+  /// Cezaevi alıcısında [inmate] verilirse baba adı ve koğuş da güncellenir (boş değer siler).
+  Future<Letter> changeAddress(String id, Address a, {({String fatherName, String ward})? inmate}) async =>
+      Letter.fromJson(await client.put('/api/mobile/letters/$id/address', {
+        ...a.toJson(),
+        if (inmate != null) ...{'inmateFields': true, 'fatherName': inmate.fatherName, 'ward': inmate.ward},
+      }));
 
   Future<Letter> addPhoto(String id, List<int> bytes, String fileName) async =>
       Letter.fromJson(await client.upload('/api/mobile/letters/$id/photos', bytes, fileName));
