@@ -217,14 +217,13 @@ class AccountScreen extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReviewsScreen())),
               ),
-              if (support.whatsAppNumber != null) ...[
+              if (support.whatsAppUri != null) ...[
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(
-                  leading: const Icon(Icons.chat_outlined, color: Color(0xFF25D366)),
+                  leading: const WhatsAppIcon(),
                   title: const Text('WhatsApp destek'),
                   subtitle: Text([support.whatsAppDisplay, support.hours].whereType<String>().join(' · ')),
-                  onTap: () => _open(context, Uri.parse(
-                      'https://wa.me/${support.whatsAppNumber}?text=${Uri.encodeComponent('Merhaba, BiMektubum uygulaması hakkında yardım almak istiyorum.')}')),
+                  onTap: () => _open(context, support.whatsAppUri!),
                 ),
               ],
               if (support.email != null) ...[

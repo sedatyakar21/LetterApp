@@ -45,6 +45,12 @@ class Support {
   Support(this.whatsAppNumber, this.whatsAppDisplay, this.email, this.hours);
   final String? whatsAppNumber;
   final String? whatsAppDisplay;
+
+  /// Destek mesajı hazır gelen WhatsApp bağlantısı; numara tanımlı değilse null.
+  Uri? get whatsAppUri => (whatsAppNumber ?? '').isEmpty
+      ? null
+      : Uri.parse('https://wa.me/$whatsAppNumber?text=${Uri.encodeComponent('Merhaba, BiMektubum uygulaması hakkında yardım almak istiyorum.')}');
+
   final String? email;
   final String? hours;
 }

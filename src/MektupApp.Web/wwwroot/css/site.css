@@ -419,6 +419,10 @@ a:hover { color: var(--burgundy); }
     box-shadow: 0 8px 22px rgba(18, 140, 76, .35);
     transition: transform .2s ease, box-shadow .2s ease;
 }
+.wa-menu-item:not(:active) { color: #128C4C; } /* açık zeminde okunaklı koyu WhatsApp yeşili */
+[data-bs-theme="dark"] .wa-menu-item:not(:active) { color: #25D366; }
+.wa-menu-icon { color: #25D366; margin-right: 3px; } /* Üye menüsündeki WhatsApp simgesi */
+.wa-menu-icon svg { vertical-align: -.25em; }
 .wa-fab:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(18, 140, 76, .45); }
 .wa-fab:focus-visible { outline: 3px solid rgba(37, 211, 102, .45); outline-offset: 3px; }
 .wa-help.open .wa-fab { background: #128C4C; }

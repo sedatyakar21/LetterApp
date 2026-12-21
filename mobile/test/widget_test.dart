@@ -95,6 +95,18 @@ void main() {
     });
   });
 
+  group('WhatsApp destek bağlantısı', () {
+    test('numara varsa hazır mesajlı wa.me bağlantısı', () {
+      final uri = AppSettings.fromJson(_config()).support.whatsAppUri!;
+      expect('${uri.host}${uri.path}', 'wa.me/905434277791');
+      expect(uri.queryParameters['text'], contains('BiMektubum uygulaması hakkında yardım'));
+    });
+    test('numara yoksa bağlantı da yok', () {
+      expect(Support(null, null, null, null).whatsAppUri, isNull);
+      expect(Support('', '', null, null).whatsAppUri, isNull);
+    });
+  });
+
   group('Locations (il / ilçe)', () {
     final loc = Locations.fromJson([
       {'name': 'Ankara', 'districts': ['Çankaya', 'Keçiören']},

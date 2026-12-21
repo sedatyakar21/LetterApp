@@ -424,3 +424,13 @@ class BrandHeader extends StatelessWidget {
     );
   }
 }
+
+/// Yeşil WhatsApp simgesi (web'deki _WhatsAppIcon ile aynı çizim).
+class WhatsAppIcon extends StatelessWidget {
+  const WhatsAppIcon({super.key, this.size = 24});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      Image.asset('assets/images/whatsapp.png', width: size, height: size, excludeFromSemantics: true);
+}

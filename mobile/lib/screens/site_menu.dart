@@ -85,6 +85,7 @@ class SiteMenuButton extends StatelessWidget {
     _MenuAction push(Widget Function() screen) =>
         _MenuAction((c) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => screen())));
 
+    final whatsApp = session.settings?.support.whatsAppUri;
     final signedIn = shell != null && me != null;
     return [
       if (signedIn) _MenuEntry('Ana Sayfa', page(ShellPage.home), selected: shell.page == ShellPage.home),
@@ -102,8 +103,9 @@ class SiteMenuButton extends StatelessWidget {
         _MenuEntry.header('👤 ${me.firstName}'),
         _MenuEntry('👤 Hesabım', page(ShellPage.account), selected: shell.page == ShellPage.account, sub: true),
         _MenuEntry('🎁 Puanlarım', push(() => const PointsScreen()), sub: true),
-        _MenuEntry('✉️ Mektuplarım', page(ShellPage.letters), sub: true),
         _MenuEntry('❤️ Özlem Sayacı', push(() => const CounterScreen()), sub: true),
+        if (whatsApp != null) _MenuEntry('WhatsApp Yardım', _MenuAction.web(whatsApp), sub: true, icon: const WhatsAppIcon(size: 19),
+              color: Brand.dark ? const Color(0xFF25D366) : const Color(0xFF128C4C)),
         _MenuEntry('Çıkış Yap', _MenuAction(_logout), sub: true, divider: true),
       ] else ...[
         _MenuEntry('Giriş Yap', null, selected: true),
@@ -134,7 +136,7 @@ class _MenuAction {
 }
 
 class _MenuEntry {
-  _MenuEntry(this.label, this.action, {this.selected = false, this.sub = false, this.button = false, this.divider = false})
+  _MenuEntry(this.label, this.action, {this.selected = false, this.sub = false, this.button = false, this.divider = false, this.icon, this.color})
       : header = false;
   _MenuEntry.header(this.label)
       : action = null,
@@ -142,9 +144,17 @@ class _MenuEntry {
         sub = false,
         button = false,
         divider = false,
+        icon = null,
+        color = null,
         header = true;
 
   final String label;
+
+  /// Etiketin solundaki simge (emojisi olmayan satırlar için).
+  final Widget? icon;
+
+  /// Yazı rengi; null: menünün olağan rengi.
+  final Color? color;
 
   /// null: menüyü kapatmaktan başka bir şey yapmaz (bulunulan sayfa).
   final _MenuAction? action;
@@ -201,7 +211,10 @@ class _MenuPanel extends StatelessWidget {
             width: double.infinity,
             color: e.selected ? Brand.burgundy.withValues(alpha: Brand.dark ? 0.2 : 0.08) : null,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Text(e.label, style: TextStyle(fontSize: 15, color: e.selected ? Brand.burgundy : Brand.ink)),
+            child: Row(children: [
+              if (e.icon != null) ...[e.icon!, const SizedBox(width: 5)],
+              Expanded(child: Text(e.label, style: TextStyle(fontSize: 15, color: e.selected ? Brand.burgundy : e.color ?? Brand.ink))),
+            ]),
           ),
         );
 
