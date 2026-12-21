@@ -105,6 +105,40 @@ public sealed record CustomerRowDto(
     public bool IsReturningMember => PreviousCustomerId is not null;
 }
 
+/// <summary>Teslim edilen siparişler raporunun bir satırı. Tutarlar ödeme anında sabitlenen değerlerdir.</summary>
+/// <param name="DeliveredAt">Teslim edildi olarak işaretlendiği an (UTC).</param>
+/// <param name="Collected">Müşteriden tahsil edilen tutar (MektupPuan düşülmüş).</param>
+/// <param name="PointsDiscount">Kullanılan MektupPuan'ın TL karşılığı; KDV dahil sipariş tutarının parçasıdır.</param>
+/// <param name="VatAmount">Sipariş tutarına dahil KDV.</param>
+/// <param name="IsTest">Ödeme sağlayıcının test modunda alındı (gerçek tahsilat değil).</param>
+public sealed record DeliveredOrderRowDto(
+    Guid Id,
+    string OrderNo,
+    string SenderName,
+    string RecipientName,
+    DateTime DeliveredAt,
+    PaymentMethod? PaymentMethod,
+    decimal Collected,
+    decimal PointsDiscount,
+    decimal VatAmount,
+    decimal VatRate,
+    bool IsTest)
+{
+    /// <summary>KDV dahil sipariş tutarı (indirimler sonrası, puan düşülmeden önce).</summary>
+    public decimal Total => Collected + PointsDiscount;
+    /// <summary>KDV hariç sipariş tutarı (indirimler sonrası matrah).</summary>
+    public decimal Net => Total - VatAmount;
+}
+
+/// <summary>İki gün dahil (Türkiye saatiyle) teslim edilen siparişler ve toplamları.</summary>
+public sealed record DeliveredOrdersReportDto(DateOnly From, DateOnly To, IReadOnlyList<DeliveredOrderRowDto> Rows)
+{
+    public decimal NetTotal => Rows.Sum(r => r.Net);
+    public decimal VatTotal => Rows.Sum(r => r.VatAmount);
+    public decimal GrandTotal => Rows.Sum(r => r.Total);
+    public decimal PointsTotal => Rows.Sum(r => r.PointsDiscount);
+}
+
 public interface IAdminQueries
 {
     Task<DashboardDto> GetDashboardAsync(CancellationToken ct = default);
@@ -114,4 +148,6 @@ public interface IAdminQueries
     /// <summary>Sekme başlıklarındaki sayılar (arama / kaynak filtresinden bağımsız).</summary>
     Task<IReadOnlyDictionary<CustomerListTab, int>> CountCustomersByTabAsync(CancellationToken ct = default);
     Task<CustomerRowDto?> GetCustomerAsync(Guid id, CancellationToken ct = default);
+    /// <summary>Verilen günler arasında (ikisi de dahil, Türkiye saatiyle) teslim edilen siparişler; en yeni teslim önce.</summary>
+    Task<DeliveredOrdersReportDto> GetDeliveredOrdersAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
 }

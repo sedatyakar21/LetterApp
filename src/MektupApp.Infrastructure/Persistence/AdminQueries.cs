@@ -3,6 +3,7 @@ using MektupApp.Domain.Common;
 using MektupApp.Domain.Customers;
 using MektupApp.Domain.Letters;
 using MektupApp.Domain.Loyalty;
+using MektupApp.Domain.Payments;
 using Microsoft.EntityFrameworkCore;
 
 namespace MektupApp.Infrastructure.Persistence;
@@ -191,6 +192,30 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
 
     public async Task<CustomerRowDto?> GetCustomerAsync(Guid id, CancellationToken ct = default) =>
         (await ToCustomerRows(db.Customers.AsNoTracking().Where(c => c.Id == id), ct)).FirstOrDefault();
+
+    public async Task<DeliveredOrdersReportDto> GetDeliveredOrdersAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        var startUtc = ToUtc(from.ToDateTime(TimeOnly.MinValue));
+        var endUtc = ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
+        // Teslim zamanı durum geçmişinden, KDV mektubun ödendiği denemeden (ödeme anında sabitlenmiş) okunur.
+        var rows = await (
+            from l in AdminLetters
+            where l.Status == LetterStatus.Delivered
+            let deliveredAt = db.Set<LetterStatusChange>()
+                .Where(h => h.LetterId == l.Id && h.Status == LetterStatus.Delivered)
+                .Min(h => (DateTime?)h.At)
+            where deliveredAt >= startUtc && deliveredAt < endUtc
+            join p in db.Set<Payment>().AsNoTracking() on l.PaymentReference equals p.MerchantOid into payments
+            from p in payments.DefaultIfEmpty()
+            orderby deliveredAt descending
+            select new DeliveredOrderRowDto(
+                l.Id, l.OrderNo, l.SenderName, l.Recipient.FullName, deliveredAt!.Value, l.PaymentMethod,
+                l.PaidAmount ?? 0, l.PointsDiscount,
+                p == null ? 0 : p.VatAmount, p == null ? 0 : p.VatRate, p != null && p.IsTest))
+            .ToListAsync(ct);
+        return new DeliveredOrdersReportDto(from, to, rows);
+    }
 
     // ---------- Yardımcılar ----------
 
