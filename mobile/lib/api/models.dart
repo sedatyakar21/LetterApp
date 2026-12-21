@@ -272,6 +272,7 @@ class AppSettings {
         calendar = j['calendar'] == null ? null : CalendarInfo.fromJson(j['calendar'] as Map<String, dynamic>),
         appUpdate = j['appUpdate'] == null ? null : AppUpdateInfo.fromJson(j['appUpdate'] as Map<String, dynamic>),
         minPasswordLength = j['minPasswordLength'] as int,
+        reviewReward = _d(j['reviewReward'] ?? 0),
         loyaltyEnabled = j['loyaltyEnabled'] as bool,
         mobilePaymentAvailable = j['mobilePaymentAvailable'] as bool,
         paymentSimulation = j['paymentSimulation'] as bool,
@@ -315,6 +316,9 @@ class AppSettings {
   final int maxPhotos, maxPhotoBytes, maxDocuments, maxDocumentBytes, maxContentLength, charsPerPage, charsPerLineBreak, minPasswordLength;
   final bool loyaltyEnabled, mobilePaymentAvailable, paymentSimulation;
   final Support support;
+
+  /// Onaylanan mektup yorumu başına MektupPuan (Yönetim → MektupPuan); 0 ya da eski sunucu: gösterilmez.
+  final double reviewReward;
 
   /// Baskı yerleşimine göre sayfa kuralı (eski sunucuda yok; o zaman karakter sayısıyla kaba tahmin).
   final PageLayout? pageLayout;

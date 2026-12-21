@@ -20,6 +20,7 @@ public sealed record OptionDto(string Value, string Label, string? Color = null)
 
 public sealed record SupportDto(string? WhatsAppNumber, string? WhatsAppDisplay, string? Email, string? Hours);
 
+/// <param name="ReviewReward">Onaylanan yorum başına MektupPuan (Yönetim → MektupPuan); 0: puan verilmez.</param>
 public sealed record MobileConfigDto(
     PriceList Prices,
     IReadOnlyList<OptionDto> RecipientTypes,
@@ -50,7 +51,8 @@ public sealed record MobileConfigDto(
     string? SameDayNote = null,
     int? PostingCutoffMinutes = null,
     CalendarApiDto? Calendar = null,
-    AppUpdateApiDto? AppUpdate = null);
+    AppUpdateApiDto? AppUpdate = null,
+    decimal ReviewReward = 0);
 
 /// <summary>
 /// Açılıştaki güncelleme uyarısı (Yönetim → SEO). Uygulama kendi platformunun sürümlerine bakar:
@@ -121,6 +123,7 @@ public sealed class MobileContentController(
         var s = support.Value;
         var prices = await pricing.GetCurrentAsync(ct);
         var site = await seo.GetAsync(ct);
+        var points = await loyalty.GetSettingsAsync(ct);
         // Kağıt / zarf renkleri Yönetim → Renkler'den (silinmemişler, sırasıyla); "Beyaz" standart ve ücretsizdir.
         var palette = await colors.CatalogAsync(ct);
         IReadOnlyList<OptionDto> ColorOptions(LetterColorKind kind) =>
@@ -138,7 +141,7 @@ public sealed class MobileContentController(
             Letter.MaxPostcards, Letter.MaxPhotos, LetterService.MaxPhotoBytes,
             Letter.MaxDocuments, LetterService.MaxDocumentBytes, Letter.MaxContentLength,
             LetterPages.CharsPerPage, LetterPages.CharsPerLineBreak, AccountService.MinPasswordLength,
-            (await loyalty.GetSettingsAsync(ct)).IsEnabled,
+            points.IsEnabled,
             paymentProvider.SupportsMobilePayment && prices.MobilePaymentOffered, paymentProvider.IsSimulation,
             new SupportDto(s.WhatsAppEnabled ? s.Digits : null, s.WhatsAppDisplay, s.Email, s.Hours),
             // Kontrol adımındaki zarfa yazılan tahmini ağırlık için birim ağırlıklar (Yönetim → Ağırlıklar).
@@ -155,7 +158,8 @@ public sealed class MobileContentController(
                 ? new CalendarApiDto(cal.Title, cal.Description, MektupApp.Web.Controllers.CalendarImageController.PreviewUrl(Url, cal.UpdatedAt),
                     cal.Price, cal.FreeMinExtras)
                 : null,
-            AppUpdateDto(site));
+            AppUpdateDto(site),
+            points.ReviewReward);
     }
 
     private static AppUpdateApiDto AppUpdateDto(MektupApp.Application.Seo.SeoSnapshot site)

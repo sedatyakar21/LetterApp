@@ -877,6 +877,7 @@ class _ReviewCardState extends State<_ReviewCard> {
   @override
   Widget build(BuildContext context) {
     final r = widget.letter.review;
+    final reward = AppScope.of(context).settings?.reviewReward ?? 0;
     if (r != null) {
       return SectionCard(
         title: 'Yorumunuz',
@@ -895,6 +896,14 @@ class _ReviewCardState extends State<_ReviewCard> {
     return SectionCard(
       title: 'Mektubunuz ulaştı, deneyiminizi puanlayın',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (reward > 0)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: Brand.success.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+            child: Text('🎁 Yorumunuz onaylanınca ${number(reward)} MektupPuan kazanırsınız.',
+                style: TextStyle(color: Brand.success, fontSize: 13)),
+          ),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(children: [

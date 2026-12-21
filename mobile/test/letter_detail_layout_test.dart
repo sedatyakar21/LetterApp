@@ -73,7 +73,8 @@ Map<String, dynamic> _letter(String status,
       'invoicePending': !invoice && status == 'Paid',
     };
 
-Map<String, dynamic> _config() => {
+Map<String, dynamic> _config({double? reviewReward = 25}) => {
+      'reviewReward': ?reviewReward,
       'prices': {
         'basePrice': 290, 'extraPage': 30, 'photo': 20, 'document': 25, 'postcard': 35, 'coloredPaper': 15,
         'coloredEnvelope': 15, 'scent': 40, 'mobilePaymentSurchargeRate': 0.3,
@@ -152,6 +153,25 @@ void main() {
         });
       }
     }
+  }
+
+  for (final (reward, visible) in [(25.0, true), (0.0, false), (null, false)]) {
+    testWidgets('yorum puanı bilgisi: ${reward ?? 'eski sunucu'}', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 5000);
+      addTearDown(tester.view.reset);
+      final client = ApiClient(
+          httpClient: MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode(_letter('Paid'))), 200,
+              headers: {'content-type': 'application/json; charset=utf-8'})));
+      await tester.pumpWidget(AppScope(
+        session: Session(client: client)..settings = AppSettings.fromJson(_config(reviewReward: reward)),
+        child: MaterialApp(theme: buildTheme(Brightness.light), home: const LetterDetailScreen(letterId: 'x')),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Yorumu gönder'), findsOneWidget);
+      expect(find.textContaining('onaylanınca 25 MektupPuan'), visible ? findsOneWidget : findsNothing);
+      expect(find.textContaining('MektupPuan kazanırsınız'), visible ? findsOneWidget : findsNothing);
+    });
   }
 
   // Düzenleme ekranının adımları (ödeme hariç) birlikte kurulur; fotoğraflı taslakta hiçbiri taşmamalı.
