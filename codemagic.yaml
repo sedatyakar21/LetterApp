@@ -15,6 +15,22 @@ definitions:
       name: Paketleri indir
       script: flutter pub get
     # CocoaPods (ios/Podfile) "flutter build" sırasında kendiliğinden kurulur.
+    - &write_firebase_config
+      name: Firebase ayar dosyasını yaz (anlık bildirim)
+      # Codemagic → uygulama → Environment variables: GOOGLE_SERVICE_INFO_PLIST (Secret), grup "firebase".
+      # Değer: Firebase'den indirilen GoogleService-Info.plist dosyasının base64 hali.
+      script: |
+        set -e
+        PLIST=ios/Runner/GoogleService-Info.plist
+        if [ -z "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+          echo "GOOGLE_SERVICE_INFO_PLIST değişkeni tanımlı değil (grup: firebase)."; exit 1
+        fi
+        echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > "$PLIST"
+        plutil -lint "$PLIST"
+        BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :BUNDLE_ID" "$PLIST")
+        if [ "$BUNDLE" != "com.bimektubum.bimektubum" ]; then
+          echo "Plist başka bir uygulamaya ait: $BUNDLE"; exit 1
+        fi
 
 workflows:
   ios-test:
@@ -26,10 +42,13 @@ workflows:
       flutter: *flutter_version
       xcode: latest
       cocoapods: default
+      groups:
+        - firebase
     # Otomatik tetikleme yok: Codemagic'te "Start new build" ile elle başlatılır (ücretsiz dakikalar web
     # değişikliklerinde harcanmasın).
     scripts:
       - *get_packages
+      - *write_firebase_config
       - name: Kod denetimi
         script: flutter analyze --no-fatal-infos
       - name: iOS derle (imzasız)
@@ -54,10 +73,13 @@ workflows:
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.bimektubum.bimektubum
+      groups:
+        - firebase
       vars:
         API_BASE_URL: *api_base_url
     scripts:
       - *get_packages
+      - *write_firebase_config
       - name: İmzalama profillerini projeye uygula
         script: xcode-project use-profiles
       - name: IPA derle

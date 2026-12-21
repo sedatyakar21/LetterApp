@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# Firebase ayar dosyası: Codemagic'te GOOGLE_SERVICE_INFO_PLIST değişkeninden yazılır (codemagic.yaml).
+Runner/GoogleService-Info.plist

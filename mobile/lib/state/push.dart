@@ -78,6 +78,7 @@ class PushNotifications {
         if (settings.authorizationStatus == AuthorizationStatus.denied) {
           _registeredFor = me.email; // izin verilmedi: bu oturumda tekrar sorulmaz
         } else {
+          await _waitForApns();
           // ignore: deprecated_member_use
           _token ??= await FirebaseMessaging.instance.getToken();
           final token = _token;
@@ -100,6 +101,15 @@ class PushNotifications {
     if (pending != null) {
       _pending = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => _open(pending));
+    }
+  }
+
+  /// iPhone'da Apple kimliği (APNs) izin verildikten birkaç saniye sonra gelir; o gelmeden FCM kimliği alınamaz.
+  /// En fazla 10 sn beklenir; yine gelmezse kayıt sonraki açılışta yapılır.
+  static Future<void> _waitForApns() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    for (var i = 0; i < 20 && await FirebaseMessaging.instance.getAPNSToken() == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     }
   }
 
