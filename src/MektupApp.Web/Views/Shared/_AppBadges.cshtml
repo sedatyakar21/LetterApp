@@ -22,7 +22,7 @@
                 <span><span class="app-badge-top">@b.Top</span><span class="app-badge-name">@b.Name</span></span>
             </a>
         }
-        else
+        else if (ViewData["HideSoonBadges"] is not true)
         {
             <span class="app-badge is-soon" aria-label="@b.Store uygulaması yakında">
                 @Html.Raw(b.Icon)

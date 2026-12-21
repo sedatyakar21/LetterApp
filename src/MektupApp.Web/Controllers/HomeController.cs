@@ -124,6 +124,14 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
     [HttpGet("sayac")]
     public IActionResult Counter() => View();
 
+    /// <summary>QR kodun adresi: iPhone App Store'a, Android Google Play'e; bağlantı yoksa ve bilgisayarda ana sayfaya.</summary>
+    [HttpGet("uygulama")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> App([FromServices] MektupApp.Application.Seo.SeoService seo) =>
+        AppStoreLink.For(Request.Headers.UserAgent.ToString(), await seo.GetAsync()) is { } store
+            ? Redirect(store)
+            : RedirectToAction(nameof(Index));
+
     /// <summary>Eski adres (kayıt formu, mobil uygulama): yönetim panelinden girilen üyelik sözleşmesine yönlendirir.</summary>
     [HttpGet("uyelik-sozlesmesi")]
     public IActionResult Terms() =>
