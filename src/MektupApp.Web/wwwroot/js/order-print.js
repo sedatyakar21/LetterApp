@@ -50,6 +50,11 @@
         });
     }
 
+    // Satır aralığı (px): ilk değer normal baskı düzeni (site.css .paper ile aynı). Son sayfaya yalnızca birkaç satır
+    // kalıyorsa sıradaki daha sık değerler denenir; mektup bir sayfa kısalıyorsa ilk işe yarayan kullanılır.
+    const lineHeights = [32, 31, 30, 29, 28];
+    const maxOrphanLines = 3;
+
     function paginateLetter(first) {
         const template = first.cloneNode(true);
         template.querySelector(".letter-head")?.remove();
@@ -77,9 +82,28 @@
         };
         const isSpace = (i) => /\s/.test(full[i] ?? "");
 
+        const layout = (lineHeight) => layoutPages(first, template, full, slice, isSpace, lineHeight);
+        const [normal, ...tighter] = lineHeights;
+        let pages = layout(normal);
+        const last = pages[pages.length - 1].querySelector(".paper-content");
+        if (pages.length > 1 && last.offsetHeight <= maxOrphanLines * normal + 1) {
+            const count = pages.length;
+            for (const lineHeight of [...tighter, normal]) {
+                pages.slice(1).forEach(p => p.remove());
+                pages = layout(lineHeight);
+                if (pages.length < count) break;
+            }
+        }
+        numberPages(pages);
+    }
+
+    // Metni verilen satır aralığıyla sayfalara yerleştirir; ilk sayfadan sonrasını DOM'a ekler ve sayfaları döndürür.
+    function layoutPages(first, template, full, slice, isSpace, lineHeight) {
+        const setLineHeight = (p) => { p.querySelector(".paper").style.lineHeight = `${lineHeight}px`; };
         const pages = [first];
         let page = first;
         let start = 0;
+        setLineHeight(first);
         while (start < full.length && isSpace(start)) start++;
         for (let guard = 0; guard < 200; guard++) {
             const content = page.querySelector(".paper-content");
@@ -106,11 +130,12 @@
             if (start >= full.length) break;
 
             const next = template.cloneNode(true);
+            setLineHeight(next);
             page.after(next);
             page = next;
             pages.push(page);
         }
-        numberPages(pages);
+        return pages;
     }
 
     async function paginateLetters() {

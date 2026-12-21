@@ -2,6 +2,10 @@
 
 @page { size: A4; margin: 12mm; }
 
+/* site.css 768px'den dar ekranda kök yazıyı 15px'e indirir; A4 baskı alanı (703px) da dar sayılır. Sayfalar ekranda
+   bölündüğü için baskı aynı boyutta olmalı: yoksa yazı küçülür, sayfada yer varken metin sonraki sayfaya kalır. */
+html { font-size: 16px; }
+
 .print-body { background: #e9e7e2; }
 
 .print-toolbar {
