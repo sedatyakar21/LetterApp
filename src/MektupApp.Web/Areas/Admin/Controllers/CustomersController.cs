@@ -9,7 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace MektupApp.Web.Areas.Admin.Controllers;
 
 /// <summary>Müşteri yönetimi: listeleme, arama, engelleme ve yönetici yetkisi.</summary>
-public class CustomersController(IAdminQueries queries, CustomerAdminService customers, LoyaltyService loyalty) : AdminControllerBase
+public class CustomersController(IAdminQueries queries, CustomerAdminService customers, LoyaltyService loyalty,
+    MektupApp.Domain.Notifications.IPushDeviceRepository pushDevices) : AdminControllerBase
 {
     /// <param name="tab">Sekme: Aktif, Onaylanmadı, Tümü, Engellenmiş, Silinmiş, Yöneticiler.</param>
     /// <param name="onaysiz">Eski bağlantılar (ör. günlük onaysız kayıt e-postası): "Üyelik onaylanmadı" sekmesi.</param>
@@ -54,7 +55,8 @@ public class CustomersController(IAdminQueries queries, CustomerAdminService cus
         return View(new CustomerDetailsViewModel
         {
             Customer = customer, Letters = letters, Points = points, IsSelf = id == CurrentUserId,
-            BirthDate = await customers.GetBirthDateAsync(id, ct)
+            BirthDate = await customers.GetBirthDateAsync(id, ct),
+            PushDeviceCount = (await pushDevices.ListByCustomerAsync(id, ct)).Count
         });
     }
 

@@ -44,6 +44,8 @@ public sealed class CustomerDetailsViewModel
     public required MektupApp.Application.Loyalty.LoyaltyAccountDto Points { get; init; }
     public bool IsSelf { get; init; }
     public DateOnly? BirthDate { get; init; }
+    /// <summary>Mobil uygulamada bildirim izni verip kaydettiği cihaz sayısı.</summary>
+    public int PushDeviceCount { get; init; }
 }
 
 /// <summary>Zarfa basılan tahmini ağırlık için birim ağırlıklar (gram).</summary>

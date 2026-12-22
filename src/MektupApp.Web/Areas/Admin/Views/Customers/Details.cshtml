@@ -11,6 +11,8 @@
 <a asp-action="Index" class="small">← Müşteriler</a>
 <h1 class="h4 mt-1 mb-3">
     @c.FullName
+    @{ var pushLabel = Model.PushDeviceCount > 0 ? $"Anlık bildirime izin vermiş ({Model.PushDeviceCount} cihaz)" : "Anlık bildirim izni yok"; }
+    <span class="push-dot @(Model.PushDeviceCount > 0 ? "on" : "off") align-middle me-1" title="@pushLabel" role="img" aria-label="@pushLabel"></span>
     @if (c.IsAdmin) { <span class="badge bg-dark">Yönetici</span> }
     @if (c.IsDeleted) { <span class="badge bg-secondary">Silinmiş</span> }
     else if (!c.IsActive) { <span class="badge bg-danger">Engelli</span> }
