@@ -57,7 +57,7 @@
                 Davet ettiği üye: <strong>@c.ReferredCount</strong>
                 @if (c.ReferredCount > 0)
                 {
-                    <a asp-action="Index" asp-route-referredBy="@c.Id">(listele)</a>
+                    <a asp-action="Index" asp-route-referredBy="@c.Id" asp-route-tab="All">(listele)</a>
                 }
             </div>
             <hr class="my-2" />

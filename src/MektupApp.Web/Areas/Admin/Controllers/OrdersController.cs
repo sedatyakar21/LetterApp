@@ -12,8 +12,10 @@ namespace MektupApp.Web.Areas.Admin.Controllers;
 public class OrdersController(IAdminQueries queries, FulfillmentService fulfillment, CarrierShippingService shipping,
     MektupApp.Application.Payments.PaymentService payments) : AdminControllerBase
 {
-    public async Task<IActionResult> Index(LetterStatus? status, string? q, int page = 1, CancellationToken ct = default)
+    /// <param name="tumu">"Tümü" sekmesi; durum verilmezse "Taslak" sekmesi açılır.</param>
+    public async Task<IActionResult> Index(LetterStatus? status, string? q, bool tumu = false, int page = 1, CancellationToken ct = default)
     {
+        if (status is null && !tumu) status = LetterStatus.Draft;
         var result = await queries.SearchLettersAsync(new LetterSearchCriteria(status, q, Page: page), ct);
         var counts = await queries.CountLettersByStatusAsync(ct);
         await SetCarrierInfoAsync(ct);

@@ -11,12 +11,13 @@ namespace MektupApp.Web.Areas.Admin.Controllers;
 /// <summary>Müşteri yönetimi: listeleme, arama, engelleme ve yönetici yetkisi.</summary>
 public class CustomersController(IAdminQueries queries, CustomerAdminService customers, LoyaltyService loyalty) : AdminControllerBase
 {
-    /// <param name="tab">Sekme: Tümü, Aktif, Onaylanmadı, Engellenmiş, Silinmiş, Yöneticiler.</param>
+    /// <param name="tab">Sekme: Aktif, Onaylanmadı, Tümü, Engellenmiş, Silinmiş, Yöneticiler.</param>
     /// <param name="onaysiz">Eski bağlantılar (ör. günlük onaysız kayıt e-postası): "Üyelik onaylanmadı" sekmesi.</param>
     public async Task<IActionResult> Index(string? q, AcquisitionChannel? channel, Guid? referredBy, CustomerListTab? tab = null,
         bool onaysiz = false, int page = 1, CancellationToken ct = default)
     {
-        var current = tab ?? (onaysiz ? CustomerListTab.Unconfirmed : CustomerListTab.All);
+        // Sekme verilmezse "Aktif" açılır; "Tümü" sekmesi bağlantılarda açıkça tab=All ile gelir.
+        var current = tab ?? (onaysiz ? CustomerListTab.Unconfirmed : CustomerListTab.Active);
         return View(new CustomersIndexViewModel
         {
             Result = await queries.SearchCustomersAsync(new CustomerSearchCriteria(q, channel, referredBy, page, Tab: current), ct),

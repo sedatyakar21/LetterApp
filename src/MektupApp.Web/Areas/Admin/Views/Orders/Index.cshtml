@@ -1,14 +1,14 @@
 @model OrdersIndexViewModel
 @{
     ViewData["Title"] = "Siparişler";
-    var tabs = new LetterStatus?[] { null, LetterStatus.Paid, LetterStatus.InProduction, LetterStatus.Shipped, LetterStatus.Delivered, LetterStatus.Cancelled, LetterStatus.AwaitingPayment, LetterStatus.Draft };
+    var tabs = new LetterStatus?[] { LetterStatus.Draft, LetterStatus.Paid, LetterStatus.InProduction, LetterStatus.Shipped, LetterStatus.Delivered, LetterStatus.Cancelled, LetterStatus.AwaitingPayment, null };
     var allCount = Model.Counts.Values.Sum();
     // Toplu işlem: "Ödendi" sekmesinde basıma alma, "Basımda" sekmesinde PTT'ye kaydedip postaya verme.
     var canBulk = Model.Status is LetterStatus.Paid or LetterStatus.InProduction && Model.Result.Items.Count > 0;
     // Toplu yazdırma her sekmede kullanılabilir.
     var canSelect = Model.Result.Items.Count > 0;
     var pager = new PagerModel(Model.Result.Page, Model.Result.TotalPages, Model.Result.TotalCount,
-        p => Url.Action("Index", new { status = Model.Status, q = Model.Query, page = p }));
+        p => Url.Action("Index", new { status = Model.Status, tumu = Model.Status is null ? true : (bool?)null, q = Model.Query, page = p }));
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -19,6 +19,7 @@
     </h1>
     <form method="get" class="d-flex gap-2" role="search">
         @if (Model.Status is not null) { <input type="hidden" name="status" value="@Model.Status" /> }
+        else { <input type="hidden" name="tumu" value="true" /> }
         <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" style="min-width:240px"
                placeholder="Sipariş no, alıcı, gönderen, il veya takip kodu" aria-label="Siparişlerde ara" />
         <button class="btn btn-sm btn-primary" type="submit">Ara</button>
@@ -30,7 +31,7 @@
     {
         var count = s is null ? allCount : Model.Counts[s.Value];
         <li class="nav-item">
-            <a class="nav-link @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-status="@s" asp-route-q="@Model.Query">
+            <a class="nav-link @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-status="@s" asp-route-tumu="@(s is null ? "true" : null)" asp-route-q="@Model.Query">
                 @(s?.DisplayName() ?? "Tümü")<span class="count">@count</span>
             </a>
         </li>

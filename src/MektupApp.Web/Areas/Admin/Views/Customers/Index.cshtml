@@ -3,12 +3,12 @@
 @using MektupApp.Application.Admin
 @{
     ViewData["Title"] = "Müşteriler";
-    var tabValue = Model.Tab == CustomerListTab.All ? (CustomerListTab?)null : Model.Tab;
+    var tabValue = Model.Tab == CustomerListTab.Active ? (CustomerListTab?)null : Model.Tab;
     var pager = new PagerModel(Model.Result.Page, Model.Result.TotalPages, Model.Result.TotalCount,
         p => Url.Action("Index", new { q = Model.Query, channel = Model.Channel, referredBy = Model.ReferredBy, tab = tabValue, page = p }));
     var tabs = new (CustomerListTab Tab, string Name)[]
     {
-        (CustomerListTab.All, "Tümü"), (CustomerListTab.Active, "Aktif"), (CustomerListTab.Unconfirmed, "Üyelik onaylanmadı"),
+        (CustomerListTab.Active, "Aktif"), (CustomerListTab.Unconfirmed, "Üyelik onaylanmadı"), (CustomerListTab.All, "Tümü"),
         (CustomerListTab.Blocked, "Engellenmiş"), (CustomerListTab.Deleted, "Silinmiş"), (CustomerListTab.Admins, "Yöneticiler")
     };
 }
@@ -37,7 +37,7 @@
     {
         <li class="nav-item">
             <a class="nav-link text-nowrap @(Model.Tab == tab ? "active" : "")" asp-action="Index"
-               asp-route-tab="@(tab == CustomerListTab.All ? null : tab.ToString())" asp-route-q="@Model.Query"
+               asp-route-tab="@(tab == CustomerListTab.Active ? null : tab.ToString())" asp-route-q="@Model.Query"
                asp-route-channel="@Model.Channel" asp-route-referredBy="@Model.ReferredBy">
                 @name<span class="count">@(Model.TabCounts.TryGetValue(tab, out var n) ? n : 0)</span>
             </a>

@@ -128,7 +128,7 @@
         <div class="card admin-card h-100">
             <div class="card-header d-flex justify-content-between">
                 <span>Son siparişler</span>
-                <a asp-controller="Orders" asp-action="Index" class="small fw-normal">Tümü →</a>
+                <a asp-controller="Orders" asp-action="Index" asp-route-tumu="true" class="small fw-normal">Tümü →</a>
             </div>
             <div class="list-group list-group-flush">
                 @foreach (var o in Model.RecentOrders)
@@ -170,7 +170,7 @@
                 @foreach (var a in Model.Acquisition)
                 {
                     var pct = totalAcq == 0 ? 0 : a.Count * 100.0 / totalAcq;
-                    <a class="acq-row" asp-controller="Customers" asp-action="Index" asp-route-channel="@a.Channel"
+                    <a class="acq-row" asp-controller="Customers" asp-action="Index" asp-route-channel="@a.Channel" asp-route-tab="All"
                        aria-label="@(a.Channel?.DisplayName() ?? "Belirtilmemiş"): @a.Count üye">
                         <span class="acq-label">@(a.Channel?.DisplayName() ?? "Belirtilmemiş")</span>
                         <span class="acq-track"><span class="acq-bar" style="width: @pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></span></span>
