@@ -38,7 +38,9 @@ public sealed record AdminLetterRowDto(
     DateTime UpdatedAt,
     string OrderNo,
     // Müşteri mektubu kendi listesinden sildi (ödenmiş / iptal sipariş kaydı yönetimde kalır).
-    bool IsDeleted = false);
+    bool IsDeleted = false,
+    // Müşterinin mobil uygulamada bildirim iznini verip kaydettiği en az bir cihazı var.
+    bool HasPushDevice = false);
 
 public sealed record DailyStatDto(DateOnly Day, int Orders, decimal Revenue);
 
@@ -144,6 +146,8 @@ public interface IAdminQueries
     Task<DashboardDto> GetDashboardAsync(CancellationToken ct = default);
     Task<IReadOnlyDictionary<LetterStatus, int>> CountLettersByStatusAsync(CancellationToken ct = default);
     Task<PagedResult<AdminLetterRowDto>> SearchLettersAsync(LetterSearchCriteria criteria, CancellationToken ct = default);
+    /// <summary>Siparişlerin sahibi olan (silinmemiş) üyelerin e-posta adresleri; her üye bir kez.</summary>
+    Task<IReadOnlyList<string>> GetCustomerEmailsForLettersAsync(IReadOnlyCollection<Guid> letterIds, CancellationToken ct = default);
     Task<PagedResult<CustomerRowDto>> SearchCustomersAsync(CustomerSearchCriteria criteria, CancellationToken ct = default);
     /// <summary>Sekme başlıklarındaki sayılar (arama / kaynak filtresinden bağımsız).</summary>
     Task<IReadOnlyDictionary<CustomerListTab, int>> CountCustomersByTabAsync(CancellationToken ct = default);

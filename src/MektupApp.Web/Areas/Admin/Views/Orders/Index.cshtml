@@ -46,6 +46,8 @@
                 <span class="small text-muted">Seçilenleri:</span>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="printSelected"
                         data-url="@Url.Action("Print")" title="Mektup, fotoğraf ve belgeleri yeni sekmede yazdır">🖨️ Yazdır</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="notifySelected"
+                        data-url="@Url.Action("Broadcast", "Notifications")" title="Seçilen siparişlerin sahiplerine anlık bildirim gönder">🔔 Bildirim gönder</button>
                 @if (canBulk && Model.Status == LetterStatus.Paid)
                 {
                     <button type="submit" class="btn btn-sm btn-warning">Basıma Al</button>
@@ -77,6 +79,7 @@
                         <th>Ödeme</th>
                         <th>Takip</th>
                         <th>Güncelleme</th>
+                        <th style="width:1%" title="Anlık bildirim izni (mobil uygulama)">🔔</th>
                         <th style="width:1%"><span class="visually-hidden">Yazdır</span></th>
                     </tr>
                 </thead>
@@ -100,6 +103,10 @@
                             <td class="small">@(o.PaidAt?.ToTurkeyTime().ToString("dd.MM.yy HH:mm") ?? "-")</td>
                             <td class="small font-monospace">@(o.TrackingCode ?? "-")</td>
                             <td class="small text-muted">@o.UpdatedAt.ToTurkeyTime().ToString("dd.MM.yy HH:mm")</td>
+                            <td class="text-center">
+                                @{ var pushLabel = o.HasPushDevice ? "Anlık bildirime izin vermiş" : "Anlık bildirim izni yok"; }
+                                <span class="push-dot @(o.HasPushDevice ? "on" : "off")" title="@pushLabel" role="img" aria-label="@pushLabel"></span>
+                            </td>
                             <td>
                                 <a asp-action="Print" asp-route-id="@o.Id" target="_blank" class="btn btn-sm btn-outline-secondary py-0"
                                    title="Mektup, fotoğraf ve belgeleri yazdır" aria-label="Yazdır: @o.RecipientName">🖨️</a>
@@ -108,7 +115,7 @@
                     }
                     @if (Model.Result.Items.Count == 0)
                     {
-                        <tr><td colspan="11" class="text-center text-muted py-4">Kayıt bulunamadı.</td></tr>
+                        <tr><td colspan="12" class="text-center text-muted py-4">Kayıt bulunamadı.</td></tr>
                     }
                 </tbody>
             </table>
@@ -138,6 +145,15 @@
             const url = new URL(e.currentTarget.dataset.url, location.origin);
             ids.forEach(id => url.searchParams.append("ids", id));
             window.open(url, "_blank");
+        });
+
+        // Seçilen siparişlerin sahipleri bildirim ekranında "Seçili üyeler" olarak dolar.
+        document.getElementById("notifySelected")?.addEventListener("click", e => {
+            const ids = selected();
+            if (ids.length === 0) { alert("Lütfen bildirim göndermek için en az bir sipariş seçin."); return; }
+            const url = new URL(e.currentTarget.dataset.url, location.origin);
+            ids.forEach(id => url.searchParams.append("siparis", id));
+            location.href = url;
         });
     </script>
 }

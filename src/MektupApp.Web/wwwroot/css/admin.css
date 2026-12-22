@@ -72,6 +72,10 @@ a.stat-tile:hover { border-color: var(--brand); }
 
 .status-tabs .nav-link { color: var(--admin-muted); }
 .status-tabs .nav-link.active { color: var(--brand); border-bottom: 2px solid var(--brand); font-weight: 600; }
+/* Siparişler: müşterinin anlık bildirim izni (yeşil: var, kırmızı: yok). */
+.push-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; vertical-align: middle; }
+.push-dot.on { background: #198754; }
+.push-dot.off { background: #dc3545; }
 .status-tabs .count { font-size: .75rem; background: var(--chart-grid); border-radius: 1rem; padding: 0 .45rem; margin-left: .25rem; color: var(--admin-muted); }
 
 .table-admin { background: var(--admin-surface); margin-bottom: 0; }

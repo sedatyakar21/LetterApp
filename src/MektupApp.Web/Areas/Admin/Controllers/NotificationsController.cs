@@ -40,15 +40,23 @@ public sealed class PushBroadcastViewModel
 
 /// <summary>SMS / e-posta / anlık bildirim ayarları, şifremi unuttum yöntemleri, gönderim geçmişi ve test gönderimi.</summary>
 public class NotificationsController(NotificationAdminService notifications, PasswordResetService passwordResets,
-    PushBroadcastService broadcasts) : AdminControllerBase
+    PushBroadcastService broadcasts, IAdminQueries queries) : AdminControllerBase
 {
     /// <summary>Anlık bildirim gönder (duyuru). <paramref name="email"/>: üye sayfasından gelindiyse o üye seçili gelir.</summary>
-    public async Task<IActionResult> Broadcast(string? email, CancellationToken ct) =>
-        View(await BroadcastModelAsync(new PushBroadcastForm
+    /// <param name="siparis">Siparişler listesinde seçilen siparişler: sahiplerinin e-posta adresleri doldurulur.</param>
+    public async Task<IActionResult> Broadcast(string? email, Guid[]? siparis, CancellationToken ct)
+    {
+        if (siparis is { Length: > 0 })
+        {
+            var emails = await queries.GetCustomerEmailsForLettersAsync(siparis, ct);
+            email = string.Join(", ", new[] { email }.Concat(emails).Where(e => !string.IsNullOrWhiteSpace(e)));
+        }
+        return View(await BroadcastModelAsync(new PushBroadcastForm
         {
             Target = string.IsNullOrWhiteSpace(email) ? PushBroadcastTarget.All : PushBroadcastTarget.Selected,
             Emails = email
         }, null, ct));
+    }
 
     /// <param name="confirm">false: yalnızca özet (kaç üye / cihaz) gösterilir; true: kuyruğa eklenir.</param>
     [HttpPost]

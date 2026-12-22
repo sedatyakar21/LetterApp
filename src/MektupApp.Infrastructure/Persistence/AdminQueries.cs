@@ -3,6 +3,7 @@ using MektupApp.Domain.Common;
 using MektupApp.Domain.Customers;
 using MektupApp.Domain.Letters;
 using MektupApp.Domain.Loyalty;
+using MektupApp.Domain.Notifications;
 using MektupApp.Domain.Payments;
 using Microsoft.EntityFrameworkCore;
 
@@ -106,6 +107,17 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
         if (rows.FirstOrDefault(r => r.Channel == null) is { Count: > 0 } unknown)
             result.Add(new ChannelCountDto(null, unknown.Count, 0));
         return result;
+    }
+
+    public async Task<IReadOnlyList<string>> GetCustomerEmailsForLettersAsync(IReadOnlyCollection<Guid> letterIds, CancellationToken ct = default)
+    {
+        if (letterIds.Count == 0) return [];
+        var ids = letterIds.Distinct().ToList();
+        var customerIds = await AdminLetters.Where(l => ids.Contains(l.Id)).Select(l => l.CustomerId).Distinct().ToListAsync(ct);
+        var emails = await db.Set<Customer>().AsNoTracking()
+            .Where(x => customerIds.Contains(x.Id) && x.DeletedAt == null)
+            .Select(x => x.Email).ToListAsync(ct);
+        return emails.Select(e => e.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public async Task<PagedResult<AdminLetterRowDto>> SearchLettersAsync(LetterSearchCriteria c, CancellationToken ct = default)
@@ -236,7 +248,8 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             l.PaidAt,
             l.UpdatedAt,
             l.OrderNo,
-            l.IsDeleted));
+            l.IsDeleted,
+            db.Set<PushDevice>().Any(d => d.CustomerId == l.CustomerId)));
 
     private async Task<List<CustomerRowDto>> ToCustomerRows(IQueryable<Customer> query, CancellationToken ct)
     {
