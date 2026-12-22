@@ -1,0 +1,7 @@
+@* PTT'ye verirken gönderi türü: taahhütlü (varsayılan) ya da APS. Her birinin ayrı barkod aralığı vardır. *@
+@model string
+<label for="@Model" class="visually-hidden">Gönderi türü</label>
+<select id="@Model" name="service" class="form-select form-select-sm w-auto" title="Gönderi türü">
+    <option value="Registered" selected>Taahhütlü</option>
+    <option value="Aps">APS</option>
+</select>

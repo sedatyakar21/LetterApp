@@ -21,23 +21,31 @@ public sealed class BarcodeCounter
 /// </summary>
 public sealed class BarcodeAllocator(AppDbContext db, IOptions<PttOptions> options) : IBarcodeAllocator
 {
-    private const string CounterKey = "PTT";
     private const int MaxAttempts = 5;
 
-    public async Task<string> NextAsync(CancellationToken ct = default)
+    /// <summary>Taahhütlü sayaç eski "PTT" anahtarını korur; APS'nin kendi sayacı vardır.</summary>
+    internal static string CounterKey(PostalService service) => service == PostalService.Aps ? "PTT-APS" : "PTT";
+
+    public async Task<string> NextAsync(PostalService service, CancellationToken ct = default)
     {
-        var o = options.Value.Barcode;
+        var o = options.Value.BarcodeFor(service);
+        var label = service == PostalService.Aps ? "APS" : "Taahhütlü";
+        var section = service == PostalService.Aps ? "Ptt:ApsBarcode" : "Ptt:Barcode";
+        if (o.RangeEnd <= 0 || o.RangeEnd < o.RangeStart)
+            throw new AppException($"PTT {label} barkod aralığı tanımlı değil. {section} ayarlarını girin.");
+
+        var key = CounterKey(service);
         for (var attempt = 1; ; attempt++)
         {
-            var counter = await db.Set<BarcodeCounter>().FirstOrDefaultAsync(c => c.Carrier == CounterKey, ct);
+            var counter = await db.Set<BarcodeCounter>().FirstOrDefaultAsync(c => c.Carrier == key, ct);
             if (counter is null)
             {
-                counter = new BarcodeCounter { Carrier = CounterKey, NextSerial = o.RangeStart };
+                counter = new BarcodeCounter { Carrier = key, NextSerial = o.RangeStart };
                 db.Add(counter);
             }
             if (counter.NextSerial < o.RangeStart) counter.NextSerial = o.RangeStart; // aralık değiştiyse
             if (counter.NextSerial > o.RangeEnd)
-                throw new AppException("PTT barkod aralığı doldu. PTT'den yeni aralık alıp Ptt:Barcode ayarlarını güncelleyin.");
+                throw new AppException($"PTT {label} barkod aralığı doldu. PTT'den yeni aralık alıp {section} ayarlarını güncelleyin.");
 
             var serial = counter.NextSerial;
             counter.NextSerial++;

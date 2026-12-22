@@ -52,21 +52,23 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
 
     /// <summary>PTT'de gönderi kaydı açar, barkodu otomatik alır ve mektubu postaya verir.</summary>
     [HttpPost]
-    public async Task<IActionResult> ShipWithCarrier(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ShipWithCarrier(Guid id, PostalService service, CancellationToken ct)
     {
-        var barcode = await shipping.ShipAsync(id, ct);
-        return BackWith($"{shipping.CarrierName} kaydı açıldı, barkod: {barcode}. Müşteriye SMS gönderildi.", DetailsUrl(id));
+        var barcode = await shipping.ShipAsync(id, service, ct);
+        return BackWith($"{shipping.CarrierName} kaydı ({ServiceLabel(service)}) açıldı, barkod: {barcode}. Müşteriye SMS gönderildi.", DetailsUrl(id));
     }
 
     [HttpPost]
-    public async Task<IActionResult> ShipManyWithCarrier(Guid[] ids, CancellationToken ct)
+    public async Task<IActionResult> ShipManyWithCarrier(Guid[] ids, PostalService service, CancellationToken ct)
     {
         if (ids.Length == 0) throw new AppException("Lütfen en az bir sipariş seçin.");
-        var result = await shipping.ShipManyAsync(ids, ct);
+        var result = await shipping.ShipManyAsync(ids, service, ct);
         if (result.Errors.Count > 0)
             TempData["Error"] = $"{result.Errors.Count} mektup gönderilemedi: {string.Join(" · ", result.Errors.Distinct().Take(3))}";
-        return BackWith($"{result.Shipped} mektup {shipping.CarrierName}'ye kaydedilip postaya verildi.", Url.Action(nameof(Index))!);
+        return BackWith($"{result.Shipped} mektup {shipping.CarrierName}'ye {ServiceLabel(service)} olarak kaydedilip postaya verildi.", Url.Action(nameof(Index))!);
     }
+
+    private static string ServiceLabel(PostalService service) => service == PostalService.Aps ? "APS" : "taahhütlü";
 
     /// <summary>Mektubun hareketlerini taşıyıcıdan hemen çeker (arka plan senkronizasyonunu beklemeden).</summary>
     [HttpPost]

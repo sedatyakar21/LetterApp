@@ -58,19 +58,23 @@ public sealed class CarrierShippingService(
             throw new AppException($"{carrier.Name} entegrasyonu kapalı. Takip numarasını ve hareketleri Kargo Takibi ekranından elle girin.");
     }
 
-    /// <summary>Basımı biten mektup için taşıyıcıda gönderi kaydı açar, barkodu alır ve mektubu postaya verir.</summary>
-    public async Task<string> ShipAsync(Guid letterId, CancellationToken ct = default)
+    /// <summary>
+    /// Basımı biten mektup için taşıyıcıda gönderi kaydı açar, seçilen hizmetin (taahhütlü / APS)
+    /// aralığından barkod alır ve mektubu postaya verir.
+    /// </summary>
+    public async Task<string> ShipAsync(Guid letterId, PostalService service = PostalService.Registered, CancellationToken ct = default)
     {
+        if (!Enum.IsDefined(service)) throw new AppException("Geçersiz gönderi türü.");
         await EnsureEnabledAsync(ct);
         var letter = await letters.GetAsync(letterId, ct) ?? throw new AppException("Mektup bulunamadı.");
         if (letter.Status != LetterStatus.InProduction)
             throw new DomainException("Sadece basımı tamamlanan mektuplar postaya verilebilir.");
 
         var sender = await customers.GetAsync(letter.CustomerId, ct);
-        var barcode = await barcodes.NextAsync(ct);
+        var barcode = await barcodes.NextAsync(service, ct);
 
         var weightGrams = LetterWeightPolicy.Estimate(letter, await weights.GetCurrentAsync(ct)).RoundedGrams;
-        var result = await carrier.CreateShipmentAsync(BuildRequest(letter, sender, barcode, weightGrams), ct);
+        var result = await carrier.CreateShipmentAsync(BuildRequest(letter, sender, barcode, weightGrams, service), ct);
         if (!result.Succeeded)
             throw new AppException($"{carrier.Name} gönderi kaydı açılamadı: {result.Error ?? "bilinmeyen hata"}");
 
@@ -80,7 +84,8 @@ public sealed class CarrierShippingService(
     }
 
     /// <summary>Seçilen mektupları sırayla postaya verir; biri hata verirse diğerleri devam eder.</summary>
-    public async Task<BulkShipResult> ShipManyAsync(IEnumerable<Guid> letterIds, CancellationToken ct = default)
+    public async Task<BulkShipResult> ShipManyAsync(IEnumerable<Guid> letterIds, PostalService service = PostalService.Registered,
+        CancellationToken ct = default)
     {
         await EnsureEnabledAsync(ct);
         var shipped = 0;
@@ -89,7 +94,7 @@ public sealed class CarrierShippingService(
         {
             try
             {
-                await ShipAsync(id, ct);
+                await ShipAsync(id, service, ct);
                 shipped++;
             }
             catch (Exception ex) when (ex is DomainException or AppException)
@@ -178,7 +183,8 @@ public sealed class CarrierShippingService(
     }
 
     /// <param name="weightGrams">Yönetim panelindeki birim ağırlıklardan hesaplanan, zarfa da basılan tahmini ağırlık.</param>
-    private static CarrierShipmentRequest BuildRequest(Letter letter, Customer? sender, string barcode, int weightGrams)
+    private static CarrierShipmentRequest BuildRequest(Letter letter, Customer? sender, string barcode, int weightGrams,
+        PostalService service)
     {
         var r = letter.Recipient;
         // Asker birliği / cezaevi kurumu, baba adı ve koğuş adresin başına eklenir; zarfın üzerinde de böyle basılır.
@@ -191,6 +197,7 @@ public sealed class CarrierShippingService(
             Recipient: new CarrierParty(r.FullName, recipientLine, r.Address.District, r.Address.City, r.Address.PostalCode),
             Sender: new CarrierParty(letter.SenderName, letter.SenderAddress.Line, letter.SenderAddress.District,
                 letter.SenderAddress.City, letter.SenderAddress.PostalCode, sender?.Phone.Value, sender?.Email.Value),
-            WeightGrams: weightGrams);
+            WeightGrams: weightGrams,
+            Service: service);
     }
 }

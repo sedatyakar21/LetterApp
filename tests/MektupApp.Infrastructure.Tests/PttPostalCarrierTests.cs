@@ -143,6 +143,41 @@ public class PttPostalCarrierTests
         Assert.Equal("KP00000001234", BarcodeAllocator.Format(new BarcodeOptions { Format = "Cargo", Prefix = "KP" }, 1234));
     }
 
+    [Theory]
+    [InlineData(PostalService.Registered, "TAAHHUT")]
+    [InlineData(PostalService.Aps, "NORMAL")]
+    public async Task Shipment_kind_follows_postal_service(PostalService service, string expected)
+    {
+        var handler = new CapturingHandler(SoapResponse(Kabul, "kabulEkle2Response",
+            "<ns:return><ax:hataKodu>1</ax:hataKodu></ns:return>", Kabul + "/xsd"));
+
+        await Create(handler).CreateShipmentAsync(SampleRequest() with { Service = service });
+
+        var input = ExtractOperation(handler.Body!, "kabulEkle2").Elements().Single();
+        Assert.Equal(expected, input.Elements().Single(e => e.Name.LocalName == "gonderiTip").Value);
+    }
+
+    [Fact]
+    public void Aps_and_registered_use_separate_barcode_ranges_and_counters()
+    {
+        var o = new PttOptions { ApsBarcode = new BarcodeOptions { Prefix = "KA", RangeStart = 50_000_000, RangeEnd = 59_999_999 } };
+
+        Assert.Same(o.Barcode, o.BarcodeFor(PostalService.Registered));
+        Assert.Same(o.ApsBarcode, o.BarcodeFor(PostalService.Aps));
+        Assert.Equal("PTT", BarcodeAllocator.CounterKey(PostalService.Registered)); // mevcut sayaç korunur
+        Assert.Equal("PTT-APS", BarcodeAllocator.CounterKey(PostalService.Aps));
+        Assert.StartsWith("KA5", BarcodeAllocator.Format(o.ApsBarcode, 50_000_000));
+    }
+
+    [Fact]
+    public async Task Aps_without_configured_range_is_rejected_before_any_barcode_is_used()
+    {
+        var allocator = new BarcodeAllocator(null!, Microsoft.Extensions.Options.Options.Create(new PttOptions()));
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => allocator.NextAsync(PostalService.Aps));
+        Assert.Contains("APS barkod aralığı tanımlı değil", ex.Message);
+    }
+
     // ---------------- yardımcılar ----------------
 
     private static PttPostalCarrier Create(HttpMessageHandler handler) =>

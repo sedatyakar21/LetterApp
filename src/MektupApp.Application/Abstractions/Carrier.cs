@@ -12,6 +12,15 @@ public sealed record CarrierParty(
     string? Phone = null,
     string? Email = null);
 
+/// <summary>Posta hizmeti: her birinin PTT'de ayrı barkod aralığı ve gönderi tipi vardır.</summary>
+public enum PostalService
+{
+    /// <summary>Taahhütlü mektup (PTT gonderiTip: TAAHHUT).</summary>
+    Registered = 0,
+    /// <summary>APS (PTT gonderiTip: NORMAL).</summary>
+    Aps = 1
+}
+
 /// <param name="Reference">Bizim taraftaki referans (taşıyıcı raporlarında görünür).</param>
 public sealed record CarrierShipmentRequest(
     Guid LetterId,
@@ -19,7 +28,8 @@ public sealed record CarrierShipmentRequest(
     string Reference,
     CarrierParty Recipient,
     CarrierParty Sender,
-    int WeightGrams);
+    int WeightGrams,
+    PostalService Service = PostalService.Registered);
 
 /// <param name="CarrierReference">Taşıyıcının kayıt referansı (PTT'de "dosyaAdi"; silme işleminde gerekir).</param>
 public sealed record CarrierShipmentResult(bool Succeeded, string? Barcode, string? CarrierReference, string? Error);
@@ -53,8 +63,8 @@ public interface IPostalCarrier
     Task<CarrierTrackingResult> TrackAsync(string barcode, CancellationToken ct = default);
 }
 
-/// <summary>Taşıyıcının sözleşmeyle verdiği aralıktan sıradaki barkodu üretir.</summary>
+/// <summary>Taşıyıcının sözleşmeyle verdiği aralıktan (hizmete göre ayrı) sıradaki barkodu üretir.</summary>
 public interface IBarcodeAllocator
 {
-    Task<string> NextAsync(CancellationToken ct = default);
+    Task<string> NextAsync(PostalService service, CancellationToken ct = default);
 }

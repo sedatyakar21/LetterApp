@@ -77,7 +77,7 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
             new XElement(Kabul + "input",
                 item,
                 E("dosyaAdi", fileName),
-                E("gonderiTip", _o.ShipmentKind),
+                E("gonderiTip", _o.ShipmentKindFor(r.Service)),
                 E("gonderiTur", _o.ShipmentType),
                 E("kullanici", _o.Username),
                 E("musteriId", _o.CustomerId),

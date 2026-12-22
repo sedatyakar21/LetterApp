@@ -45,6 +45,7 @@
                     case LetterStatus.InProduction:
                         <form asp-action="ShipWithCarrier" asp-route-id="@l.Id" method="post" class="d-flex flex-wrap align-items-center gap-2">
                             <button class="btn btn-primary">@ViewBag.CarrierName'ye Kaydet ve Postaya Ver</button>
+                            <partial name="_PostalServiceSelect" model="@("postalService")" />
                             <span class="badge @(ViewBag.CarrierIsSimulation == true ? "bg-warning text-dark" : "bg-info text-dark")">@ViewBag.CarrierLabel</span>
                         </form>
                         <div class="text-muted small mt-1">Barkod otomatik alınır, gönderi @ViewBag.CarrierName sistemine kaydedilir ve müşteriye SMS gider.</div>

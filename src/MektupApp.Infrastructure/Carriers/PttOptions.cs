@@ -1,3 +1,5 @@
+using MektupApp.Application.Abstractions;
+
 namespace MektupApp.Infrastructure.Carriers;
 
 /// <summary>
@@ -29,13 +31,22 @@ public sealed class PttOptions
 
     // Gönderi türü kodları: PTT sözleşmenizdeki değerlerle doğrulayın.
     public string ShipmentType { get; set; } = "KARGO";      // gonderiTur
-    public string ShipmentKind { get; set; } = "NORMAL";     // gonderiTip
+    public string RegisteredShipmentKind { get; set; } = "TAAHHUT"; // gonderiTip: taahhütlü mektup
+    public string ApsShipmentKind { get; set; } = "NORMAL";        // gonderiTip: APS
     public string PaymentMethod { get; set; } = "MH";        // odemesekli (MH: mahsup / sözleşmeli)
     public string? ExtraService { get; set; }                 // ekhizmet
 
     public int TimeoutSeconds { get; set; } = 30;
 
+    /// <summary>Taahhütlü mektup barkod aralığı.</summary>
     public BarcodeOptions Barcode { get; set; } = new();
+
+    /// <summary>APS barkod aralığı (taahhütlüden ayrı). RangeEnd 0 ise tanımlı sayılmaz.</summary>
+    public BarcodeOptions ApsBarcode { get; set; } = new() { RangeStart = 0, RangeEnd = 0 };
+
+    public BarcodeOptions BarcodeFor(PostalService service) => service == PostalService.Aps ? ApsBarcode : Barcode;
+
+    public string ShipmentKindFor(PostalService service) => service == PostalService.Aps ? ApsShipmentKind : RegisteredShipmentKind;
     public SyncOptions Sync { get; set; } = new();
     public SimulationOptions Simulation { get; set; } = new();
 
