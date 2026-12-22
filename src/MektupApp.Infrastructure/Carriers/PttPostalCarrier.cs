@@ -105,6 +105,35 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
         return new CarrierShipmentResult(true, barcode, fileName, null);
     }
 
+    // ---------------- Gönderi kaydını silme ----------------
+
+    public async Task<CarrierCancelResult> CancelShipmentAsync(string barcode, string carrierReference, CancellationToken ct = default)
+    {
+        var body = new XElement(Kabul + "barkodVeriSil",
+            new XElement(Kabul + "inpDelete",
+                E("barcode", barcode),
+                E("dosyaAdi", carrierReference),
+                E("musteriId", _o.CustomerId),
+                E("sifre", _o.Password)));
+
+        var response = await SendAsync(_o.UploadUrl, "urn:barkodVeriSil", body, ct);
+        if (response.Fault is { } fault)
+            return new CarrierCancelResult(false, fault);
+
+        // hataKodu = 1 başarılı (kabulEkle2 ile aynı kural).
+        var ret = response.Return!;
+        var errorCode = Int(ret, "hataKodu");
+        if (errorCode != 1)
+        {
+            var message = Text(ret, "aciklama") ?? $"hataKodu={errorCode}";
+            logger.LogWarning("PTT barkodVeriSil reddetti: {Barcode} {Code} {Message}", barcode, errorCode, message);
+            return new CarrierCancelResult(false, message);
+        }
+
+        logger.LogInformation("PTT gönderi kaydı silindi: {Barcode} ({File})", barcode, carrierReference);
+        return new CarrierCancelResult(true, null);
+    }
+
     // ---------------- Gönderi takip ----------------
 
     public async Task<CarrierTrackingResult> TrackAsync(string barcode, CancellationToken ct = default)

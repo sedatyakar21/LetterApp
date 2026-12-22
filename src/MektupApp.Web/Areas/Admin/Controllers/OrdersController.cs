@@ -68,6 +68,14 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         return BackWith($"{result.Shipped} mektup {shipping.CarrierName}'ye {ServiceLabel(service)} olarak kaydedilip postaya verildi.", Url.Action(nameof(Index))!);
     }
 
+    /// <summary>PTT'deki gönderi kaydını siler (şubede kabul edilmeden önce); mektup Basımda'ya döner.</summary>
+    [HttpPost]
+    public async Task<IActionResult> CancelCarrierShipment(Guid id, CancellationToken ct)
+    {
+        var code = await shipping.CancelShipmentAsync(id, ct);
+        return BackWith($"{shipping.CarrierName} kaydı ({code}) iptal edildi; mektup Basımda durumuna döndü ve yeniden postaya verilebilir.", DetailsUrl(id));
+    }
+
     private static string ServiceLabel(PostalService service) => service == PostalService.Aps ? "APS" : "taahhütlü";
 
     /// <summary>Mektubun hareketlerini taşıyıcıdan hemen çeker (arka plan senkronizasyonunu beklemeden).</summary>

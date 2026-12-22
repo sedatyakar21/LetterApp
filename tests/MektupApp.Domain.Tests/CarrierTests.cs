@@ -62,6 +62,43 @@ public class CarrierTests
     }
 
     [Fact]
+    public void Carrier_shipment_can_be_cancelled_before_any_movement_and_shipped_again()
+    {
+        var letter = ShippableLetter();
+        letter.Ship("2791994100002", "PTT", "MEKTUP-1");
+        Assert.True(letter.CanCancelCarrierShipment);
+
+        letter.CancelCarrierShipment();
+
+        Assert.Equal(LetterStatus.InProduction, letter.Status);
+        Assert.Null(letter.TrackingCode);
+        Assert.Null(letter.Carrier);
+        Assert.Null(letter.CarrierReference);
+        Assert.Contains(letter.History, h => h.Note!.Contains("PTT kaydı iptal edildi (takip kodu 2791994100002)"));
+
+        letter.Ship("2791994100019", "PTT", "MEKTUP-2");
+        Assert.Equal("2791994100019", letter.TrackingCode);
+        Assert.Equal("MEKTUP-2", letter.CarrierReference);
+    }
+
+    [Fact]
+    public void Carrier_shipment_cannot_be_cancelled_after_a_movement_or_without_carrier_record()
+    {
+        var moved = ShippableLetter();
+        moved.Ship("2791994100002", "PTT", "MEKTUP-1");
+        moved.RecordCarrierUpdate("KABUL EDİLDİ", DateTime.UtcNow);
+        Assert.False(moved.CanCancelCarrierShipment);
+        Assert.Throws<DomainException>(moved.CancelCarrierShipment);
+
+        var manual = ShippableLetter();
+        manual.Ship("RR123456789TR");
+        Assert.False(manual.CanCancelCarrierShipment);
+        Assert.Throws<DomainException>(manual.CancelCarrierShipment);
+
+        Assert.Throws<DomainException>(ShippableLetter().CancelCarrierShipment); // henüz postada değil
+    }
+
+    [Fact]
     public void Ship_with_carrier_records_reference_and_movements_are_deduplicated()
     {
         var letter = ShippableLetter();

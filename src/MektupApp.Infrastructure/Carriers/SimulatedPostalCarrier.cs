@@ -26,6 +26,13 @@ public sealed class SimulatedPostalCarrier(IOptions<PttOptions> options, ILogger
         return Task.FromResult(new CarrierShipmentResult(true, r.Barcode, $"SIM-{r.Reference}", null));
     }
 
+    public Task<CarrierCancelResult> CancelShipmentAsync(string barcode, string carrierReference, CancellationToken ct = default)
+    {
+        _shipments.TryRemove(barcode, out _);
+        logger.LogInformation("[Simülasyon] PTT gönderi kaydı silindi: {Barcode} ({Reference})", barcode, carrierReference);
+        return Task.FromResult(new CarrierCancelResult(true, null));
+    }
+
     public Task<CarrierTrackingResult> TrackAsync(string barcode, CancellationToken ct = default)
     {
         if (!_shipments.TryGetValue(barcode, out var s))

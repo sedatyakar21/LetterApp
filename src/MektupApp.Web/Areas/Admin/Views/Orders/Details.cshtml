@@ -73,6 +73,13 @@
                                 <button class="btn btn-success">Teslim Edildi</button>
                             </form>
                             <span class="text-muted small">Takip: <span class="font-monospace">@l.TrackingCode</span></span>
+                            @if (l.Carrier is not null && l.CarrierLastMovement is null && ViewBag.CarrierEnabled == true)
+                            {
+                                <form asp-action="CancelCarrierShipment" asp-route-id="@l.Id" method="post" class="ms-auto"
+                                      onsubmit="return confirm('@l.Carrier kaydı (@l.TrackingCode) silinecek ve mektup Basımda durumuna dönecek. Bu barkod numarası tekrar kullanılmaz. Devam edilsin mi?')">
+                                    <button class="btn btn-sm btn-outline-danger">@l.Carrier Kaydını İptal Et</button>
+                                </form>
+                            }
                         </div>
                         @if (l.Carrier is not null && ViewBag.CarrierEnabled != true)
                         {

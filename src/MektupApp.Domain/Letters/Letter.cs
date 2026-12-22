@@ -485,6 +485,33 @@ public sealed class Letter : AggregateRoot
         Raise(new LetterShipped(Id, CustomerId, TrackingCode, PointsToEarn, ReferrerCustomerId, ReferralPointsToEarn));
     }
 
+    /// <summary>Taşıyıcıdaki kayıt silinebilir mi: kayıt bizim açtığımız ve henüz hareket (şube kabulü) görünmüyor.</summary>
+    public bool CanCancelCarrierShipment =>
+        Status == LetterStatus.Shipped && Carrier is not null && CarrierReference is not null && CarrierLastMovement is null;
+
+    /// <summary>
+    /// Taşıyıcı kaydı silindikten sonra mektubu "Basımda"ya geri alır; yeniden postaya verilebilir.
+    /// Kazanılan puan geri alınmaz: yeniden postaya verildiğinde aynı mektup için tekrar puan yazılmaz.
+    /// </summary>
+    public void CancelCarrierShipment()
+    {
+        if (Status != LetterStatus.Shipped)
+            throw new DomainException("Sadece kargodaki mektupların taşıyıcı kaydı iptal edilebilir.");
+        if (Carrier is null || CarrierReference is null)
+            throw new DomainException("Bu mektubun taşıyıcı kaydı yok (barkod elle girilmiş); takip numarasını Kargo Takibi ekranından düzeltin.");
+        if (CarrierLastMovement is not null)
+            throw new DomainException($"Gönderi {Carrier}'de işlem görmüş ({CarrierLastMovement}); iptal şubeden yapılmalı.");
+
+        var oldCode = TrackingCode;
+        var carrier = Carrier;
+        TrackingCode = null;
+        Carrier = null;
+        CarrierReference = null;
+        CarrierLastMovementAt = null;
+        CarrierCheckedAt = null;
+        Transition(LetterStatus.InProduction, $"{carrier} kaydı iptal edildi (takip kodu {oldCode}). Mektup yeniden postaya verilecek.");
+    }
+
     /// <summary>
     /// Taşıyıcıdan gelen son hareketi kaydeder. Hareket değiştiyse durum geçmişine not düşer
     /// (takip sayfasında görünür). Mektubun durumunu değiştirmez; teslim için MarkDelivered çağrılır.

@@ -61,7 +61,16 @@ public interface IPostalCarrier
     Task<CarrierShipmentResult> CreateShipmentAsync(CarrierShipmentRequest request, CancellationToken ct = default);
 
     Task<CarrierTrackingResult> TrackAsync(string barcode, CancellationToken ct = default);
+
+    /// <summary>
+    /// Açılmış gönderi kaydını taşıyıcıdan siler (PTT: barkodVeriSil). Gönderi şubede kabul edildiyse
+    /// taşıyıcı reddeder; o durumda iptal şubeden yapılır.
+    /// </summary>
+    /// <param name="carrierReference">Kayıt açılırken dönen referans (PTT'de "dosyaAdi").</param>
+    Task<CarrierCancelResult> CancelShipmentAsync(string barcode, string carrierReference, CancellationToken ct = default);
 }
+
+public sealed record CarrierCancelResult(bool Succeeded, string? Error);
 
 /// <summary>Taşıyıcının sözleşmeyle verdiği aralıktan (hizmete göre ayrı) sıradaki barkodu üretir.</summary>
 public interface IBarcodeAllocator

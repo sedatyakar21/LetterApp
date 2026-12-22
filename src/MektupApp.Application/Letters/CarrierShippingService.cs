@@ -83,6 +83,32 @@ public sealed class CarrierShippingService(
         return letter.TrackingCode!;
     }
 
+    /// <summary>
+    /// Taşıyıcıdaki gönderi kaydını siler ve mektubu "Basımda"ya geri alır (yeniden postaya verilebilir).
+    /// Taşıyıcı silmeyi reddederse mektup değişmez. Kullanılan barkod numarası tekrar verilmez.
+    /// </summary>
+    /// <returns>İptal edilen takip kodu.</returns>
+    public async Task<string> CancelShipmentAsync(Guid letterId, CancellationToken ct = default)
+    {
+        await EnsureEnabledAsync(ct);
+        var letter = await letters.GetAsync(letterId, ct) ?? throw new AppException("Mektup bulunamadı.");
+        if (!letter.CanCancelCarrierShipment)
+        {
+            letter.CancelCarrierShipment(); // nedenini açıklayan DomainException fırlatır
+        }
+        if (letter.Carrier != carrier.Name)
+            throw new AppException($"Bu gönderi {letter.Carrier} ile kaydedilmiş; {carrier.Name} üzerinden iptal edilemez.");
+
+        var code = letter.TrackingCode!;
+        var result = await carrier.CancelShipmentAsync(code, letter.CarrierReference!, ct);
+        if (!result.Succeeded)
+            throw new AppException($"{carrier.Name} kaydı iptal edilemedi: {result.Error ?? "bilinmeyen hata"}");
+
+        letter.CancelCarrierShipment();
+        await unitOfWork.SaveChangesAsync(ct);
+        return code;
+    }
+
     /// <summary>Seçilen mektupları sırayla postaya verir; biri hata verirse diğerleri devam eder.</summary>
     public async Task<BulkShipResult> ShipManyAsync(IEnumerable<Guid> letterIds, PostalService service = PostalService.Registered,
         CancellationToken ct = default)

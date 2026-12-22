@@ -80,6 +80,35 @@ public class PttPostalCarrierTests
     }
 
     [Fact]
+    public async Task Cancel_shipment_request_is_valid_against_ptt_wsdl_schema()
+    {
+        var handler = new CapturingHandler(SoapResponse(Kabul, "barkodVeriSilResponse",
+            "<ns:return><ax:aciklama>BASARILI</ax:aciklama><ax:hataKodu>1</ax:hataKodu></ns:return>", Kabul + "/xsd"));
+
+        var result = await Create(handler).CancelShipmentAsync("2791994100002", "MEKTUP-20261222-ABC");
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("urn:barkodVeriSil", handler.SoapAction);
+        var operation = ExtractOperation(handler.Body!, "barkodVeriSil");
+        ValidateAgainstWsdl("PttVeriYuklemeTest.wsdl", operation);
+        var input = operation.Elements().Single();
+        Assert.Equal(["barcode", "dosyaAdi", "musteriId", "sifre"], input.Elements().Select(e => e.Name.LocalName));
+        Assert.Equal("MEKTUP-20261222-ABC", input.Elements().Single(e => e.Name.LocalName == "dosyaAdi").Value);
+    }
+
+    [Fact]
+    public async Task Cancel_shipment_reports_ptt_rejection()
+    {
+        var handler = new CapturingHandler(SoapResponse(Kabul, "barkodVeriSilResponse",
+            "<ns:return><ax:aciklama>Kabulü yapılmış gönderi silinemez</ax:aciklama><ax:hataKodu>-1</ax:hataKodu></ns:return>", Kabul + "/xsd"));
+
+        var result = await Create(handler).CancelShipmentAsync("2791994100002", "MEKTUP-1");
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("Kabulü yapılmış gönderi silinemez", result.Error);
+    }
+
+    [Fact]
     public async Task Tracking_request_is_valid_and_delivery_is_detected()
     {
         var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorgu2Response",
