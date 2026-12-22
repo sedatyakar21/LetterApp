@@ -1711,6 +1711,42 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.ToTable("PushDevices", (string)null);
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Notifications.PushTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Screen")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(65)
+                        .HasColumnType("nvarchar(65)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("PushTemplates", (string)null);
+                });
+
             modelBuilder.Entity("MektupApp.Domain.Payments.BankTransferSettings", b =>
                 {
                     b.Property<Guid>("Id")

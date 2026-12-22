@@ -383,6 +383,71 @@ public class PushNotificationTests
     public void Broadcast_screens_match_the_mobile_app(PushBroadcastScreen screen, string key) =>
         Assert.Equal(key, PushBroadcastService.ScreenKey(screen));
 
+    // ---------------- şablonlar ----------------
+
+    [Fact]
+    public async Task Templates_are_saved_listed_by_name_overwritten_by_name_and_deleted()
+    {
+        var repo = new FakePushTemplates();
+        var uow = new Uow();
+        var service = new PushTemplateService(repo, uow);
+
+        var (kargo, updated) = await service.SaveAsync(" Kargoya verildi ", " Mektubun yolda 📬 ", "Mektubun PTT'ye\r\nteslim edildi.", PushBroadcastScreen.Letters);
+        Assert.False(updated);
+        await service.SaveAsync("Bayram", "İyi bayramlar", "Sevdiklerinize mektup yazın.", PushBroadcastScreen.Campaigns);
+
+        var list = await service.ListAsync();
+        Assert.Equal(["Bayram", "Kargoya verildi"], list.Select(t => t.Name));
+        var t = list[1];
+        Assert.Equal((kargo, "Mektubun yolda 📬", "Mektubun PTT'ye\nteslim edildi.", PushBroadcastScreen.Letters), (t.Id, t.Title, t.Body, t.Screen));
+
+        // Aynı ad: yeni kayıt açılmaz, var olan güncellenir.
+        var (again, updated2) = await service.SaveAsync("Kargoya verildi", "Yeni başlık", "Yeni metin", PushBroadcastScreen.Home);
+        Assert.True(updated2);
+        Assert.Equal(kargo, again);
+        Assert.Equal(2, repo.Items.Count);
+        Assert.Equal(("Yeni başlık", PushBroadcastScreen.Home), (repo.Items.Single(x => x.Id == kargo).Title, repo.Items.Single(x => x.Id == kargo).Screen));
+
+        Assert.Equal("Bayram", await service.DeleteAsync(list[0].Id));
+        Assert.Equal(["Kargoya verildi"], repo.Items.Select(x => x.Name));
+        await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(Guid.NewGuid()));
+        Assert.Equal(4, uow.Saves);
+    }
+
+    [Theory]
+    [InlineData(" ", "Başlık", "Metin")]
+    [InlineData("Ad", "", "Metin")]
+    [InlineData("Ad", "Başlık", " ")]
+    public async Task Template_requires_name_title_and_text(string name, string title, string body)
+    {
+        var repo = new FakePushTemplates();
+        var service = new PushTemplateService(repo, new Uow());
+        var ex = await Record.ExceptionAsync(() => service.SaveAsync(name, title, body, PushBroadcastScreen.Home));
+        Assert.True(ex is AppException or DomainException);
+        Assert.Empty(repo.Items);
+    }
+
+    [Fact]
+    public void Template_rejects_long_texts_and_unknown_screen()
+    {
+        Assert.Throws<DomainException>(() => PushTemplate.Create(new string('a', PushTemplate.NameMax + 1), "B", "M", PushBroadcastScreen.Home));
+        Assert.Throws<DomainException>(() => PushTemplate.Create("Ad", new string('a', PushBroadcastService.TitleMax + 1), "M", PushBroadcastScreen.Home));
+        Assert.Throws<DomainException>(() => PushTemplate.Create("Ad", "B", new string('a', PushBroadcastService.BodyMax + 1), PushBroadcastScreen.Home));
+        Assert.Throws<DomainException>(() => PushTemplate.Create("Ad", "B", "M", (PushBroadcastScreen)99));
+    }
+
+    private sealed class FakePushTemplates : IPushTemplateRepository
+    {
+        public List<PushTemplate> Items { get; } = [];
+        public Task<IReadOnlyList<PushTemplate>> ListAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<PushTemplate>>(Items.OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
+        public Task<PushTemplate?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Items.FirstOrDefault(t => t.Id == id));
+        public Task<PushTemplate?> GetByNameAsync(string name, CancellationToken ct = default) =>
+            Task.FromResult(Items.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)));
+        public void Add(PushTemplate template) => Items.Add(template);
+        public void Remove(PushTemplate template) => Items.Remove(template);
+    }
+
     // ---------------- yardımcılar ----------------
 
     private sealed class People(List<Customer> people) : ICustomerRepository

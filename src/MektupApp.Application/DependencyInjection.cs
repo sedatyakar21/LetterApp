@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<Notifications.NotificationTemplates>();
         services.AddScoped<Notifications.PushDeviceService>();
         services.AddScoped<Notifications.PushBroadcastService>();
+        services.AddScoped<Notifications.PushTemplateService>();
         services.AddScoped<Notifications.NotificationService>();
         services.AddScoped<Notifications.NotificationDispatcher>();
         services.AddScoped<Notifications.NotificationAdminService>();

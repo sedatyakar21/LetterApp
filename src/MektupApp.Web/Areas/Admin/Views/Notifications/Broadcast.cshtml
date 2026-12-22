@@ -1,5 +1,6 @@
 @model MektupApp.Web.Areas.Admin.Controllers.PushBroadcastViewModel
 @using MektupApp.Application.Notifications
+@using MektupApp.Domain.Notifications
 @{
     ViewData["Title"] = "Anlık bildirim gönder";
     var f = Model.Form;
@@ -23,6 +24,31 @@
     <div class="col-lg-7">
         <form asp-action="Broadcast" method="post" class="admin-card p-3" id="broadcast-form">
             <input type="hidden" name="confirm" value="false" />
+            @* Enter tuşu formdaki ilk düğmeyi çalıştırır: şablon Sil / Kaydet değil "Devam et" olsun. *@
+            <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Devam et</button>
+
+            @* Şablonlar: seçince başlık, metin ve açılacak ekran dolar. Alıcılar şablona dahil değildir. *@
+            <div class="border rounded-3 p-2 mb-3 bg-body-tertiary" id="templates">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <label for="templateSelect" class="fw-semibold small mb-0">📋 Şablon</label>
+                    <select id="templateSelect" name="templateId" class="form-select form-select-sm" style="max-width: 300px">
+                        <option value="">@(Model.Templates.Count == 0 ? "Henüz şablon yok" : "Şablon seçin…")</option>
+                        @foreach (var t in Model.Templates)
+                        {
+                            <option value="@t.Id" data-name="@t.Name" data-title="@t.Title" data-body="@t.Body" data-screen="@t.Screen">@t.Name</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-danger" id="deleteTemplate" formaction="@Url.Action("DeleteTemplate")" formnovalidate disabled
+                            title="Seçili şablonu sil">Sil</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" id="showSaveTemplate">＋ Şablon olarak kaydet</button>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center mt-2 d-none" id="saveTemplateBox">
+                    <input type="text" id="templateName" name="templateName" class="form-control form-control-sm" style="max-width: 300px"
+                           maxlength="@MektupApp.Domain.Notifications.PushTemplate.NameMax" placeholder="Şablon adı (ör. Kargoya verildi)" aria-label="Şablon adı" autocomplete="off" />
+                    <button type="submit" class="btn btn-sm btn-primary" id="saveTemplate" formaction="@Url.Action("SaveTemplate")">Kaydet</button>
+                    <div class="form-text w-100 mt-0">Başlık, metin ve açılacak ekran kaydedilir. Aynı adda şablon varsa güncellenir.</div>
+                </div>
+            </div>
 
             <div class="mb-3">
                 <label for="title" class="form-label fw-semibold mb-1">Başlık</label>
@@ -150,6 +176,37 @@
             };
             bind('title', 'preview-title', 'Başlık');
             bind('body', 'preview-body', 'Bildirim metni');
+
+            // Şablon seçilince alanları doldur; sayaç ve önizleme "input" olayıyla güncellenir.
+            const select = document.getElementById('templateSelect');
+            const del = document.getElementById('deleteTemplate');
+            const name = document.getElementById('templateName');
+            const saveBox = document.getElementById('saveTemplateBox');
+            select.addEventListener('change', () => {
+                const o = select.selectedOptions[0];
+                del.disabled = !select.value;
+                if (!select.value) return;
+                for (const [id, key] of [['title', 'title'], ['body', 'body']]) {
+                    const el = document.getElementById(id);
+                    el.value = o.dataset[key];
+                    el.dispatchEvent(new Event('input'));
+                }
+                document.getElementById('screen').value = o.dataset.screen;
+                name.value = o.dataset.name;
+            });
+            del.addEventListener('click', e => {
+                if (!confirm(`"${select.selectedOptions[0].dataset.name}" şablonu silinsin mi?`)) e.preventDefault();
+            });
+            document.getElementById('showSaveTemplate').addEventListener('click', () => {
+                saveBox.classList.remove('d-none');
+                name.focus();
+            });
+            name.addEventListener('keydown', e => {
+                if (e.key === 'Enter') { e.preventDefault(); document.getElementById('saveTemplate').click(); }
+            });
+            document.getElementById('saveTemplate').addEventListener('click', e => {
+                if (!name.value.trim()) { e.preventDefault(); alert('Lütfen şablon adı girin.'); name.focus(); }
+            });
         })();
     </script>
 }

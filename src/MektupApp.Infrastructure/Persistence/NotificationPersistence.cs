@@ -126,3 +126,36 @@ internal sealed class PushDeviceRepository(AppDbContext db) : IPushDeviceReposit
     public void Add(PushDevice device) => Set.Add(device);
     public void Remove(PushDevice device) => Set.Remove(device);
 }
+
+internal sealed class PushTemplateConfiguration : IEntityTypeConfiguration<PushTemplate>
+{
+    public void Configure(EntityTypeBuilder<PushTemplate> b)
+    {
+        b.ToTable("PushTemplates");
+        b.HasKey(t => t.Id);
+        b.Property(t => t.Id).ValueGeneratedNever();
+        b.Ignore(t => t.DomainEvents);
+        b.Property(t => t.Name).HasMaxLength(PushTemplate.NameMax).IsRequired();
+        b.HasIndex(t => t.Name).IsUnique();
+        b.Property(t => t.Title).HasMaxLength(PushTemplate.TitleMax).IsRequired();
+        b.Property(t => t.Body).HasMaxLength(PushTemplate.BodyMax).IsRequired();
+        b.Property(t => t.Screen).HasConversion<string>().HasMaxLength(20);
+    }
+}
+
+internal sealed class PushTemplateRepository(AppDbContext db) : IPushTemplateRepository
+{
+    private DbSet<PushTemplate> Set => db.Set<PushTemplate>();
+
+    public async Task<IReadOnlyList<PushTemplate>> ListAsync(CancellationToken ct = default) =>
+        await Set.OrderBy(t => t.Name).ToListAsync(ct);
+
+    public Task<PushTemplate?> GetAsync(Guid id, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+    public Task<PushTemplate?> GetByNameAsync(string name, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(t => t.Name == name, ct);
+
+    public void Add(PushTemplate template) => Set.Add(template);
+    public void Remove(PushTemplate template) => Set.Remove(template);
+}

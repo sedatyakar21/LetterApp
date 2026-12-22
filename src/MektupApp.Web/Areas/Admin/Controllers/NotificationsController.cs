@@ -36,11 +36,12 @@ public sealed class PushBroadcastViewModel
     public bool Simulation { get; init; }
     /// <summary>Dolu ise onay adımı: kaç üyeye / cihaza gideceği gösterilir.</summary>
     public PushBroadcastSummary? Summary { get; init; }
+    public IReadOnlyList<PushTemplateDto> Templates { get; init; } = [];
 }
 
 /// <summary>SMS / e-posta / anlık bildirim ayarları, şifremi unuttum yöntemleri, gönderim geçmişi ve test gönderimi.</summary>
 public class NotificationsController(NotificationAdminService notifications, PasswordResetService passwordResets,
-    PushBroadcastService broadcasts, IAdminQueries queries) : AdminControllerBase
+    PushBroadcastService broadcasts, IAdminQueries queries, PushTemplateService templates) : AdminControllerBase
 {
     /// <summary>Anlık bildirim gönder (duyuru). <paramref name="email"/>: üye sayfasından gelindiyse o üye seçili gelir.</summary>
     /// <param name="siparis">Siparişler listesinde seçilen siparişler: sahiplerinin e-posta adresleri doldurulur.</param>
@@ -77,13 +78,44 @@ public class NotificationsController(NotificationAdminService notifications, Pas
         }
     }
 
+    /// <summary>Formdaki başlık / metin / ekranı şablon olarak kaydeder (aynı adda varsa üzerine yazar); form olduğu gibi kalır.</summary>
+    [HttpPost]
+    public async Task<IActionResult> SaveTemplate(PushBroadcastForm form, string? templateName, CancellationToken ct)
+    {
+        try
+        {
+            var (_, updated) = await templates.SaveAsync(templateName, form.Title, form.Body, form.Screen, ct);
+            TempData["Success"] = updated ? $"\"{templateName!.Trim()}\" şablonu güncellendi." : $"\"{templateName!.Trim()}\" şablonu kaydedildi.";
+        }
+        catch (Exception ex) when (ex is AppException or DomainException)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+        }
+        return View(nameof(Broadcast), await BroadcastModelAsync(form, null, ct));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteTemplate(Guid templateId, PushBroadcastForm form, CancellationToken ct)
+    {
+        try
+        {
+            TempData["Success"] = $"\"{await templates.DeleteAsync(templateId, ct)}\" şablonu silindi.";
+        }
+        catch (AppException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+        }
+        return View(nameof(Broadcast), await BroadcastModelAsync(form, null, ct));
+    }
+
     private async Task<PushBroadcastViewModel> BroadcastModelAsync(PushBroadcastForm form, PushBroadcastSummary? summary, CancellationToken ct) =>
         new()
         {
             Form = form,
             Audience = await broadcasts.GetAudienceAsync(ct),
             Simulation = (await notifications.GetSettingsAsync(ct)).PushSimulation,
-            Summary = summary
+            Summary = summary,
+            Templates = await templates.ListAsync(ct)
         };
 
     /// <summary>Şifremi unuttum: e-posta bağlantısı ve SMS kodu ayrı ayrı açılıp kapatılır.</summary>

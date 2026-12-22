@@ -83,6 +83,7 @@ public static class DependencyInjection
             .Get<MektupApp.Application.Notifications.NotificationOptions>() ?? new());
         services.AddScoped<MektupApp.Domain.Notifications.INotificationRepository, NotificationRepository>();
         services.AddScoped<MektupApp.Domain.Notifications.IPushDeviceRepository, PushDeviceRepository>();
+        services.AddScoped<MektupApp.Domain.Notifications.IPushTemplateRepository, PushTemplateRepository>();
         services.AddScoped<MektupApp.Domain.Notifications.IEmailTemplateRepository, EmailTemplateRepository>();
         services.AddSingleton<MektupApp.Application.Notifications.IEmailTemplateOverrides, EmailTemplateOverrides>();
 

@@ -13,15 +13,6 @@ public enum PushBroadcastTarget
     [Display(Name = "Seçilen üyeler")] Selected = 1
 }
 
-/// <summary>Bildirime dokununca mobil uygulamada açılacak ekran.</summary>
-public enum PushBroadcastScreen
-{
-    [Display(Name = "Ana sayfa")] Home = 0,
-    [Display(Name = "Kampanyalar")] Campaigns = 1,
-    [Display(Name = "Mektuplarım")] Letters = 2,
-    [Display(Name = "Puanlarım")] Points = 3
-}
-
 /// <param name="Emails">Seçilen üyeler: e-posta adresleri (virgül, noktalı virgül, boşluk ya da satır başıyla ayrılır).</param>
 public sealed record PushBroadcastCommand(string? Title, string? Body, PushBroadcastTarget Target, string? Emails, PushBroadcastScreen Screen);
 
@@ -43,8 +34,8 @@ public sealed class PushBroadcastService(
     IUnitOfWork unitOfWork)
 {
     /// <summary>Kilit ekranında kesilmeden görünen yaklaşık uzunluklar.</summary>
-    public const int TitleMax = 65;
-    public const int BodyMax = 240;
+    public const int TitleMax = PushTemplate.TitleMax;
+    public const int BodyMax = PushTemplate.BodyMax;
     public const int MaxEmails = 200;
 
     public Task<(int Customers, int Devices)> GetAudienceAsync(CancellationToken ct = default) => devices.CountActiveAsync(ct);
