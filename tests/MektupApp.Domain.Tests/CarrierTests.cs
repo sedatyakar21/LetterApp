@@ -31,8 +31,25 @@ public class CarrierTests
     }
 
     [Theory]
+    [InlineData(400638133393, 1)]   // bilinen EAN-13 örneği: 4006381333931
+    [InlineData(279199410000, 2)]   // PTT aralığının ilk barkodu
+    [InlineData(0, 0)]
+    public void Ptt13_check_digit_follows_ean13_rule(long serial, int expected)
+    {
+        Assert.Equal(expected, TrackingCode.Ptt13CheckDigit(serial));
+    }
+
+    [Fact]
+    public void Builds_13_digit_ptt_barcode()
+    {
+        Assert.Equal("2791994100002", TrackingCode.BuildPtt13(279199410000));
+        Assert.Throws<DomainException>(() => TrackingCode.Ptt13CheckDigit(1_000_000_000_000));
+    }
+
+    [Theory]
     [InlineData("rr123456789tr", "RR123456789TR")]
     [InlineData("KP 12345678901", "KP12345678901")]
+    [InlineData("279 1994 100002", "2791994100002")]
     public void Accepts_s10_and_cargo_barcodes(string input, string expected)
     {
         Assert.Equal(expected, TrackingCode.Normalize(input));

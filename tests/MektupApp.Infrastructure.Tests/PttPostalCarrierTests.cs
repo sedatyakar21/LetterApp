@@ -143,6 +143,19 @@ public class PttPostalCarrierTests
         Assert.Equal("KP00000001234", BarcodeAllocator.Format(new BarcodeOptions { Format = "Cargo", Prefix = "KP" }, 1234));
     }
 
+    [Fact]
+    public void Ptt13_barcodes_cover_the_contract_range_with_13_digits()
+    {
+        // PTT'nin verdiği aralık: 279199410000X - 279199419999X (10.000 adet).
+        var o = new BarcodeOptions { Format = "Ptt13", RangeStart = 279_199_410_000, RangeEnd = 279_199_419_999 };
+
+        Assert.Equal("2791994100002", BarcodeAllocator.Format(o, o.RangeStart));
+        var last = BarcodeAllocator.Format(o, o.RangeEnd);
+        Assert.Equal(13, last.Length);
+        Assert.StartsWith("279199419999", last);
+        Assert.Equal(10_000, o.RangeEnd - o.RangeStart + 1);
+    }
+
     [Theory]
     [InlineData(PostalService.Registered, "TAAHHUT")]
     [InlineData(PostalService.Aps, "NORMAL")]

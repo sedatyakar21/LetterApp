@@ -62,7 +62,10 @@ public sealed class BarcodeAllocator(AppDbContext db, IOptions<PttOptions> optio
         }
     }
 
-    internal static string Format(BarcodeOptions o, long serial) => o.Format.Equals("Cargo", StringComparison.OrdinalIgnoreCase)
-        ? TrackingCode.Normalize($"{o.Prefix}{serial:00000000000}")
-        : TrackingCode.BuildS10(o.Prefix, serial, o.Suffix);
+    internal static string Format(BarcodeOptions o, long serial) => o.Format.ToUpperInvariant() switch
+    {
+        "PTT13" => TrackingCode.BuildPtt13(serial),
+        "CARGO" => TrackingCode.Normalize($"{o.Prefix}{serial:00000000000}"),
+        _ => TrackingCode.BuildS10(o.Prefix, serial, o.Suffix)
+    };
 }

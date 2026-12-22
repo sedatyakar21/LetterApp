@@ -209,7 +209,8 @@ public sealed record Postcard
 }
 
 /// <summary>
-/// PTT gönderi barkodu. İki biçim kabul edilir:
+/// PTT gönderi barkodu. Üç biçim kabul edilir:
+/// PTT sözleşmeli aralık (13 rakam: 12 haneli seri + kontrol hanesi, ör. 2791994100002),
 /// UPU S10 (kayıtlı posta, ör. RR123456789TR) ve PTT Kargo (2 harf + 11 rakam, ör. KP12345678901).
 /// </summary>
 public static partial class TrackingCode
@@ -219,10 +220,26 @@ public static partial class TrackingCode
     public static string Normalize(string? code)
     {
         var value = (code ?? string.Empty).Trim().ToUpperInvariant().Replace(" ", "");
-        if (!S10Format().IsMatch(value) && !CargoFormat().IsMatch(value))
-            throw new DomainException("Takip kodu 'RR123456789TR' veya 'KP12345678901' formatında olmalıdır.");
+        if (!NumericFormat().IsMatch(value) && !S10Format().IsMatch(value) && !CargoFormat().IsMatch(value))
+            throw new DomainException("Takip kodu 13 haneli PTT barkodu (ör. 2791994100002) ya da 'RR123456789TR' formatında olmalıdır.");
         return value;
     }
+
+    /// <summary>
+    /// PTT 13 haneli barkodun kontrol hanesi (13. hane), 12 haneli seri için EAN-13 kuralıyla:
+    /// soldan tek sıradaki haneler ×1, çift sıradakiler ×3 toplanır; kontrol hanesi toplamı 10'un katına tamamlar.
+    /// </summary>
+    public static int Ptt13CheckDigit(long serial)
+    {
+        if (serial is < 0 or > 999_999_999_999)
+            throw new DomainException("PTT barkod seri numarası 12 haneli olmalıdır.");
+        var digits = serial.ToString("000000000000");
+        var sum = digits.Select((d, i) => (d - '0') * (i % 2 == 0 ? 1 : 3)).Sum();
+        return (10 - sum % 10) % 10;
+    }
+
+    /// <summary>12 haneli seri + kontrol hanesi (ör. 279199410000 + 2).</summary>
+    public static string BuildPtt13(long serial) => Normalize($"{serial:000000000000}{Ptt13CheckDigit(serial)}");
 
     /// <summary>UPU S10 kontrol hanesi: 8 haneli seri numarası için 9. hane.</summary>
     public static int S10CheckDigit(long serial)
@@ -244,4 +261,7 @@ public static partial class TrackingCode
 
     [GeneratedRegex(@"^[A-Z]{2}\d{11}$")]
     private static partial Regex CargoFormat();
+
+    [GeneratedRegex(@"^\d{13}$")]
+    private static partial Regex NumericFormat();
 }

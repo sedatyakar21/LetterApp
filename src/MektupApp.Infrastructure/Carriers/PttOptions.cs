@@ -57,7 +57,10 @@ public sealed class PttOptions
 /// <summary>PTT'nin tahsis ettiği barkod aralığı.</summary>
 public sealed class BarcodeOptions
 {
-    /// <summary>"S10": önek + 8 hane + kontrol hanesi + sonek (RR123456785TR). "Cargo": önek + 11 hane (KP12345678901).</summary>
+    /// <summary>
+    /// "Ptt13": PTT'nin verdiği 12 haneli aralık + kontrol hanesi = 13 rakam (RangeStart/RangeEnd 12 haneli seri; önek/sonek kullanılmaz).
+    /// "S10": önek + 8 hane + kontrol hanesi + sonek (RR123456785TR). "Cargo": önek + 11 hane (KP12345678901).
+    /// </summary>
     public string Format { get; set; } = "S10";
     public string Prefix { get; set; } = "RR";
     public string Suffix { get; set; } = "TR";
