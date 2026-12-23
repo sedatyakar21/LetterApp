@@ -25,12 +25,22 @@ public enum RecipientType
 public enum LetterFont
 {
     [Display(Name = "Klasik")] Serif = 0,
+    /// <summary>Artık seçilemez (<see cref="LetterFonts.Selectable"/>); eski mektuplar için korunur.</summary>
     [Display(Name = "Modern")] Sans = 1,
     [Display(Name = "El Yazısı")] Handwriting = 2,
     /// <summary>Kurale: yumuşak, kaligrafi esintili serif.</summary>
     [Display(Name = "Zarif")] Elegant = 3,
     /// <summary>Berkshire Swash: kıvrımlı, süslü başlık yazısı.</summary>
     [Display(Name = "Süslü")] Ornate = 4
+}
+
+public static class LetterFonts
+{
+    /// <summary>
+    /// Yeni mektupta seçilebilen yazı tipleri. "Modern" listeden kaldırıldı; o yazı tipiyle kaydedilmiş
+    /// mektuplar aynen basılır ve düzenlenirken kendi seçeneği listede görünmeye devam eder.
+    /// </summary>
+    public static bool Selectable(LetterFont font) => font != LetterFont.Sans;
 }
 
 /// <summary>Mektup yazısının boyutu (yazı stilinin taban boyutuna göre).</summary>

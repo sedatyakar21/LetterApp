@@ -130,7 +130,8 @@ public sealed class MobileContentController(
             palette.Choices(kind).Select(c => new OptionDto(c.Code, c.Name, c.Hex)).ToList();
         return new MobileConfigDto(
             prices,
-            Options<RecipientType>(), ColorOptions(LetterColorKind.Paper), ColorOptions(LetterColorKind.Envelope), Options<LetterFont>(),
+            Options<RecipientType>(), ColorOptions(LetterColorKind.Paper), ColorOptions(LetterColorKind.Envelope),
+            Options<LetterFont>(LetterFonts.Selectable),
             Options<InkColor>(),
             // Yönetim → Kokular'daki aktif kokular (sırasıyla); "Kokusuz" uygulamada ilk seçenektir.
             (await scents.ListActiveAsync(ct)).Select(s => new ScentApiDto(s.Id, s.Name)).ToList(),
@@ -212,9 +213,10 @@ public sealed class MobileContentController(
             list.Page, list.HasNext);
     }
 
-    private static IReadOnlyList<OptionDto> Options<T>() where T : struct, Enum =>
+    private static IReadOnlyList<OptionDto> Options<T>(Func<T, bool>? include = null) where T : struct, Enum =>
         // [Display(Order = n)] varsa ona göre sıralanır (sitedeki açılır listeyle aynı); yoksa tanım sırası.
         Enum.GetValues<T>()
+            .Where(v => include?.Invoke(v) ?? true)
             .OrderBy(v => typeof(T).GetField(v.ToString())?.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.DisplayAttribute), false)
                 .OfType<System.ComponentModel.DataAnnotations.DisplayAttribute>().FirstOrDefault()?.GetOrder() ?? 10000)
             .Select(v => new OptionDto(v.ToString(), v.DisplayName())).ToList();

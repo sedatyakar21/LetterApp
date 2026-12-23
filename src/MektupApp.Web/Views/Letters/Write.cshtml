@@ -91,7 +91,7 @@
                                 <div class="letter-editor-toolbar" role="toolbar" aria-label="Yazı biçimi" id="editorToolbar">
                                     <label for="Font" class="letter-editor-tool" title="Yazı stili">
                                         <span class="visually-hidden">@Html.DisplayNameFor(m => m.Font)</span>
-                                        <select asp-for="Font" asp-items="Html.GetEnumSelectList<LetterFont>()" class="form-select form-select-sm editor-font font-@Model.Font"></select>
+                                        <select asp-for="Font" asp-items="Html.GetEnumSelectList<LetterFont>().Where(i => LetterFonts.Selectable((LetterFont)int.Parse(i.Value)) || i.Value == ((int)Model.Font).ToString())" class="form-select form-select-sm editor-font font-@Model.Font"></select>
                                     </label>
                                     <label for="Size" class="letter-editor-tool" title="Yazı boyutu">
                                         <span class="visually-hidden">@Html.DisplayNameFor(m => m.Size)</span>
