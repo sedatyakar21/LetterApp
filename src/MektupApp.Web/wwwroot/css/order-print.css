@@ -51,17 +51,16 @@ html { font-size: 16px; }
 /* Sol üst: gönderen kutusu ve (müşteri istediyse) hemen altında yazılış tarihi. */
 .env-from-col { position: absolute; top: 8mm; left: 10mm; max-width: 45%; }
 .env-date { margin-top: 1.5mm; padding-left: 1mm; font-size: 1.05em; }
-.env-to { position: absolute; right: 15mm; bottom: 12mm; max-width: 55%; }
+/* Sağ alt: alıcı kutusu; 1 cm üstünde ağırlık + barkod + takip no (ikisi de sağ kenardan hizalı). */
+.env-to-col { position: absolute; right: 15mm; bottom: 12mm; max-width: 55%; display: flex; flex-direction: column; align-items: flex-end; }
 .env-to-name { font-weight: 600; }
-/* Sağ üst: tahmini ağırlık (pul / barkod alanının altında kalmasın diye küçük ve kenara yakın). */
 /* Ağırlık yazısı, barkod ve takip no alt alta; üçü de barkodun ortasına hizalı. */
-.env-weight { position: absolute; top: 8mm; right: 10mm; font-size: .9em; text-align: center; }
+.env-weight { margin-bottom: 10mm; font-size: .9em; text-align: center; }
 /* Barkod: siyah çubuklar, okuyucu için kenarlarda boşluk (sessiz bölge SVG'nin içinde). */
 .env-barcode { margin-top: 1.5mm; line-height: 0; }
 .env-barcode svg { fill: #000; display: inline-block; }
 .env-tracking { font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .12em; font-size: 1.05em; margin-top: .5mm; text-align: center; }
 .env-no-tracking { margin-top: 1.5mm; max-width: 50mm; font-size: .8em; color: #842029; background: #f8d7da; padding: 1mm 2mm; border-radius: 2px; }
-.env-c4 .env-weight { top: 12mm; right: 15mm; }
 
 /* Sol alt: logo. */
 .env-brand { position: absolute; left: 10mm; bottom: 8mm; max-width: 40%; }
@@ -70,12 +69,12 @@ html { font-size: 16px; }
 .env-brand { display: flex; flex-direction: column; align-items: center; }
 .env-intermediary { font-size: 11pt; font-weight: 600; line-height: 1.25; color: #000; margin-bottom: 1.5mm; text-align: center; white-space: nowrap; position: relative; left: -3mm; }
 .env-z1318 .env-logo { height: 32mm; }
-.env-z1318 .env-to { right: 12mm; max-width: 60%; }
+.env-z1318 .env-to-col { right: 12mm; max-width: 60%; }
 .env-c5 .env-logo { height: 40mm; }
 .env-c4 .env-brand { left: 15mm; bottom: 12mm; }
 .env-c4 .env-logo { height: 55mm; }
 .env-c4 .env-from-col { top: 12mm; left: 15mm; }
-.env-c4 .env-to { right: 25mm; bottom: 25mm; }
+.env-c4 .env-to-col { right: 25mm; bottom: 25mm; }
 
 /* Zarftaki başlıklar logo renklerinde: GÖNDEREN lacivert ("Mektup"), ALICI bordo ("Bi"). */
 .envelope-sheet .label-caption {

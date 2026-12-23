@@ -106,15 +106,8 @@
                     @* Müşteri "Zarfa tarih eklensin" dediyse: gönderen kutusunun altına yazılış tarihi. *@
                     @if (l.DateOnEnvelope) { <div class="env-date">@l.WrittenOn.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</div> }
                 </div>
-                <div class="env-to">
-                    <div class="label-caption">ALICI</div>
-                    <div class="env-to-name">@l.RecipientName</div>
-                    @if (l.RecipientNote is not null) { <div>@l.RecipientNote</div> }
-                    @if (l.RecipientDetail is not null) { <div>@l.RecipientDetail</div> }
-                    <div>@l.RecipientAddress.Line</div>
-                    <div class="fw-semibold">@l.RecipientAddress.District / @l.RecipientAddress.City @l.RecipientAddress.PostalCode</div>
-                </div>
-                @* Sağ üst: tahmini ağırlık, altında takip numarasının barkodu (Code 128) ve numara.
+                <div class="env-to-col">
+                @* Alıcı kutusunun 1 cm üstünde: tahmini ağırlık, altında takip numarasının barkodu (Code 128) ve numara.
                    PTT entegrasyonu kapalıyken hiçbiri zarfa basılmaz. *@
                 @if (carrierEnabled)
                 {
@@ -127,10 +120,19 @@
                     }
                     else
                     {
-                        <div class="env-no-tracking no-print">Takip no yok — mektup postaya verilince (PTT kaydı) oluşur.</div>
+                        <div class="env-no-tracking no-print">Takip no yok — siparişte "PTT'ye Kaydet (Takip No Al)" ile oluşur.</div>
                     }
                 </div>
                 }
+                <div class="env-to">
+                    <div class="label-caption">ALICI</div>
+                    <div class="env-to-name">@l.RecipientName</div>
+                    @if (l.RecipientNote is not null) { <div>@l.RecipientNote</div> }
+                    @if (l.RecipientDetail is not null) { <div>@l.RecipientDetail</div> }
+                    <div>@l.RecipientAddress.Line</div>
+                    <div class="fw-semibold">@l.RecipientAddress.District / @l.RecipientAddress.City @l.RecipientAddress.PostalCode</div>
+                </div>
+                </div>
                 @* Sol alt: aracı firma bilgisi ve logo. *@
                 <div class="env-brand">
                     <div class="env-intermediary">Aracı Firma<br />bimektubum.com</div>
