@@ -1395,7 +1395,8 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
         recipientLine: d.recipientAddress.line,
         recipientPlace: place(d.recipientAddress),
         weightGrams: s.weights?.estimate(
-          letterSheets: s.pageCount(d.content, d.font, d.textSize),
+          // A4'e arkalı önlü basılır: 2 sayfa = 1 yaprak.
+          letterSheets: (s.pageCount(d.content, d.font, d.textSize) + 1) ~/ 2,
           photos: _photos.length,
           postcards: d.postcardIds.length,
           documentSheets: _documents.fold(0, (sum, x) => sum + x.pageCount),

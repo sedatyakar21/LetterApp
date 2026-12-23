@@ -19,11 +19,23 @@ public class WeightTests
     [Fact]
     public void All_items_are_summed_and_rounded_up()
     {
-        // zarf 6 + 3 yaprak × 5 + 2 fotoğraf × 12 + kartpostal 4,5 + 4 belge yaprağı × 5 = 69,5 → 70 g
+        // zarf 6 + 3 sayfa (arkalı önlü 2 yaprak) × 5 + 2 fotoğraf × 12 + kartpostal 4,5 + 4 belge yaprağı × 5 = 64,5 → 65 g
         var e = LetterWeightPolicy.Estimate(3, 2, 4, 1, W);
-        Assert.Equal(69.5m, e.TotalGrams);
-        Assert.Equal(70, e.RoundedGrams);
-        Assert.Equal(["Zarf", "Mektup (A4)", "Fotoğraf", "Kartpostal", "Belge (yaprak)"], e.Lines.Select(l => l.Description));
+        Assert.Equal(64.5m, e.TotalGrams);
+        Assert.Equal(65, e.RoundedGrams);
+        Assert.Equal(["Zarf", "Mektup (A4, arkalı önlü)", "Fotoğraf", "Kartpostal", "Belge (yaprak)"], e.Lines.Select(l => l.Description));
+        Assert.Equal(2, e.Lines[1].Count);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(3, 2)]
+    [InlineData(4, 2)]
+    public void Letter_pages_are_printed_double_sided(int pages, int sheets)
+    {
+        Assert.Equal(sheets, LetterWeightPolicy.LetterSheets(pages));
     }
 
     [Fact]
@@ -36,8 +48,8 @@ public class WeightTests
         letter.AddDocument("d1.pdf", "d1.pdf", pageCount: 3);
         letter.AddDocument("d2.png", "d2.png");
 
-        // 6 + 2×5 + 12 + 4,5 + (3+1)×5 = 52,5
-        Assert.Equal(52.5m, LetterWeightPolicy.Estimate(letter, W).TotalGrams);
+        // 6 + 2 sayfa = 1 yaprak × 5 + 12 + 4,5 + (3+1)×5 = 47,5
+        Assert.Equal(47.5m, LetterWeightPolicy.Estimate(letter, W).TotalGrams);
     }
 
     [Fact]

@@ -425,12 +425,13 @@
         return [valueOf(prefix + ".Line"), place].filter(Boolean).join(", ");
     }
 
-    // Tahmini ağırlık (domain'deki LetterWeightPolicy ile aynı): zarf + mektup sayfaları + fotoğraflar + kartpostallar
-    // + belge yaprakları (PDF'in sayfa sayısı, görsel 1); yukarı yuvarlanır.
+    // Tahmini ağırlık (domain'deki LetterWeightPolicy ile aynı): zarf + mektup yaprakları (arkalı önlü: 2 sayfa = 1 yaprak)
+    // + fotoğraflar + kartpostallar + belge yaprakları (PDF'in sayfa sayısı, görsel 1); yukarı yuvarlanır.
     function estimateWeight() {
         const w = cfg.weights;
         const docSheets = documentPages();
-        const grams = w.envelope + pageCount(syncContent().text) * w.letterSheet + cfg.photoCount * w.photo
+        const letterSheets = Math.ceil(pageCount(syncContent().text) / 2);
+        const grams = w.envelope + letterSheets * w.letterSheet + cfg.photoCount * w.photo
             + selectedPostcards().length * w.postcard + docSheets * w.documentSheet;
         return Math.ceil(grams - 1e-9);
     }

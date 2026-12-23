@@ -11,7 +11,7 @@
 <h1 class="h4 mb-1">Ağırlıklar</h1>
 <p class="text-muted small mb-3">
     Zarf çıktısına basılan <strong>tahmini ağırlık</strong> ve PTT'ye bildirilen ağırlık bu birim değerlerden hesaplanır:
-    zarf + mektup yaprakları + fotoğraflar + kartpostal + belge yaprakları (PDF'in her sayfası bir yaprak). Sonuç yukarı yuvarlanır.
+    zarf + mektup yaprakları (A4'e arkalı önlü basılır: 2 sayfa = 1 yaprak) + fotoğraflar + kartpostal + belge yaprakları (PDF'in her sayfası bir yaprak). Sonuç yukarı yuvarlanır.
     @if (Model.UpdatedAt is { } at)
     {
         <br />@:Son güncelleme: @at.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm") · @Model.UpdatedBy

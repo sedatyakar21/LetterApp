@@ -71,10 +71,15 @@ public sealed record WeightEstimate(IReadOnlyList<WeightLine> Lines, decimal Tot
 /// <summary>Zarfın tahmini ağırlığı: zarf + mektup yaprakları + fotoğraflar + kartpostal + belge yaprakları.</summary>
 public static class LetterWeightPolicy
 {
-    public static WeightEstimate Estimate(int letterSheets, int photos, int documentSheets, int postcards, PaperWeights w)
+    /// <summary>Mektup A4'e arkalı önlü basılır: 2 sayfa = 1 yaprak.</summary>
+    public static int LetterSheets(int letterPages) => (Math.Max(0, letterPages) + 1) / 2;
+
+    /// <param name="letterPages">Mektubun sayfa sayısı; yaprağa <see cref="LetterSheets"/> ile çevrilir.</param>
+    public static WeightEstimate Estimate(int letterPages, int photos, int documentSheets, int postcards, PaperWeights w)
     {
         var lines = new List<WeightLine> { new("Zarf", 1, w.Envelope) };
-        if (letterSheets > 0) lines.Add(new("Mektup (A4)", letterSheets, w.LetterSheet * letterSheets));
+        var letterSheets = LetterSheets(letterPages);
+        if (letterSheets > 0) lines.Add(new("Mektup (A4, arkalı önlü)", letterSheets, w.LetterSheet * letterSheets));
         if (photos > 0) lines.Add(new("Fotoğraf", photos, w.Photo * photos));
         if (postcards > 0) lines.Add(new("Kartpostal", postcards, w.Postcard * postcards));
         if (documentSheets > 0) lines.Add(new("Belge (yaprak)", documentSheets, w.DocumentSheet * documentSheets));
