@@ -89,7 +89,9 @@ public sealed class Letter : AggregateRoot
 
     public int PageCount => LetterPages.Count(Content, Style.Font, Style.Size);
     public bool IsEditable => Status == LetterStatus.Draft;
-    public bool CanChangeAddress => Status is LetterStatus.Draft or LetterStatus.Paid or LetterStatus.InProduction;
+    /// <summary>Postaya verilene kadar; taşıyıcı kaydı (takip numarası) açıldıysa önce o kayıt iptal edilmeli.</summary>
+    public bool CanChangeAddress => Status is LetterStatus.Draft or LetterStatus.Paid ||
+        (Status == LetterStatus.InProduction && Carrier is null);
     /// <summary>Yönetici iptali: taslak veya ödenmiş (henüz basıma alınmamış) mektup.</summary>
     public bool CanCancel => Status is LetterStatus.Draft or LetterStatus.Paid;
     /// <summary>Müşteri ödemesi alınmış siparişi kendisi iptal edemez; yalnızca yönetici iptal eder (ücret iadesiyle).</summary>
@@ -470,12 +472,18 @@ public sealed class Letter : AggregateRoot
         Transition(LetterStatus.InProduction, "Mektup basılıyor ve zarflanıyor.");
     }
 
+    /// <summary>
+    /// Elle girilen takip numarasıyla postaya verir (gişeden verilen ya da entegrasyon dışı gönderiler).
+    /// Taşıyıcı kaydı açılmış mektup <see cref="ShipRegistered"/> ile postaya verilir.
+    /// </summary>
     /// <param name="carrier">Gönderiyi kayıt altına alan taşıyıcı (ör. "PTT"); elle girilen barkodda boş.</param>
     /// <param name="carrierReference">Taşıyıcı tarafındaki kayıt referansı (PTT'de "dosyaAdi").</param>
     public void Ship(string trackingCode, string? carrier = null, string? carrierReference = null)
     {
         if (Status != LetterStatus.InProduction)
             throw new DomainException("Sadece basımı tamamlanan mektuplar kargoya verilebilir.");
+        if (HasCarrierRegistration)
+            throw new DomainException($"Bu mektup için {Carrier} kaydı açılmış (takip kodu {TrackingCode}); \"Postaya Ver\" ile postaya verin ya da önce kaydı iptal edin.");
         TrackingCode = Letters.TrackingCode.Normalize(trackingCode);
         Carrier = Guard.Optional(carrier, "Taşıyıcı", 20);
         CarrierReference = Guard.Optional(carrierReference, "Taşıyıcı referansı", 100);
@@ -485,21 +493,62 @@ public sealed class Letter : AggregateRoot
         Raise(new LetterShipped(Id, CustomerId, TrackingCode, PointsToEarn, ReferrerCustomerId, ReferralPointsToEarn));
     }
 
-    /// <summary>Taşıyıcıdaki kayıt silinebilir mi: kayıt bizim açtığımız ve henüz hareket (şube kabulü) görünmüyor.</summary>
-    public bool CanCancelCarrierShipment =>
-        Status == LetterStatus.Shipped && Carrier is not null && CarrierReference is not null && CarrierLastMovement is null;
+    /// <summary>Basımdaki mektup için taşıyıcı kaydı açılmış ve takip numarası alınmış; henüz postaya verilmedi.</summary>
+    public bool HasCarrierRegistration => Status == LetterStatus.InProduction && Carrier is not null && TrackingCode is not null;
 
     /// <summary>
-    /// Taşıyıcı kaydı silindikten sonra mektubu "Basımda"ya geri alır; yeniden postaya verilebilir.
-    /// Kazanılan puan geri alınmaz: yeniden postaya verildiğinde aynı mektup için tekrar puan yazılmaz.
+    /// Basım sırasında taşıyıcıda gönderi kaydı açılıp takip numarası alındı (zarfa basılır). Durum "Basımda" kalır;
+    /// mektup taşıyıcıya teslim edilince <see cref="ShipRegistered"/> çağrılır.
+    /// </summary>
+    public void RegisterCarrierShipment(string trackingCode, string carrier, string? carrierReference)
+    {
+        if (Status != LetterStatus.InProduction)
+            throw new DomainException("Takip numarası yalnızca basımdaki mektuplar için alınabilir.");
+        if (TrackingCode is not null)
+            throw new DomainException($"Bu mektubun takip numarası zaten var ({TrackingCode}).");
+        TrackingCode = Letters.TrackingCode.Normalize(trackingCode);
+        Carrier = Guard.Required(carrier, "Taşıyıcı", 20);
+        CarrierReference = Guard.Optional(carrierReference, "Taşıyıcı referansı", 100);
+        CarrierLastMovement = null;
+        CarrierLastMovementAt = null;
+        CarrierCheckedAt = null;
+        AddHistory(LetterStatus.InProduction, $"{Carrier} takip numarası alındı: {TrackingCode}. Mektup postaya verilmek üzere hazırlanıyor.");
+        Touch();
+    }
+
+    /// <summary>Takip numarası alınmış (taşıyıcı kaydı açılmış) mektup taşıyıcıya teslim edildi.</summary>
+    public void ShipRegistered()
+    {
+        if (Status != LetterStatus.InProduction)
+            throw new DomainException("Sadece basımdaki mektuplar postaya verilebilir.");
+        if (!HasCarrierRegistration)
+            throw new DomainException("Önce takip numarası alın (taşıyıcı kaydı açın) ya da takip numarasını elle girin.");
+        Transition(LetterStatus.Shipped, $"Postaya verildi. Takip kodu: {TrackingCode}");
+        Raise(new LetterShipped(Id, CustomerId, TrackingCode!, PointsToEarn, ReferrerCustomerId, ReferralPointsToEarn));
+    }
+
+    /// <summary>
+    /// Taşıyıcıdaki kayıt silinebilir mi: kayıt bizim açtığımız ve henüz hareket (şube kabulü) görünmüyor.
+    /// Basımdayken (takip numarası alınmış, postaya verilmemiş) ya da kargodayken hareket gelmeden.
+    /// </summary>
+    public bool CanCancelCarrierShipment =>
+        Carrier is not null && CarrierReference is not null && TrackingCode is not null &&
+        (Status == LetterStatus.InProduction || (Status == LetterStatus.Shipped && CarrierLastMovement is null));
+
+    /// <summary>
+    /// Taşıyıcı kaydı silindikten sonra takip numarasını kaldırır; mektup "Basımda" kalır / "Basımda"ya döner ve
+    /// yeniden takip numarası alınabilir. Kazanılan puan geri alınmaz: yeniden postaya verildiğinde aynı mektup için
+    /// tekrar puan yazılmaz.
     /// </summary>
     public void CancelCarrierShipment()
     {
-        if (Status != LetterStatus.Shipped)
-            throw new DomainException("Sadece kargodaki mektupların taşıyıcı kaydı iptal edilebilir.");
-        if (Carrier is null || CarrierReference is null)
-            throw new DomainException("Bu mektubun taşıyıcı kaydı yok (barkod elle girilmiş); takip numarasını Kargo Takibi ekranından düzeltin.");
-        if (CarrierLastMovement is not null)
+        if (Status is not (LetterStatus.InProduction or LetterStatus.Shipped))
+            throw new DomainException("Sadece basımdaki ya da kargodaki mektupların taşıyıcı kaydı iptal edilebilir.");
+        if (Carrier is null || CarrierReference is null || TrackingCode is null)
+            throw new DomainException(Status == LetterStatus.Shipped
+                ? "Bu mektubun taşıyıcı kaydı yok (barkod elle girilmiş); takip numarasını Kargo Takibi ekranından düzeltin."
+                : "Bu mektubun taşıyıcı kaydı yok.");
+        if (Status == LetterStatus.Shipped && CarrierLastMovement is not null)
             throw new DomainException($"Gönderi {Carrier}'de işlem görmüş ({CarrierLastMovement}); iptal şubeden yapılmalı.");
 
         var oldCode = TrackingCode;
@@ -509,7 +558,14 @@ public sealed class Letter : AggregateRoot
         CarrierReference = null;
         CarrierLastMovementAt = null;
         CarrierCheckedAt = null;
-        Transition(LetterStatus.InProduction, $"{carrier} kaydı iptal edildi (takip kodu {oldCode}). Mektup yeniden postaya verilecek.");
+        var note = $"{carrier} kaydı iptal edildi (takip kodu {oldCode}). Mektup yeniden postaya verilecek.";
+        if (Status == LetterStatus.Shipped)
+            Transition(LetterStatus.InProduction, note);
+        else
+        {
+            AddHistory(LetterStatus.InProduction, note);
+            Touch();
+        }
     }
 
     /// <summary>
@@ -598,6 +654,8 @@ public sealed class Letter : AggregateRoot
     public void ChangeRecipientAddress(PostalAddress newAddress, string? institution = null,
         (string? FatherName, string? Ward)? inmateNote = null)
     {
+        if (HasCarrierRegistration)
+            throw new DomainException(CarrierRegisteredAddressError);
         if (!CanChangeAddress)
             throw new DomainException("Dağıtıma çıkmış bir mektubun adresi değiştirilemez.");
         var updated = Recipient.WithAddress(newAddress);
@@ -621,14 +679,20 @@ public sealed class Letter : AggregateRoot
         Touch();
     }
 
+    private string CarrierRegisteredAddressError =>
+        $"Bu mektup için {Carrier} kaydı açılmış (takip kodu {TrackingCode}); adresi değiştirmek için önce {Carrier} kaydını iptal edin.";
+
     /// <summary>
     /// Yönetici, mektup postaya verilene kadar alıcı ve gönderen (iade) adresini, cezaevi alıcısında ayrıca
     /// kurum (cezaevi) adını, baba adını ve koğuş numarasını düzeltebilir. Ödenmiş siparişte adresler eksiksiz olmalıdır;
     /// değişenler durum geçmişine yazılır. Cezaevi dışındaki alıcılarda kurum / baba adı / koğuş yok sayılır.
+    /// Taşıyıcı kaydı (takip numarası) açılmışsa önce o kayıt iptal edilmelidir.
     /// </summary>
     public void ChangeDeliveryInfoByAdmin(PostalAddress recipientAddress, PostalAddress senderAddress,
         string? institution = null, string? fatherName = null, string? ward = null)
     {
+        if (HasCarrierRegistration)
+            throw new DomainException(CarrierRegisteredAddressError);
         if (!CanChangeAddress)
             throw new DomainException("Postaya verilmiş bir mektubun adresi değiştirilemez.");
         ArgumentNullException.ThrowIfNull(recipientAddress);

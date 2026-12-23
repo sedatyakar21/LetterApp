@@ -30,7 +30,16 @@
 
         <div class="admin-card p-3 mb-3" id="tracking">
             <div class="fw-semibold mb-2">Takip numarası</div>
-            @if (l.Status == LetterStatus.InProduction)
+            @if (l.Status == LetterStatus.InProduction && l.Carrier is not null && l.TrackingCode is not null)
+            {
+                <div class="font-monospace mb-2">@l.TrackingCode</div>
+                <form asp-controller="Orders" asp-action="HandOver" asp-route-id="@l.Id" method="post"
+                      onsubmit="return confirm('Mektup @l.Carrier\'ye teslim edildi mi? Durum Kargoda olacak ve müşteriye bildirim gidecek.')">
+                    <button class="btn btn-primary">Postaya Ver</button>
+                </form>
+                <div class="form-text">@l.Carrier kaydı açıldı, takip numarası alındı. Mektubu @l.Carrier'ye teslim edince "Postaya Ver"e basın.</div>
+            }
+            else if (l.Status == LetterStatus.InProduction)
             {
                 <form asp-action="Ship" asp-route-id="@l.Id" method="post">
                     <label for="trackingCode" class="form-label small">Gişeden / kargodan aldığınız takip numarası</label>

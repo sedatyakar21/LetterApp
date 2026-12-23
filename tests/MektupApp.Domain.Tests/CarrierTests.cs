@@ -95,7 +95,64 @@ public class CarrierTests
         Assert.False(manual.CanCancelCarrierShipment);
         Assert.Throws<DomainException>(manual.CancelCarrierShipment);
 
-        Assert.Throws<DomainException>(ShippableLetter().CancelCarrierShipment); // henüz postada değil
+        Assert.Throws<DomainException>(ShippableLetter().CancelCarrierShipment); // taşıyıcı kaydı yok
+    }
+
+    [Fact]
+    public void Tracking_number_is_taken_during_production_and_letter_is_shipped_later()
+    {
+        var letter = ShippableLetter();
+        letter.RegisterCarrierShipment("2791994100002", "PTT", "MEKTUP-1");
+
+        // Takip numarası alındı ama mektup hâlâ basımda; müşteriye "postaya verildi" gitmez.
+        Assert.Equal(LetterStatus.InProduction, letter.Status);
+        Assert.Equal(("2791994100002", "PTT", "MEKTUP-1"), (letter.TrackingCode, letter.Carrier, letter.CarrierReference));
+        Assert.True(letter.HasCarrierRegistration);
+        Assert.DoesNotContain(letter.DomainEvents, e => e is LetterShipped);
+        Assert.Contains(letter.History, h => h.Status == LetterStatus.InProduction && h.Note!.Contains("takip numarası alındı: 2791994100002"));
+        Assert.False(letter.CanChangeAddress);
+        Assert.Throws<DomainException>(() => letter.RegisterCarrierShipment("2791994100019", "PTT", "MEKTUP-2")); // zaten var
+        Assert.Throws<DomainException>(() => letter.Ship("RR123456789TR")); // elle barkod: önce kayıt iptal edilmeli
+
+        letter.ShipRegistered();
+
+        Assert.Equal(LetterStatus.Shipped, letter.Status);
+        Assert.Equal("2791994100002", letter.TrackingCode);
+        Assert.Contains(letter.DomainEvents, e => e is LetterShipped s && s.TrackingCode == "2791994100002");
+        Assert.Contains(letter.History, h => h.Status == LetterStatus.Shipped && h.Note == "Postaya verildi. Takip kodu: 2791994100002");
+    }
+
+    [Fact]
+    public void Ship_registered_requires_a_tracking_number_and_production_status()
+    {
+        Assert.Throws<DomainException>(ShippableLetter().ShipRegistered); // takip numarası yok
+        var address = new PostalAddress("Atatürk Cad. 1", "Nilüfer", "Bursa", "16110");
+        var draft = Letter.CreateDraft(Guid.NewGuid(), "Ali", address, new Recipient("Ayşe", RecipientType.Standard, null, address));
+        Assert.Throws<DomainException>(() => draft.RegisterCarrierShipment("2791994100002", "PTT", "M")); // taslak
+
+        var paid = ShippableLetter();
+        paid.RegisterCarrierShipment("2791994100002", "PTT", "MEKTUP-1");
+        paid.ShipRegistered();
+        Assert.Throws<DomainException>(paid.ShipRegistered); // zaten kargoda
+    }
+
+    [Fact]
+    public void Carrier_registration_can_be_cancelled_while_in_production()
+    {
+        var letter = ShippableLetter();
+        letter.RegisterCarrierShipment("2791994100002", "PTT", "MEKTUP-1");
+        Assert.True(letter.CanCancelCarrierShipment);
+
+        letter.CancelCarrierShipment();
+
+        Assert.Equal(LetterStatus.InProduction, letter.Status);
+        Assert.Null(letter.TrackingCode);
+        Assert.Null(letter.Carrier);
+        Assert.True(letter.CanChangeAddress);
+        Assert.Contains(letter.History, h => h.Status == LetterStatus.InProduction && h.Note!.Contains("PTT kaydı iptal edildi (takip kodu 2791994100002)"));
+
+        letter.RegisterCarrierShipment("2791994100019", "PTT", "MEKTUP-2");
+        Assert.Equal("2791994100019", letter.TrackingCode);
     }
 
     [Fact]

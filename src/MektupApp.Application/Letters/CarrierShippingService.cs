@@ -59,16 +59,19 @@ public sealed class CarrierShippingService(
     }
 
     /// <summary>
-    /// Basımı biten mektup için taşıyıcıda gönderi kaydı açar, seçilen hizmetin (taahhütlü / APS)
-    /// aralığından barkod alır ve mektubu postaya verir.
+    /// Basımdaki mektup için taşıyıcıda gönderi kaydı açar ve seçilen hizmetin (taahhütlü / APS) aralığından
+    /// barkod alır. Takip numarası zarfa basılır; mektup "Basımda" kalır, taşıyıcıya teslim edilince
+    /// <see cref="HandOverAsync"/> ile postaya verilir.
     /// </summary>
-    public async Task<string> ShipAsync(Guid letterId, PostalService service = PostalService.Registered, CancellationToken ct = default)
+    public async Task<string> RegisterAsync(Guid letterId, PostalService service = PostalService.Registered, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(service)) throw new AppException("Geçersiz gönderi türü.");
         await EnsureEnabledAsync(ct);
         var letter = await letters.GetAsync(letterId, ct) ?? throw new AppException("Mektup bulunamadı.");
         if (letter.Status != LetterStatus.InProduction)
-            throw new DomainException("Sadece basımı tamamlanan mektuplar postaya verilebilir.");
+            throw new DomainException("Takip numarası yalnızca basımdaki mektuplar için alınabilir.");
+        if (letter.TrackingCode is not null)
+            throw new DomainException($"#{letter.OrderNo} siparişinin takip numarası zaten var ({letter.TrackingCode}).");
 
         var sender = await customers.GetAsync(letter.CustomerId, ct);
         var barcode = await barcodes.NextAsync(service, ct);
@@ -78,13 +81,47 @@ public sealed class CarrierShippingService(
         if (!result.Succeeded)
             throw new AppException($"{carrier.Name} gönderi kaydı açılamadı: {result.Error ?? "bilinmeyen hata"}");
 
-        letter.Ship(result.Barcode ?? barcode, carrier.Name, result.CarrierReference);
+        letter.RegisterCarrierShipment(result.Barcode ?? barcode, carrier.Name, result.CarrierReference);
         await unitOfWork.SaveChangesAsync(ct);
         return letter.TrackingCode!;
     }
 
     /// <summary>
-    /// Taşıyıcıdaki gönderi kaydını siler ve mektubu "Basımda"ya geri alır (yeniden postaya verilebilir).
+    /// Takip numarası alınmış mektup taşıyıcıya teslim edildi: durum "Kargoda" olur (müşteriye bildirim gider).
+    /// Taşıyıcı çağrılmaz; entegrasyon kapalıyken de yapılabilir.
+    /// </summary>
+    public async Task<string> HandOverAsync(Guid letterId, CancellationToken ct = default)
+    {
+        var letter = await letters.GetAsync(letterId, ct) ?? throw new AppException("Mektup bulunamadı.");
+        letter.ShipRegistered();
+        await unitOfWork.SaveChangesAsync(ct);
+        return letter.TrackingCode!;
+    }
+
+    /// <summary>Seçilen mektupları sırayla postaya verir (takip numarası alınmış olanlar); biri hata verirse diğerleri devam eder.</summary>
+    public async Task<BulkShipResult> HandOverManyAsync(IEnumerable<Guid> letterIds, CancellationToken ct = default)
+    {
+        var shipped = 0;
+        var errors = new List<string>();
+        foreach (var id in letterIds.Distinct())
+        {
+            try
+            {
+                await HandOverAsync(id, ct);
+                shipped++;
+            }
+            catch (Exception ex) when (ex is DomainException or AppException)
+            {
+                var no = (await letters.GetAsync(id, ct))?.OrderNo;
+                errors.Add(no is null ? ex.Message : $"#{no}: {ex.Message}");
+            }
+        }
+        return new BulkShipResult(shipped, errors);
+    }
+
+    /// <summary>
+    /// Taşıyıcıdaki gönderi kaydını siler; takip numarası kaldırılır ve mektup "Basımda" kalır / "Basımda"ya döner
+    /// (yeniden takip numarası alınabilir).
     /// Taşıyıcı silmeyi reddederse mektup değişmez. Kullanılan barkod numarası tekrar verilmez.
     /// </summary>
     /// <returns>İptal edilen takip kodu.</returns>
@@ -109,8 +146,8 @@ public sealed class CarrierShippingService(
         return code;
     }
 
-    /// <summary>Seçilen mektupları sırayla postaya verir; biri hata verirse diğerleri devam eder.</summary>
-    public async Task<BulkShipResult> ShipManyAsync(IEnumerable<Guid> letterIds, PostalService service = PostalService.Registered,
+    /// <summary>Seçilen mektuplar için sırayla takip numarası alır; biri hata verirse diğerleri devam eder.</summary>
+    public async Task<BulkShipResult> RegisterManyAsync(IEnumerable<Guid> letterIds, PostalService service = PostalService.Registered,
         CancellationToken ct = default)
     {
         await EnsureEnabledAsync(ct);
@@ -120,7 +157,7 @@ public sealed class CarrierShippingService(
         {
             try
             {
-                await ShipAsync(id, service, ct);
+                await RegisterAsync(id, service, ct);
                 shipped++;
             }
             catch (Exception ex) when (ex is DomainException or AppException)

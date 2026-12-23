@@ -31,6 +31,27 @@
                             <span class="text-muted small">Mektubu yazdırıp zarflamaya başlayın.</span>
                         </form>
                         break;
+                    case LetterStatus.InProduction when l.Carrier is not null && l.TrackingCode is not null:
+                        @* Takip numarası alındı (zarfa basılır); mektup PTT'ye teslim edilince postaya verilir. *@
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <form asp-action="HandOver" asp-route-id="@l.Id" method="post"
+                                  onsubmit="return confirm('Mektup @l.Carrier\'ye teslim edildi mi? Durum Kargoda olacak ve müşteriye bildirim gidecek.')">
+                                <button class="btn btn-primary">Postaya Ver</button>
+                            </form>
+                            <span class="text-muted small">Takip: <span class="font-monospace">@l.TrackingCode</span></span>
+                            @if (ViewBag.CarrierEnabled == true)
+                            {
+                                <form asp-action="CancelCarrierShipment" asp-route-id="@l.Id" method="post" class="ms-auto"
+                                      onsubmit="return confirm('@l.Carrier kaydı (@l.TrackingCode) silinecek ve takip numarası kaldırılacak. Bu barkod numarası tekrar kullanılmaz. Devam edilsin mi?')">
+                                    <button class="btn btn-sm btn-outline-danger">@l.Carrier Kaydını İptal Et</button>
+                                </form>
+                            }
+                        </div>
+                        <div class="text-muted small mt-1">
+                            @l.Carrier kaydı açıldı, takip numarası zarfa basılır. Mektubu @l.Carrier'ye teslim edince <strong>Postaya Ver</strong>'e basın;
+                            durum Kargoda olur ve müşteriye bildirim gider.
+                        </div>
+                        break;
                     case LetterStatus.InProduction when ViewBag.CarrierEnabled != true:
                         <form asp-controller="Shipments" asp-action="Ship" asp-route-id="@l.Id" method="post" class="d-flex flex-wrap align-items-center gap-2">
                             <label for="trackingCode" class="visually-hidden">Takip kodu</label>
@@ -43,12 +64,15 @@
                         </div>
                         break;
                     case LetterStatus.InProduction:
-                        <form asp-action="ShipWithCarrier" asp-route-id="@l.Id" method="post" class="d-flex flex-wrap align-items-center gap-2">
-                            <button class="btn btn-primary">@ViewBag.CarrierName'ye Kaydet ve Postaya Ver</button>
+                        <form asp-action="RegisterWithCarrier" asp-route-id="@l.Id" method="post" class="d-flex flex-wrap align-items-center gap-2">
+                            <button class="btn btn-primary">@ViewBag.CarrierName'ye Kaydet (Takip No Al)</button>
                             <partial name="_PostalServiceSelect" model="@("postalService")" />
                             <span class="badge @(ViewBag.CarrierIsSimulation == true ? "bg-warning text-dark" : "bg-info text-dark")">@ViewBag.CarrierLabel</span>
                         </form>
-                        <div class="text-muted small mt-1">Barkod otomatik alınır, gönderi @ViewBag.CarrierName sistemine kaydedilir ve müşteriye SMS gider.</div>
+                        <div class="text-muted small mt-1">
+                            Barkod otomatik alınır ve gönderi @ViewBag.CarrierName sistemine kaydedilir; takip numarası zarfa basılır.
+                            Mektup Basımda kalır; @ViewBag.CarrierName'ye teslim edince <strong>Postaya Ver</strong> ile durumu güncellersiniz.
+                        </div>
                         <details class="mt-2">
                             <summary class="small">Barkodu elle gir (gişeden verildiyse)</summary>
                             <form asp-action="Ship" asp-route-id="@l.Id" method="post" class="d-flex flex-wrap align-items-center gap-2 mt-2">

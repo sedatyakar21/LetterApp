@@ -3,7 +3,7 @@
     ViewData["Title"] = "Siparişler";
     var tabs = new LetterStatus?[] { LetterStatus.Draft, LetterStatus.Paid, LetterStatus.InProduction, LetterStatus.Shipped, LetterStatus.Delivered, LetterStatus.Cancelled, LetterStatus.AwaitingPayment, null };
     var allCount = Model.Counts.Values.Sum();
-    // Toplu işlem: "Ödendi" sekmesinde basıma alma, "Basımda" sekmesinde PTT'ye kaydedip postaya verme.
+    // Toplu işlem: "Ödendi" sekmesinde basıma alma; "Basımda" sekmesinde PTT takip numarası alma ve (PTT'ye teslimden sonra) postaya verme.
     var canBulk = Model.Status is LetterStatus.Paid or LetterStatus.InProduction && Model.Result.Items.Count > 0;
     // Toplu yazdırma her sekmede kullanılabilir.
     var canSelect = Model.Result.Items.Count > 0;
@@ -52,12 +52,21 @@
                 {
                     <button type="submit" class="btn btn-sm btn-warning">Basıma Al</button>
                 }
-                else if (canBulk && ViewBag.CarrierEnabled == true)
+                else if (canBulk)
                 {
-                    <button type="submit" class="btn btn-sm btn-primary" formaction="@Url.Action("ShipManyWithCarrier")">
-                        @ViewBag.CarrierName'ye Kaydet ve Postaya Ver
+                    if (ViewBag.CarrierEnabled == true)
+                    {
+                        <button type="submit" class="btn btn-sm btn-outline-primary" formaction="@Url.Action("RegisterManyWithCarrier")"
+                                title="@ViewBag.CarrierName kaydı açılır ve takip numarası alınır; mektuplar Basımda kalır">
+                            @ViewBag.CarrierName'ye Kaydet (Takip No Al)
+                        </button>
+                        <partial name="_PostalServiceSelect" model="@("bulkPostalService")" />
+                    }
+                    <button type="submit" class="btn btn-sm btn-primary" formaction="@Url.Action("HandOverMany")"
+                            title="Takip numarası alınmış mektuplar Kargoda olur, müşterilere bildirim gider"
+                            onclick="return confirm('Seçilen mektuplar postaya verildi olarak işaretlenecek (Kargoda) ve müşterilere bildirim gidecek. Devam edilsin mi?')">
+                        Postaya Ver
                     </button>
-                    <partial name="_PostalServiceSelect" model="@("bulkPostalService")" />
                 }
                 <span class="small text-muted ms-auto" id="selectedCount"></span>
             </div>

@@ -52,30 +52,48 @@ public class OrdersController(IAdminQueries queries, FulfillmentService fulfillm
         return BackWith("Havale / EFT reddedildi; sipariş müşterinin taslaklarına döndü.", DetailsUrl(id));
     }
 
-    /// <summary>PTT'de gönderi kaydı açar, barkodu otomatik alır ve mektubu postaya verir.</summary>
+    /// <summary>PTT'de gönderi kaydı açar ve takip numarasını alır (zarfa basılır); mektup Basımda kalır.</summary>
     [HttpPost]
-    public async Task<IActionResult> ShipWithCarrier(Guid id, PostalService service, CancellationToken ct)
+    public async Task<IActionResult> RegisterWithCarrier(Guid id, PostalService service, CancellationToken ct)
     {
-        var barcode = await shipping.ShipAsync(id, service, ct);
-        return BackWith($"{shipping.CarrierName} kaydı ({ServiceLabel(service)}) açıldı, barkod: {barcode}. Müşteriye SMS gönderildi.", DetailsUrl(id));
+        var barcode = await shipping.RegisterAsync(id, service, ct);
+        return BackWith($"{shipping.CarrierName} kaydı ({ServiceLabel(service)}) açıldı, takip no: {barcode}. Zarfı basıp {shipping.CarrierName}'ye teslim edince \"Postaya Ver\"e basın.", DetailsUrl(id));
     }
 
     [HttpPost]
-    public async Task<IActionResult> ShipManyWithCarrier(Guid[] ids, PostalService service, CancellationToken ct)
+    public async Task<IActionResult> RegisterManyWithCarrier(Guid[] ids, PostalService service, CancellationToken ct)
     {
         if (ids.Length == 0) throw new AppException("Lütfen en az bir sipariş seçin.");
-        var result = await shipping.ShipManyAsync(ids, service, ct);
+        var result = await shipping.RegisterManyAsync(ids, service, ct);
         if (result.Errors.Count > 0)
-            TempData["Error"] = $"{result.Errors.Count} mektup gönderilemedi: {string.Join(" · ", result.Errors.Distinct().Take(3))}";
-        return BackWith($"{result.Shipped} mektup {shipping.CarrierName}'ye {ServiceLabel(service)} olarak kaydedilip postaya verildi.", Url.Action(nameof(Index))!);
+            TempData["Error"] = $"{result.Errors.Count} mektup için takip numarası alınamadı: {string.Join(" · ", result.Errors.Distinct().Take(3))}";
+        return BackWith($"{result.Shipped} mektup için {shipping.CarrierName} takip numarası ({ServiceLabel(service)}) alındı; mektuplar Basımda.", Url.Action(nameof(Index), new { status = LetterStatus.InProduction })!);
     }
 
-    /// <summary>PTT'deki gönderi kaydını siler (şubede kabul edilmeden önce); mektup Basımda'ya döner.</summary>
+    /// <summary>Takip numarası alınmış mektup PTT'ye teslim edildi: durum Kargoda olur, müşteriye bildirim gider.</summary>
+    [HttpPost]
+    public async Task<IActionResult> HandOver(Guid id, CancellationToken ct)
+    {
+        var code = await shipping.HandOverAsync(id, ct);
+        return BackWith($"Mektup postaya verildi (takip no: {code}); müşteriye bildirim gönderildi.", DetailsUrl(id));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> HandOverMany(Guid[] ids, CancellationToken ct)
+    {
+        if (ids.Length == 0) throw new AppException("Lütfen en az bir sipariş seçin.");
+        var result = await shipping.HandOverManyAsync(ids, ct);
+        if (result.Errors.Count > 0)
+            TempData["Error"] = $"{result.Errors.Count} mektup postaya verilemedi: {string.Join(" · ", result.Errors.Distinct().Take(3))}";
+        return BackWith($"{result.Shipped} mektup postaya verildi.", Url.Action(nameof(Index), new { status = LetterStatus.InProduction })!);
+    }
+
+    /// <summary>PTT'deki gönderi kaydını siler (şubede kabul edilmeden önce); takip numarası kalkar, mektup Basımda olur.</summary>
     [HttpPost]
     public async Task<IActionResult> CancelCarrierShipment(Guid id, CancellationToken ct)
     {
         var code = await shipping.CancelShipmentAsync(id, ct);
-        return BackWith($"{shipping.CarrierName} kaydı ({code}) iptal edildi; mektup Basımda durumuna döndü ve yeniden postaya verilebilir.", DetailsUrl(id));
+        return BackWith($"{shipping.CarrierName} kaydı ({code}) iptal edildi; mektup Basımda ve yeniden takip numarası alınabilir.", DetailsUrl(id));
     }
 
     private static string ServiceLabel(PostalService service) => service == PostalService.Aps ? "APS" : "taahhütlü";
