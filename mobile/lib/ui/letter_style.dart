@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../api/models.dart';
+import 'theme.dart';
 
 /// Mektup önizlemesindeki renkler ve yazı stilleri (sitedeki site.css ile aynı).
 class LetterLook {
@@ -51,9 +53,20 @@ class LetterLook {
       'Handwriting' => TextStyle(
           color: color, fontSize: 21 * k, height: 1.45, fontFamily: 'cursive', fontFamilyFallback: const ['Snell Roundhand', 'Segoe Script']),
       'Sans' => TextStyle(color: color, fontSize: 15 * k, height: 1.6),
+      // Zarif (Kurale) ve Süslü (Berkshire Swash): sitedeki Google yazı tipleri; ilk kullanımda indirilip önbelleğe alınır.
+      'Elegant' => _web(GoogleFonts.kurale, TextStyle(color: color, fontSize: 16 * k, height: 1.6),
+          const ['Georgia', 'Times New Roman'], 'serif'),
+      'Ornate' => _web(GoogleFonts.berkshireSwash, TextStyle(color: color, fontSize: 16 * k, height: 1.6),
+          const ['Snell Roundhand', 'Segoe Script'], 'cursive'),
       _ => TextStyle(color: color, fontSize: 16 * k, height: 1.6, fontFamily: 'serif', fontFamilyFallback: const ['Georgia', 'Times New Roman']),
     };
   }
+
+  /// Google yazı tipi (testlerde ağ olmadığından [Brand.webFonts] kapalıyken sistem yazısı kullanılır).
+  static TextStyle _web(TextStyle Function({TextStyle? textStyle}) font, TextStyle base, List<String> fallback, String family) =>
+      Brand.webFonts
+          ? font(textStyle: base).copyWith(fontFamilyFallback: fallback)
+          : base.copyWith(fontFamily: family, fontFamilyFallback: fallback);
 }
 
 /// Sitede biçimlendirilmiş mektup metni (kalın / italik / altı çizili / mürekkep rengi).

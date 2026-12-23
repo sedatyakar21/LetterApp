@@ -26,7 +26,11 @@ public enum LetterFont
 {
     [Display(Name = "Klasik")] Serif = 0,
     [Display(Name = "Modern")] Sans = 1,
-    [Display(Name = "El Yazısı")] Handwriting = 2
+    [Display(Name = "El Yazısı")] Handwriting = 2,
+    /// <summary>Kurale: yumuşak, kaligrafi esintili serif.</summary>
+    [Display(Name = "Zarif")] Elegant = 3,
+    /// <summary>Berkshire Swash: kıvrımlı, süslü başlık yazısı.</summary>
+    [Display(Name = "Süslü")] Ornate = 4
 }
 
 /// <summary>Mektup yazısının boyutu (yazı stilinin taban boyutuna göre).</summary>

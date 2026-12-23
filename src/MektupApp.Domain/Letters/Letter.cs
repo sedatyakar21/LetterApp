@@ -912,6 +912,10 @@ public static class LetterPages
         (LetterFont.Handwriting, TextSize.Small) => 96,
         (LetterFont.Handwriting, TextSize.Large) => 67,
         (LetterFont.Handwriting, _) => 81,
+        // Zarif (Kurale) ve Süslü (Berkshire Swash) ölçüldü: harf genişlikleri Klasik ile aynı düzeyde.
+        (LetterFont.Elegant or LetterFont.Ornate, TextSize.Small) => 98,
+        (LetterFont.Elegant or LetterFont.Ornate, TextSize.Large) => 69,
+        (LetterFont.Elegant or LetterFont.Ornate, _) => 83,
         _ => 83
     };
 

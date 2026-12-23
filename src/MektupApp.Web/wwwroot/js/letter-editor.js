@@ -149,7 +149,7 @@
     editor.addEventListener("drop", (e) => e.preventDefault());
 
     const enumNames = {
-        Font: ["Serif", "Sans", "Handwriting"],
+        Font: ["Serif", "Sans", "Handwriting", "Elegant", "Ornate"],
         Ink: ["Black", "Navy", "Burgundy"],
         Size: ["Small", "Medium", "Large"]
     };
