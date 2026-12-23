@@ -150,12 +150,14 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
             return CarrierTrackingResult.NotFound(fault);
 
         var ret = response.Return!;
+        // Gönderi PTT'de kabul edilmeden önce sorgu, işlemi boş bir satır döndürebilir: bu bir hareket değildir
+        // (kaydedilirse "-" hareket gibi görünür ve kaydın iptal edilmesini engeller).
         var movements = ret.Elements()
-            .Where(e => e.Name.LocalName == "dongu")
+            .Where(e => e.Name.LocalName == "dongu" && !string.IsNullOrWhiteSpace(Text(e, "ISLEM")))
             .Select(d => new
             {
                 Order = Int(d, "siraNo") ?? 0,
-                Movement = new CarrierMovement(ParseDate(Text(d, "ITARIH")), Text(d, "ISLEM") ?? "-", Text(d, "IMERK"))
+                Movement = new CarrierMovement(ParseDate(Text(d, "ITARIH")), Text(d, "ISLEM")!, Text(d, "IMERK"))
             })
             .OrderBy(x => x.Order).ThenBy(x => x.Movement.At)
             .Select(x => x.Movement)

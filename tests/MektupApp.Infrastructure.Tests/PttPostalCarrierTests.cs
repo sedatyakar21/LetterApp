@@ -159,6 +159,21 @@ public class PttPostalCarrierTests
     }
 
     [Fact]
+    public async Task Tracking_ignores_empty_rows_before_acceptance()
+    {
+        // Kabulden önce PTT işlemi boş bir satır döndürebilir: hareket sayılmaz (yoksa kayıt iptal edilemez).
+        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorgu2Response",
+            "<ns:return><ax:BARNO>2791994100002</ax:BARNO><ax:dongu><ax:IMERK></ax:IMERK><ax:ISLEM> </ax:ISLEM><ax:siraNo>1</ax:siraNo></ax:dongu>" +
+            "<ax:sonucAciklama>BASARILI</ax:sonucAciklama><ax:sonucKodu>1</ax:sonucKodu></ns:return>", Takip + "/xsd"));
+
+        var result = await Create(handler).TrackAsync("2791994100002");
+
+        Assert.False(result.Found);
+        Assert.Empty(result.Movements);
+        Assert.False(result.Delivered);
+    }
+
+    [Fact]
     public async Task Soap_fault_is_returned_as_error_without_throwing()
     {
         var fault = "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault>" +
