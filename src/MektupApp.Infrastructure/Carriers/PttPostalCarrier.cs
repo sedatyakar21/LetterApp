@@ -43,7 +43,8 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
         var (senderFirst, senderLast) = SplitName(r.Sender.FullName);
 
         var item = new XElement(KabulXsd + "dongu",
-            E("aAdres", r.Recipient.AddressLine),
+            // İl / ilçe alanları PTT'nin listesiyle eşleşmezse de adres doğru okunsun diye satırın sonuna da yazılır.
+            E("aAdres", WithDistrictAndCity(r.Recipient)),
             E("agirlik", r.WeightGrams),
             E("aliciAdi", r.Recipient.FullName),
             E("aliciEmail", r.Recipient.Email),
@@ -59,7 +60,7 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
             E("en", 0),
             new XElement(KabulXsd + "gondericibilgi",
                 E("gonderici_adi", senderFirst),
-                E("gonderici_adresi", $"{r.Sender.AddressLine} {r.Sender.District}/{r.Sender.City}"),
+                E("gonderici_adresi", WithDistrictAndCity(r.Sender)),
                 E("gonderici_email", r.Sender.Email),
                 E("gonderici_il_ad", r.Sender.City),
                 E("gonderici_ilce_ad", r.Sender.District),
@@ -251,6 +252,17 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
     {
         var t = text.ToUpper(Tr).Replace('İ', 'I');
         return t.Contains("TESLIM EDILDI") && !t.Contains("EDILEMEDI");
+    }
+
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+    /// <summary>Adres satırı + " İlçe/İl" (satır zaten bununla bitiyorsa tekrar eklenmez).</summary>
+    internal static string WithDistrictAndCity(CarrierParty p)
+    {
+        var line = p.AddressLine.Trim();
+        var place = string.Join("/", new[] { p.District, p.City }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()));
+        if (place.Length == 0 || line.EndsWith(place, ignoreCase: true, Turkish)) return line;
+        return line.Length == 0 ? place : $"{line} {place}";
     }
 
     private static (string First, string Last) SplitName(string fullName)

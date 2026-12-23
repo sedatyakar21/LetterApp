@@ -63,7 +63,20 @@ public class PttPostalCarrierTests
         var item = input.Elements().First();
         Assert.Equal("Ayşe Yılmaz", item.Elements().Single(e => e.Name.LocalName == "aliciAdi").Value);
         Assert.Equal("25", item.Elements().Single(e => e.Name.LocalName == "agirlik").Value);
+        // İl / ilçe ayrı alanlarda da gider, adres satırının sonunda da.
+        Assert.Equal("3. Piyade Tugayı - Askeri Posta 1 Merkez/Erzurum", item.Elements().Single(e => e.Name.LocalName == "aAdres").Value);
+        Assert.Equal(("Erzurum", "Merkez"), (item.Elements().Single(e => e.Name.LocalName == "aliciIlAdi").Value,
+            item.Elements().Single(e => e.Name.LocalName == "aliciIlceAdi").Value));
+        Assert.Equal("Atatürk Cad. 1 Nilüfer/Bursa", item.Descendants().Single(e => e.Name.LocalName == "gonderici_adresi").Value);
     }
+
+    [Theory]
+    [InlineData("Atatürk Cad. 1", "Nilüfer", "Bursa", "Atatürk Cad. 1 Nilüfer/Bursa")]
+    [InlineData("Atatürk Cad. 1 NİLÜFER/BURSA", "Nilüfer", "Bursa", "Atatürk Cad. 1 NİLÜFER/BURSA")] // zaten yazılmış: tekrar edilmez
+    [InlineData("  Kışla Sok. 3  ", "", "Ankara", "Kışla Sok. 3 Ankara")]
+    [InlineData("Kışla Sok. 3", null, null, "Kışla Sok. 3")]
+    public void Address_line_ends_with_district_and_city(string line, string? district, string? city, string expected) =>
+        Assert.Equal(expected, PttPostalCarrier.WithDistrictAndCity(new CarrierParty("Ad Soyad", line, district!, city!, null)));
 
     [Fact]
     public async Task Create_shipment_reports_ptt_rejection()
