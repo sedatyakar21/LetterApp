@@ -515,7 +515,11 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
                 'BankTransfer' => 'Havale / EFT',
                 _ => 'Kart',
               }),
-            if (l.pointsToEarn > 0) InfoRow('Kazanılacak puan', number(l.pointsToEarn)),
+            // Puan mektup postaya verilince yazılır (web'deki sipariş detayıyla aynı); iptal edilende kazanılmaz.
+            if (l.pointsToEarn > 0 && l.status != 'Cancelled')
+              l.status == 'Shipped' || l.status == 'Delivered'
+                  ? InfoRow('Kazanılan puan', '${number(l.pointsToEarn)} 🎁', valueColor: Brand.success)
+                  : InfoRow('Kazanılacak puan', '${number(l.pointsToEarn)} (postaya verilince)'),
           ]),
         ),
       ],
