@@ -60,6 +60,17 @@ public class CustomersController(IAdminQueries queries, CustomerAdminService cus
         });
     }
 
+    /// <summary>Ad soyad, e-posta (giriş adı) ve cep telefonu düzeltmesi; onay kodu istenmez.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Contact(Guid id, string? fullName, string? email, string? phone, CancellationToken ct)
+    {
+        var changed = await customers.UpdateContactAsync(id, fullName, email, phone, ct);
+        return BackWith(changed.Count == 0
+            ? "Değişiklik yapılmadı."
+            : $"Güncellendi: {string.Join(", ", changed)}." + (changed.Contains("e-posta") ? " Üye artık yeni e-postayla giriş yapar." : ""),
+            DetailsUrl(id));
+    }
+
     [HttpPost]
     public async Task<IActionResult> BirthDate(Guid id, DateOnly? birthDate, CancellationToken ct)
     {

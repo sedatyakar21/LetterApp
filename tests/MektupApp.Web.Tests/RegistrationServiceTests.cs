@@ -85,6 +85,44 @@ public class RegistrationServiceTests
     }
 
     [Fact]
+    public async Task Admin_updates_member_name_email_and_phone_without_code()
+    {
+        await Service().ConfirmAsync((await Service().StartAsync(Form("bir@example.com"))).Id, LastCode);
+        var c = Assert.Single(_customers.Items);
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+
+        Assert.Empty(await admin.UpdateContactAsync(c.Id, "Ali Veli", "bir@example.com", "0555 123 45 67"));
+        var changed = await admin.UpdateContactAsync(c.Id, " Ayşe Yılmaz ", "Yeni@Example.com", "0532 111 22 33");
+        Assert.Equal(["ad soyad", "e-posta", "telefon"], changed);
+        Assert.Equal("Ayşe Yılmaz", c.FullName);
+        Assert.Equal("yeni@example.com", c.Email.Value);
+        Assert.Equal("5321112233", c.Phone.Value);
+        var auth = await new AccountService(_customers, new Hasher(), new UnitOfWork()).AuthenticateAsync("yeni@example.com", "sifre1234");
+        Assert.Equal(c.Id, auth!.Id);
+
+        // Başka bir üyede kayıtlı e-posta / telefon reddedilir; geçersiz değerler de.
+        await Service().ConfirmAsync((await Service().StartAsync(Form("iki@example.com"))).Id, LastCode);
+        var other = _customers.Items.Single(x => x.Id != c.Id);
+        await Assert.ThrowsAsync<AppException>(() => admin.UpdateContactAsync(c.Id, "Ayşe Yılmaz", "iki@example.com", "0532 111 22 33"));
+        await Assert.ThrowsAsync<AppException>(() => admin.UpdateContactAsync(other.Id, "Ali Veli", "iki@example.com", "0532 111 22 33"));
+        await Assert.ThrowsAsync<AppException>(() => admin.UpdateContactAsync(c.Id, "Ayşe Yılmaz", "gecersiz", "0532 111 22 33"));
+        await Assert.ThrowsAsync<AppException>(() => admin.UpdateContactAsync(c.Id, "Ayşe Yılmaz", "yeni@example.com", "123"));
+        await Assert.ThrowsAsync<DomainException>(() => admin.UpdateContactAsync(c.Id, " ", "yeni@example.com", "0532 111 22 33"));
+        Assert.Equal("yeni@example.com", c.Email.Value);
+    }
+
+    [Fact]
+    public async Task Admin_cannot_change_email_of_unconfirmed_member()
+    {
+        await Service().StartAsync(Form("bir@example.com"));
+        var c = Assert.Single(_customers.Items);
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+
+        await Assert.ThrowsAsync<AppException>(() => admin.UpdateContactAsync(c.Id, "Ali Veli", "baska@example.com", "0555 123 45 67"));
+        Assert.Equal(["ad soyad"], await admin.UpdateContactAsync(c.Id, "Ali Can", "bir@example.com", "0555 123 45 67"));
+    }
+
+    [Fact]
     public async Task Phone_already_used_by_a_member_is_rejected()
     {
         await Service().ConfirmAsync((await Service().StartAsync(Form())).Id, LastCode);

@@ -193,6 +193,13 @@ public sealed class Customer : AggregateRoot
     /// <summary>SMS koduyla doğrulanan yeni cep telefonu.</summary>
     public void ChangePhone(PhoneNumber phone) => Phone = phone ?? throw new DomainException("Cep telefonu zorunludur.");
 
+    /// <summary>Ad soyad düzeltmesi (yönetici). Referans no değişmez: paylaşılmış bağlantılar çalışmaya devam eder.</summary>
+    public void ChangeFullName(string fullName)
+    {
+        if (IsDeleted) throw new DomainException("Silinmiş hesabın bilgileri değiştirilemez.");
+        FullName = Guard.Required(fullName, "Ad soyad", 100);
+    }
+
     /// <summary>Yönetici, hatalı girilen doğum tarihini silebilir.</summary>
     public void ClearBirthDate() => BirthDate = null;
 

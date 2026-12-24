@@ -1,5 +1,6 @@
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Customers;
+using MektupApp.Domain.Common;
 using MektupApp.Domain.Customers;
 
 namespace MektupApp.Application.Admin;
@@ -43,6 +44,49 @@ public sealed class CustomerAdminService(ICustomerRepository customers, IPending
         if (birthDate is { } d) customer.SetBirthDate(d, byAdmin: true);
         else customer.ClearBirthDate();
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Yönetici, üyenin ad soyadını, e-postasını (giriş adı) ve cep telefonunu onay kodu istemeden düzeltir.
+    /// E-posta ve telefon başka bir üyelikte kayıtlıysa reddedilir. Onaysız üyeliğin e-postası değiştirilemez
+    /// (onay kodu o adrese bağlıdır). Döner: değişen alanların adları (değişiklik yoksa boş).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> UpdateContactAsync(Guid customerId, string? fullName, string? email, string? phone,
+        CancellationToken ct = default)
+    {
+        var customer = await customers.GetAsync(customerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
+        if (customer.IsDeleted) throw new AppException("Silinmiş hesabın bilgileri değiştirilemez.");
+
+        Email newEmail;
+        PhoneNumber newPhone;
+        try { newEmail = new Email(email ?? string.Empty); }
+        catch (DomainException) { throw new AppException("Geçerli bir e-posta adresi girin."); }
+        try { newPhone = new PhoneNumber(phone ?? string.Empty); }
+        catch (DomainException) { throw new AppException("Geçerli bir cep telefonu numarası girin (5XX XXX XX XX)."); }
+        var name = fullName?.Trim() ?? string.Empty;
+
+        var changed = new List<string>();
+        if (name != customer.FullName)
+        {
+            customer.ChangeFullName(name);
+            changed.Add("ad soyad");
+        }
+        if (newEmail != customer.Email)
+        {
+            if (!customer.IsEmailConfirmed)
+                throw new AppException("Onaylanmamış üyeliğin e-postası değiştirilemez; önce üyeliği onaylayın.");
+            if (await customers.EmailExistsAsync(newEmail, ct)) throw new AppException("Bu e-posta adresi başka bir üyelikte kayıtlı.");
+            customer.ChangeEmail(newEmail);
+            changed.Add("e-posta");
+        }
+        if (newPhone != customer.Phone)
+        {
+            if (await customers.PhoneExistsAsync(newPhone, customer.Id, ct)) throw new AppException(AccountService.PhoneTaken);
+            customer.ChangePhone(newPhone);
+            changed.Add("telefon");
+        }
+        if (changed.Count > 0) await unitOfWork.SaveChangesAsync(ct);
+        return changed;
     }
 
     /// <summary>Yönetimin özel açıklaması (boş kaydedilirse silinir). Silinmiş hesaba not yazılmaz.</summary>
