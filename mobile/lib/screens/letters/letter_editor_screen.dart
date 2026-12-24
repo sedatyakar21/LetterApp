@@ -8,6 +8,7 @@ import '../../ui/address_fields.dart';
 import '../../ui/common.dart';
 import '../../ui/envelope_preview.dart';
 import '../../ui/letter_style.dart';
+import '../../ui/photo_picking.dart';
 import '../../ui/photo_viewer.dart';
 import '../../ui/posting_schedule.dart';
 import '../../ui/rich_text_controller.dart';
@@ -918,30 +919,19 @@ class _LetterEditorScreenState extends State<LetterEditorScreen> {
     }
   }
 
-  /// Baskı kalitesi için: 12 MP telefon fotoğrafı (4032 px) küçültülmez; daha büyükler 4032 px'e iner.
-  /// HEIC gibi biçimler JPEG'e çevrilir. Sunucu sınırı (15 MB) buna göre ayarlı.
-  static const double _photoMaxSide = 4032;
-  static const int _photoQuality = 95;
-
   Future<void> _addPhoto(ImageSource source) async {
     final settings = AppScope.read(context).settings!;
     if (_photos.length >= settings.maxPhotos) {
       showMessage(context, 'En fazla ${settings.maxPhotos} fotoğraf eklenebilir.', error: true);
       return;
     }
-    final file = await ImagePicker().pickImage(source: source, maxWidth: _photoMaxSide, maxHeight: _photoMaxSide, imageQuality: _photoQuality);
-    if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    if (bytes.length > settings.maxPhotoBytes) {
-      showMessage(context, 'Fotoğraf boyutu en fazla ${settings.maxPhotoBytes ~/ (1024 * 1024)} MB olabilir.', error: true);
-      return;
-    }
-    var name = file.name;
-    if (!RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false).hasMatch(name)) name = '$name.jpg';
+    final files = await pickPhotos(source, remaining: settings.maxPhotos - _photos.length);
+    if (files.isEmpty || !mounted) return;
     await _runAttachment((id) async {
-      _takeAttachments(await AppScope.read(context).api.addPhoto(id, bytes, name));
-      if (mounted) showMessage(context, 'Fotoğraf eklendi.');
+      final result = await uploadPhotos(files, settings.maxPhotoBytes, (bytes, name) async {
+        _takeAttachments(await AppScope.read(context).api.addPhoto(id, bytes, name));
+      });
+      if (mounted) showMessage(context, result.message, error: result.added == 0);
     });
   }
 
