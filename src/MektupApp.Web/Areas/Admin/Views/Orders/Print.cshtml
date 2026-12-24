@@ -79,7 +79,8 @@
                     {
                         <li>Kartpostal × @l.Postcards.Count: <partial name="_PostcardList" model="l.Postcards" /></li>
                     }
-                    @if (l.Scent is not null) { <li>Koku: @l.Scent.Name</li> }
+                    @if (l.Scent is not null) { <li><strong>Koku: @l.Scent.Name</strong></li> }
+                    else { <li class="text-muted">Koku: Kokusuz</li> }
                     @if (l.WithCalendar) { <li><strong>📅 Takvim</strong></li> }
                     <li>Zarf: @palette.Envelope(l.Style.Envelope).Name</li>
                 </ul>
