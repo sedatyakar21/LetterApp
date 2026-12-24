@@ -224,16 +224,11 @@ public sealed class CarrierShippingService(
 
         // Son kontrolden bu yana gelen tüm hareketleri sırayla kaydet (sadece sonuncuyu değil),
         // böylece takip sayfasında ara adımlar da görünür.
-        var lastSeen = letter.CarrierLastMovementAt;
-        var pending = tracking.Movements
-            .Where(m => lastSeen is null || m.At is null || m.At > lastSeen)
-            .DefaultIfEmpty(tracking.Latest);
         var isNew = false;
-        foreach (var m in pending)
-        {
-            var text = m!.Location is null ? m.Description : $"{m.Description} ({m.Location})";
-            isNew |= letter.RecordCarrierUpdate(text, m.At);
-        }
+        var fresh = NewMovements(tracking.Movements, letter.CarrierLastMovement, letter.CarrierLastMovementAt);
+        if (fresh.Count == 0) letter.MarkCarrierChecked();
+        foreach (var m in fresh)
+            isNew |= letter.RecordCarrierUpdate(MovementText(m), m.At);
 
         if (tracking.Delivered)
         {
@@ -243,6 +238,27 @@ public sealed class CarrierShippingService(
             return new CarrierSyncResult(isNew, true, null);
         }
         return new CarrierSyncResult(isNew, false, null);
+    }
+
+    private static string MovementText(CarrierMovement m) => m.Location is null ? m.Description : $"{m.Description} ({m.Location})";
+
+    /// <summary>
+    /// Taşıyıcının (sıralı) hareket listesinden henüz kaydedilmemiş olanlar. PTT yalnızca gün gönderdiği için aynı güne ait
+    /// hareketlerin zamanı eşittir; bu yüzden zamana değil, son kaydedilen hareketin listedeki yerine bakılır ve ondan
+    /// sonrakiler alınır. Son hareket listede bulunamazsa (ör. taşıyıcı metni değiştirdi) daha yeni günler alınır;
+    /// hiçbiri yoksa en son hareket (aynıysa RecordCarrierUpdate zaten yazmaz).
+    /// </summary>
+    public static IReadOnlyList<CarrierMovement> NewMovements(IReadOnlyList<CarrierMovement> movements, string? lastText, DateTime? lastAt)
+    {
+        if (movements.Count == 0) return [];
+        if (lastText is null) return movements;
+
+        for (var i = movements.Count - 1; i >= 0; i--)
+            if (MovementText(movements[i]) == lastText && movements[i].At == lastAt)
+                return movements.Skip(i + 1).ToList();
+
+        var newer = movements.Where(m => lastAt is null || m.At is null || m.At > lastAt).ToList();
+        return newer.Count > 0 ? newer : [movements[^1]];
     }
 
     /// <param name="weightGrams">Yönetim panelindeki birim ağırlıklardan hesaplanan, zarfa da basılan tahmini ağırlık.</param>
