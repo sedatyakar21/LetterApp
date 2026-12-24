@@ -468,7 +468,7 @@
                             }
                             else if (p.RefundStatus == MektupApp.Domain.Payments.RefundStatus.Failed)
                             {
-                                <div class="text-danger fw-semibold">İade başarısız — PayTR panelinden elle iade edin: @p.RefundError</div>
+                                <div class="text-danger fw-semibold">İade başarısız — @p.Provider panelinden elle iade edin: @p.RefundError</div>
                             }
                         </li>
                     }
@@ -504,7 +504,7 @@
                         <button class="btn btn-sm btn-outline-danger">İptal Et</button>
                         @if (l.Status == LetterStatus.Paid)
                         {
-                            <div class="form-text">Ödeme alınmış; müşteriye iade bildirimi gönderilir. İadeyi ödeme sağlayıcısından yapmayı unutmayın.</div>
+                            <div class="form-text">Ödeme alınmış: kartla ödendiyse iade, ödemeyi alan sağlayıcıda otomatik başlatılır ve sonucu "Ödeme denemeleri" kartında görünür. Kullanılan puan geri yüklenir, müşteriye iade bildirimi gönderilir. Havaleyle ödendiyse parayı elle geri gönderin.</div>
                         }
                     </form>
                 </div>
