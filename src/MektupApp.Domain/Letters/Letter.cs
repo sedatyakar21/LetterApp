@@ -584,9 +584,21 @@ public sealed class Letter : AggregateRoot
 
         CarrierLastMovement = text;
         CarrierLastMovementAt = occurredAt;
-        AddHistory(LetterStatus.Shipped, $"{Carrier ?? "Posta"}: {text}");
+        _history.Add(new LetterStatusChange(Id, LetterStatus.Shipped, $"{Carrier ?? "Posta"}: {text}",
+            CarrierMovementHistoryTime(occurredAt, CarrierCheckedAt.Value)));
         Touch();
         return true;
+    }
+
+    /// <summary>
+    /// Taşıyıcı hareketinin geçmişteki zamanı: gün, servisten gelen hareket tarihi (Türkiye saatiyle);
+    /// saat, sorgunun yapıldığı saat. Sorgu günler sonra yapılsa da hareket doğru güne yazılır.
+    /// </summary>
+    public static DateTime CarrierMovementHistoryTime(DateTime? occurredAtUtc, DateTime queriedAtUtc)
+    {
+        if (occurredAtUtc is not { } occurred || occurred > queriedAtUtc) return queriedAtUtc;
+        var day = TurkeyTime.FromUtc(occurred).Date;
+        return TurkeyTime.ToUtc(day + TurkeyTime.FromUtc(queriedAtUtc).TimeOfDay);
     }
 
     /// <summary>

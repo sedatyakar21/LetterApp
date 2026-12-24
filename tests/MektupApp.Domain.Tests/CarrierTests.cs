@@ -176,6 +176,33 @@ public class CarrierTests
     }
 
     [Fact]
+    public void Carrier_movement_is_written_on_its_own_day_at_the_query_time()
+    {
+        var letter = ShippableLetter();
+        letter.Ship("2791994100002", "PTT", "MEKTUP-1");
+
+        // Dünkü hareket bugün sorgulandı: gün servisten, saat sorgudan.
+        var movedAt = DateTime.UtcNow.AddDays(-1).AddHours(-3);
+        letter.RecordCarrierUpdate("Kabul Edildi", movedAt);
+
+        var entry = letter.History.Single(h => h.Note == "PTT: Kabul Edildi");
+        var expected = TurkeyTime.ToUtc(TurkeyTime.FromUtc(movedAt).Date + TurkeyTime.Now.TimeOfDay);
+        Assert.Equal(TurkeyTime.FromUtc(movedAt).Date, TurkeyTime.FromUtc(entry.At).Date);
+        Assert.InRange(entry.At, expected.AddMinutes(-1), expected.AddMinutes(1));
+    }
+
+    [Fact]
+    public void Carrier_movement_without_or_with_future_date_uses_the_query_time()
+    {
+        var now = new DateTime(2026, 12, 24, 8, 38, 0, DateTimeKind.Utc);
+        Assert.Equal(now, Letter.CarrierMovementHistoryTime(null, now));
+        Assert.Equal(now, Letter.CarrierMovementHistoryTime(now.AddHours(2), now));
+        // 23.12 saat 01:00 (TR) hareketi, 24.12 11:38 (TR) sorgusu → 23.12 11:38 (TR).
+        Assert.Equal(new DateTime(2026, 12, 23, 8, 38, 0, DateTimeKind.Utc),
+            Letter.CarrierMovementHistoryTime(new DateTime(2026, 12, 22, 22, 0, 0, DateTimeKind.Utc), now));
+    }
+
+    [Fact]
     public void Manual_movements_are_written_at_their_own_time_and_latest_wins()
     {
         var letter = ShippableLetter();
