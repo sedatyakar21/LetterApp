@@ -100,7 +100,7 @@
                             else { <span class="badge bg-danger">Engelli</span> }
                             @if (c.IsReturningMember) { <span class="badge bg-info-subtle text-info-emphasis" title="Daha önce silinmiş bir hesapla eşleşti">Eski üye</span> }
                         </td>
-                        <td class="small text-muted">@c.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy")</td>
+                        <td class="small text-muted text-nowrap">@c.CreatedAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
                     </tr>
                 }
                 @if (Model.Result.Items.Count == 0)
