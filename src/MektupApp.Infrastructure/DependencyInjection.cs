@@ -121,7 +121,7 @@ public static class DependencyInjection
             services.AddSingleton<IPushSender, Notifications.LoggingPushSender>();
 
         services.AddHostedService<Notifications.NotificationSenderService>();
-        services.AddHostedService<Notifications.UnconfirmedRegistrationReportService>();
+        services.AddHostedService<Notifications.UnconfirmedRegistrationAlertService>();
     }
 
     /// <summary>

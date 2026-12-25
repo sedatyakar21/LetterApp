@@ -21,8 +21,9 @@ public enum EmailTemplateKey
     AdminNewOrder = 14,
     AdminNewBankTransferOrder = 15,
     Test = 16,
-    AdminUnconfirmedDaily = 17,
-    BankTransferInstructions = 18
+    // 17: kaldırılan günlük onaysız üyelik raporu (değer tekrar kullanılmasın).
+    BankTransferInstructions = 18,
+    AdminUnconfirmedRegistration = 19
 }
 
 /// <summary>

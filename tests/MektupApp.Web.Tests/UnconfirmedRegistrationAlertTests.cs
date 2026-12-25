@@ -1,69 +1,68 @@
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Notifications;
-using MektupApp.Domain.Common;
 using MektupApp.Domain.Customers;
 using MektupApp.Domain.Notifications;
 
 namespace MektupApp.Web.Tests;
 
-public class UnconfirmedRegistrationReportTests
+public class UnconfirmedRegistrationAlertTests
 {
-    private static readonly DateTime Now = TurkeyTime.ToUtc(new DateTime(2026, 12, 4, 9, 10, 0)); // Türkiye 09:10
+    private static readonly DateTime Now = new(2026, 12, 25, 12, 0, 0, DateTimeKind.Utc);
 
-    private static (UnconfirmedRegistrationReport Report, Notifications Store, Customers People) Create(int people)
+    private static (UnconfirmedRegistrationAlert Alert, Notifications Store, Customers People) Create(int people)
     {
         var store = new Notifications();
         var customers = new Customers(Enumerable.Range(1, people).Select(i =>
             Customer.Register($"Deneme Üye{i}", new Email($"uye{i}@example.test"), new PhoneNumber($"0555{i:0000000}"), "hash")).ToList());
         var uow = new UnitOfWork();
         var templates = new NotificationTemplates(new NotificationOptions { SiteUrl = "https://bimektubum.com" });
-        var report = new UnconfirmedRegistrationReport(new NotificationService(store, customers, new FakePushDevices(), uow), store, customers, templates, uow);
-        return (report, store, customers);
+        var alert = new UnconfirmedRegistrationAlert(new NotificationService(store, customers, new FakePushDevices(), uow), store, customers, templates, uow);
+        return (alert, store, customers);
     }
 
     [Fact]
-    public async Task Sends_one_email_per_admin_for_the_last_24_hours_and_only_once()
+    public async Task Each_unconfirmed_person_is_reported_once_to_every_admin_after_two_minutes()
     {
-        var (report, store, customers) = Create(2);
-        store.Settings.UpdateAdmin("a@ornek.com, b@ornek.com", NotificationType.AdminUnconfirmedDaily, 9);
+        var (alert, store, customers) = Create(2);
+        store.Settings.UpdateAdmin("a@ornek.com, b@ornek.com", NotificationType.AdminUnconfirmedRegistration);
 
-        Assert.Equal(2, await report.SendDueAsync(Now));
-        Assert.Equal((TurkeyTime.ToUtc(new DateTime(2026, 12, 3, 9, 0, 0)), TurkeyTime.ToUtc(new DateTime(2026, 12, 4, 9, 0, 0))), customers.AskedRange);
-        Assert.Equal(["a@ornek.com", "b@ornek.com"], store.Added.Select(n => n.Recipient));
+        Assert.Equal(2, await alert.SendDueAsync(Now));
+        // 2 dakikadan eski, 1 saatten yeni kayıtlar sorulur.
+        Assert.Equal((Now.AddHours(-1), Now.AddMinutes(-2)), customers.AskedRange);
+        Assert.Equal(["a@ornek.com", "b@ornek.com", "a@ornek.com", "b@ornek.com"], store.Added.Select(n => n.Recipient));
         var mail = store.Added[0];
-        Assert.Equal(NotificationType.AdminUnconfirmedDaily, mail.Type);
-        Assert.Contains("2 kişi", mail.Subject);
+        Assert.Equal(NotificationType.AdminUnconfirmedRegistration, mail.Type);
+        Assert.Equal(customers.All[0].Id, mail.CustomerId);
+        Assert.Contains("Deneme Üye1", mail.Subject);
         Assert.Contains("uye1@example.test", mail.Body);
-        Assert.Contains("0555 000 00 02", mail.Body);
-        Assert.Contains("/yonetim/customers?onaysiz=true", mail.HtmlBody);
+        Assert.Contains("0555 000 00 01", mail.Body);
+        Assert.Contains($"/yonetim/customers/details/{customers.All[0].Id}", mail.HtmlBody);
 
-        // Aynı aralık ikinci kez raporlanmaz (arka plan servisi 5 dakikada bir sorar).
-        Assert.Null(await report.SendDueAsync(Now.AddMinutes(5)));
-        Assert.Equal(2, store.Added.Count);
+        // Arka plan servisi 30 saniyede bir sorar: aynı kişi tekrar bildirilmez.
+        Assert.Equal(0, await alert.SendDueAsync(Now.AddSeconds(30)));
+        Assert.Equal(4, store.Added.Count);
     }
 
     [Fact]
-    public async Task Nothing_is_sent_when_nobody_is_waiting_or_report_is_off()
+    public async Task Nothing_is_sent_when_turned_off_or_without_admin_address()
     {
-        var (empty, emptyStore, _) = Create(0);
-        Assert.Equal(0, await empty.SendDueAsync(Now));
-        Assert.Empty(emptyStore.Added);
-
         var (off, offStore, _) = Create(3);
         offStore.Settings.UpdateAdmin("a@ornek.com", NotificationType.AdminNewOrder);
-        Assert.Null(await off.SendDueAsync(Now));
+        Assert.Equal(0, await off.SendDueAsync(Now));
         Assert.Empty(offStore.Added);
+
+        var (noAddress, noAddressStore, _) = Create(3);
+        noAddressStore.Settings.UpdateAdmin("", NotificationType.AdminUnconfirmedRegistration);
+        Assert.Equal(0, await noAddress.SendDueAsync(Now));
+        Assert.Empty(noAddressStore.Added);
     }
 
     [Fact]
-    public async Task Long_lists_are_shortened_to_fit_the_email()
+    public async Task Alert_is_on_by_default()
     {
-        var (report, store, _) = Create(60);
-        Assert.Equal(60, await report.SendDueAsync(Now));
-        var body = Assert.Single(store.Added).Body;
-        Assert.Contains("60 kişi", body);
-        Assert.Contains("… ve 35 kişi daha", body);
-        Assert.True(body.Length <= 4000);
+        var (alert, store, _) = Create(1);
+        Assert.Equal(1, await alert.SendDueAsync(Now));
+        Assert.Equal("info@bimektubum.com", Assert.Single(store.Added).Recipient);
     }
 
     private sealed class UnitOfWork : IUnitOfWork
@@ -81,15 +80,15 @@ public class UnconfirmedRegistrationReportTests
         public Task<(IReadOnlyList<Notification> Items, int Total)> SearchAsync(NotificationChannel? channel, NotificationStatus? status,
             int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<Notification>, int)>((Added, Added.Count));
         public Task<NotificationSettings?> GetSettingsAsync(CancellationToken ct = default) => Task.FromResult<NotificationSettings?>(Settings);
-        // Sahte kayıtlar "şimdi" oluşturulur; test saati aralık bitişinden sonra olduğundan eklenen her rapor sayılır.
-        public Task<bool> ExistsSinceAsync(NotificationType type, DateTime sinceUtc, CancellationToken ct = default) =>
-            Task.FromResult(Added.Any(n => n.Type == type));
+        public Task<bool> ExistsForCustomerAsync(NotificationType type, Guid customerId, CancellationToken ct = default) =>
+            Task.FromResult(Added.Any(n => n.Type == type && n.CustomerId == customerId));
         public void Add(Notification notification) => Added.Add(notification);
         public void AddSettings(NotificationSettings settings) { }
     }
 
     private sealed class Customers(List<Customer> unconfirmed) : ICustomerRepository
     {
+        public List<Customer> All => unconfirmed;
         public (DateTime From, DateTime To) AskedRange { get; private set; }
         public Task<IReadOnlyList<Customer>> ListUnconfirmedRegisteredAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default)
         {

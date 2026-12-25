@@ -23,7 +23,8 @@ internal sealed class AccountEraser(AppDbContext db) : IAccountEraser
         // İletişim formundan gönderdiği mesajlar (üye olarak ya da aynı e-postayla).
         db.RemoveRange(await db.Set<MektupApp.Domain.Support.ContactMessage>()
             .Where(m => m.CustomerId == customerId || m.Email == email).ToListAsync(ct));
-        // Yöneticiye giden "yeni üye" e-postası ve günlük onaysız üyelik raporu da üyenin iletişim bilgilerini içerir.
+        // Yöneticiye giden "yeni üye" e-postası ve (eski) günlük onaysız üyelik raporu da üyenin iletişim bilgilerini içerir;
+        // onaysız üyelik uyarısı üyeye bağlı olduğu için CustomerId ile silinir.
         db.RemoveRange(await db.Set<Notification>()
             .Where(n => n.CustomerId == customerId
                         || ((n.Type == NotificationType.AdminNewCustomer || n.Type == NotificationType.AdminUnconfirmedDaily) && n.Body.Contains(email)))

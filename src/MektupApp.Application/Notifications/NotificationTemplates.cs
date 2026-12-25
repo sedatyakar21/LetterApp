@@ -141,26 +141,16 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
         $"{Site}/yonetim/orders/details/{letterId}",
         footer: AdminFooter);
 
-    /// <summary>Günlük rapor: [fromUtc, toUtc) aralığında kayıt olup onay kodunu girmeyenler (liste satır satır).</summary>
-    /// <param name="total">Toplam kişi sayısı; <paramref name="people"/> e-posta boyutu için kısaltılmış olabilir.</param>
-    public NotificationContent AdminUnconfirmedDaily(DateTime fromUtc, DateTime toUtc, int total,
-        IReadOnlyList<(string Name, string Email, string Phone, DateTime CreatedAtUtc)> people)
-    {
-        static string Local(DateTime utc, string format) => MektupApp.Domain.Common.TurkeyTime.FromUtc(utc).ToString(format, Tr);
-        var lines = people.Select((p, i) =>
-            $"{i + 1}. {p.Name} · {p.Email} · {FormatPhone(p.Phone)} · {Local(p.CreatedAtUtc, "dd.MM HH:mm")}").ToList();
-        if (total > people.Count) lines.Add($"… ve {total - people.Count} kişi daha (tamamı yönetim panelinde).");
-        return Email(NotificationType.AdminUnconfirmedDaily, EmailTemplateKey.AdminUnconfirmedDaily,
+    /// <summary>Kayıt formunu dolduran kişi belirlenen süre içinde onay kodunu girmedi.</summary>
+    public NotificationContent AdminUnconfirmedRegistration(string name, string email, string phone, DateTime createdAtUtc, Guid customerId) =>
+        Email(NotificationType.AdminUnconfirmedRegistration, EmailTemplateKey.AdminUnconfirmedRegistration,
             new()
             {
-                ["Gun"] = Local(toUtc, "dd.MM.yyyy"),
-                ["Aralik"] = $"{Local(fromUtc, "dd.MM.yyyy HH:mm")} – {Local(toUtc, "dd.MM.yyyy HH:mm")}",
-                ["Adet"] = total.ToString(Tr),
-                ["Liste"] = string.Join("\n", lines)
+                ["AdSoyad"] = name, ["Eposta"] = email, ["Telefon"] = FormatPhone(phone),
+                ["Tarih"] = MektupApp.Domain.Common.TurkeyTime.FromUtc(createdAtUtc).ToString("dd.MM.yyyy HH:mm", Tr)
             },
-            $"{Site}/yonetim/customers?onaysiz=true",
+            $"{Site}/yonetim/customers/details/{customerId}",
             footer: AdminFooter);
-    }
 
     /// <summary>Yönetim panelinden "test bildirimi gönder" için.</summary>
     public NotificationContent Test() => Email(NotificationType.None, EmailTemplateKey.Test, [], Site,

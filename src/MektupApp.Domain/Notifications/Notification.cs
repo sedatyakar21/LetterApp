@@ -27,14 +27,16 @@ public enum NotificationType
     [Display(Name = "Yeni üyelik")] AdminNewCustomer = 128,
     /// <summary>Yöneticiye: yeni sipariş (ödenen sipariş ya da ödemesi beklenen havale siparişi).</summary>
     [Display(Name = "Yeni sipariş")] AdminNewOrder = 256,
-    /// <summary>Yöneticiye günlük: önceki gün kayıt formunu doldurup onay kodunu girmeyenlerin listesi.</summary>
+    /// <summary>Eski günlük onaysız üyelik raporu: artık gönderilmiyor, yalnızca geçmiş kayıtlar için duruyor.</summary>
     [Display(Name = "Onaylanmamış üyelikler (günlük)")] AdminUnconfirmedDaily = 512,
     /// <summary>Yöneticinin elle gönderdiği anlık bildirim (tüm üyelere ya da seçilen üyelere duyuru).</summary>
     [Display(Name = "Duyuru")] Announcement = 1024,
     /// <summary>Yönetim siparişe fatura ekledi (yalnızca anlık bildirim).</summary>
     [Display(Name = "Fatura eklendi")] InvoiceAdded = 2048,
     /// <summary>Müşteriye: havale siparişi oluştu; IBAN, tutar, açıklamaya yazılacak sipariş no ve son gün (SMS yok).</summary>
-    [Display(Name = "Havale bilgileri")] BankTransferInstructions = 4096
+    [Display(Name = "Havale bilgileri")] BankTransferInstructions = 4096,
+    /// <summary>Yöneticiye: kayıt formunu dolduran kişi 2 dakika içinde onay kodunu girmedi (kişi başına bir e-posta).</summary>
+    [Display(Name = "Onaylanmamış üyelik")] AdminUnconfirmedRegistration = 8192
 }
 
 public enum NotificationStatus
@@ -171,9 +173,12 @@ public sealed class NotificationSettings : AggregateRoot
     public const NotificationType NoSmsTypes = PushOnlyTypes | NotificationType.BankTransferInstructions;
 
     public const NotificationType AdminTypeMask =
-        NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedDaily;
+        NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedRegistration;
     public const string DefaultAdminEmails = "info@bimektubum.com";
     public const int MaxAdminEmails = 5;
+
+    /// <summary>Kayıt formundan bu kadar süre sonra hâlâ onay kodu girilmemişse yöneticiye e-posta gider.</summary>
+    public static readonly TimeSpan UnconfirmedAlertDelay = TimeSpan.FromMinutes(2);
 
     private NotificationSettings() { } // EF Core
 
@@ -183,34 +188,16 @@ public sealed class NotificationSettings : AggregateRoot
     public NotificationType PushTypes { get; private set; }
     /// <summary>Yönetici bildirimlerinin gideceği e-posta adresleri (virgülle ayrılmış; boşsa gönderilmez).</summary>
     public string? AdminEmails { get; private set; }
-    /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş / günlük onaysız üyelik raporu).</summary>
+    /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş / onaylanmamış üyelik).</summary>
     public NotificationType AdminTypes { get; private set; }
-    /// <summary>Onaylanmamış üyelik raporunun her gün gönderildiği saat (Türkiye saati, 0–23).</summary>
-    public int UnconfirmedReportHour { get; private set; } = DefaultUnconfirmedReportHour;
     public DateTime UpdatedAt { get; private set; }
-
-    public const int DefaultUnconfirmedReportHour = 9;
 
     public static NotificationSettings CreateDefault() =>
         new()
         {
             Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail, PushTypes = DefaultPush,
-            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask,
-            UnconfirmedReportHour = DefaultUnconfirmedReportHour, UpdatedAt = DateTime.UtcNow
+            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask, UpdatedAt = DateTime.UtcNow
         };
-
-    /// <summary>
-    /// Şu ana kadar gönderim saati gelmiş en son rapor aralığı (UTC): bitiş, bugün (ya da saat gelmediyse dün) ayarlanan
-    /// saat; başlangıç ondan 24 saat önce. Ardışık raporlar boşluksuz birbirini izler, gece yarısı kayıt olan da kaçmaz.
-    /// </summary>
-    public (DateTime FromUtc, DateTime ToUtc) LatestUnconfirmedReportWindow(DateTime nowUtc)
-    {
-        var local = TurkeyTime.FromUtc(nowUtc);
-        var end = local.Date.AddHours(UnconfirmedReportHour);
-        if (local < end) end = end.AddDays(-1);
-        var endUtc = TurkeyTime.ToUtc(end);
-        return (endUtc.AddDays(-1), endUtc);
-    }
 
     public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
         (channel == NotificationChannel.Push || (PushOnlyTypes & type) == 0) &&
@@ -226,16 +213,12 @@ public sealed class NotificationSettings : AggregateRoot
     public IReadOnlyList<string> AdminRecipients(NotificationType type) =>
         type != NotificationType.None && AdminTypes.HasFlag(type) ? ParseEmails(AdminEmails) : [];
 
-    /// <param name="unconfirmedReportHour">Günlük onaysız üyelik raporunun saati (0–23); null ise değişmez.</param>
-    public void UpdateAdmin(string? emails, NotificationType types, int? unconfirmedReportHour = null)
+    public void UpdateAdmin(string? emails, NotificationType types)
     {
         var list = ParseEmails(emails);
         if (list.Count > MaxAdminEmails) throw new DomainException($"En fazla {MaxAdminEmails} yönetici e-posta adresi girilebilir.");
-        if (unconfirmedReportHour is not null and not (>= 0 and <= 23))
-            throw new DomainException("Rapor saati 0 ile 23 arasında olmalıdır.");
         AdminEmails = list.Count == 0 ? null : string.Join(", ", list);
         AdminTypes = types & AdminTypeMask;
-        UnconfirmedReportHour = unconfirmedReportHour ?? UnconfirmedReportHour;
         UpdatedAt = DateTime.UtcNow;
     }
 
@@ -263,8 +246,8 @@ public interface INotificationRepository
     Task<(IReadOnlyList<Notification> Items, int Total)> SearchAsync(NotificationChannel? channel, NotificationStatus? status,
         int page, int pageSize, CancellationToken ct = default);
     Task<NotificationSettings?> GetSettingsAsync(CancellationToken ct = default);
-    /// <summary>Bu türde, verilen zamandan sonra oluşturulmuş bildirim var mı (günlük raporun iki kez gitmemesi için).</summary>
-    Task<bool> ExistsSinceAsync(NotificationType type, DateTime sinceUtc, CancellationToken ct = default);
+    /// <summary>Bu üye için bu türde bildirim var mı (onaysız üyelik uyarısının iki kez gitmemesi için).</summary>
+    Task<bool> ExistsForCustomerAsync(NotificationType type, Guid customerId, CancellationToken ct = default);
     void Add(Notification notification);
     void AddSettings(NotificationSettings settings);
 }

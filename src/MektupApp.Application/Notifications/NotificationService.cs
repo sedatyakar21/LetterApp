@@ -28,7 +28,6 @@ public sealed record NotificationSettingsDto(NotificationType SmsTypes, Notifica
 {
     public string? AdminEmails { get; init; }
     public NotificationType AdminTypes { get; init; }
-    public int UnconfirmedReportHour { get; init; } = NotificationSettings.DefaultUnconfirmedReportHour;
     public NotificationType PushTypes { get; init; }
     public bool PushSimulation { get; init; } = true;
     public string PushProvider { get; init; } = "";
@@ -146,7 +145,6 @@ public sealed class NotificationAdminService(
         {
             AdminEmails = s.AdminEmails,
             AdminTypes = s.AdminTypes,
-            UnconfirmedReportHour = s.UnconfirmedReportHour,
             PushTypes = s.PushTypes,
             PushSimulation = push.IsSimulation,
             PushProvider = push.ProviderName,
@@ -154,11 +152,10 @@ public sealed class NotificationAdminService(
         };
     }
 
-    /// <summary>Yönetici bildirimleri: adresler (virgülle), açık olaylar ve günlük onaysız üyelik raporunun saati.</summary>
-    public async Task UpdateAdminSettingsAsync(string? emails, NotificationType types, CancellationToken ct = default,
-        int? unconfirmedReportHour = null)
+    /// <summary>Yönetici bildirimleri: adresler (virgülle) ve açık olaylar.</summary>
+    public async Task UpdateAdminSettingsAsync(string? emails, NotificationType types, CancellationToken ct = default)
     {
-        try { (await service.GetSettingsAsync(ct)).UpdateAdmin(emails, types, unconfirmedReportHour); }
+        try { (await service.GetSettingsAsync(ct)).UpdateAdmin(emails, types); }
         catch (DomainException ex) { throw new AppException(ex.Message); }
         await unitOfWork.SaveChangesAsync(ct);
     }
