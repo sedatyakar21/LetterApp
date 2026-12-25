@@ -146,25 +146,54 @@ public sealed class CarrierShippingService(
         return code;
     }
 
-    /// <summary>Seçilen mektuplar için sırayla takip numarası alır; biri hata verirse diğerleri devam eder.</summary>
+    /// <summary>
+    /// Seçilen mektuplar için takip numarası alır: uygun olanların hepsi taşıyıcıya tek istekte gönderilir
+    /// (PTT: tek kabulEkle2). Uygun olmayan ya da taşıyıcının reddettiği mektuplar hata listesine yazılır, diğerleri kaydedilir.
+    /// </summary>
     public async Task<BulkShipResult> RegisterManyAsync(IEnumerable<Guid> letterIds, PostalService service = PostalService.Registered,
         CancellationToken ct = default)
     {
+        if (!Enum.IsDefined(service)) throw new AppException("Geçersiz gönderi türü.");
         await EnsureEnabledAsync(ct);
-        var shipped = 0;
         var errors = new List<string>();
+        var ready = new List<Letter>();
         foreach (var id in letterIds.Distinct())
         {
-            try
-            {
-                await RegisterAsync(id, service, ct);
-                shipped++;
-            }
-            catch (Exception ex) when (ex is DomainException or AppException)
-            {
-                errors.Add(ex.Message);
-            }
+            var letter = await letters.GetAsync(id, ct);
+            if (letter is null) errors.Add("Mektup bulunamadı.");
+            else if (letter.Status != LetterStatus.InProduction)
+                errors.Add($"#{letter.OrderNo}: Takip numarası yalnızca basımdaki mektuplar için alınabilir.");
+            else if (letter.TrackingCode is not null)
+                errors.Add($"#{letter.OrderNo} siparişinin takip numarası zaten var ({letter.TrackingCode}).");
+            else ready.Add(letter);
         }
+        if (ready.Count == 0) return new BulkShipResult(0, errors);
+
+        var weightConfig = await weights.GetCurrentAsync(ct);
+        var requests = new List<CarrierShipmentRequest>(ready.Count);
+        foreach (var letter in ready)
+        {
+            var sender = await customers.GetAsync(letter.CustomerId, ct);
+            var barcode = await barcodes.NextAsync(service, ct);
+            var weightGrams = LetterWeightPolicy.Estimate(letter, weightConfig).RoundedGrams;
+            requests.Add(BuildRequest(letter, sender, barcode, weightGrams, service));
+        }
+
+        var results = await carrier.CreateShipmentsAsync(requests, ct);
+        var shipped = 0;
+        for (var i = 0; i < ready.Count; i++)
+        {
+            var letter = ready[i];
+            var result = i < results.Count ? results[i] : new CarrierShipmentResult(false, null, null, "yanıt yok");
+            if (!result.Succeeded)
+            {
+                errors.Add($"#{letter.OrderNo}: {carrier.Name} gönderi kaydı açılamadı: {result.Error ?? "bilinmeyen hata"}");
+                continue;
+            }
+            letter.RegisterCarrierShipment(result.Barcode ?? requests[i].Barcode, carrier.Name, result.CarrierReference);
+            shipped++;
+        }
+        await unitOfWork.SaveChangesAsync(ct);
         return new BulkShipResult(shipped, errors);
     }
 

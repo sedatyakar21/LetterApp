@@ -60,6 +60,19 @@ public interface IPostalCarrier
 
     Task<CarrierShipmentResult> CreateShipmentAsync(CarrierShipmentRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Birden fazla gönderi kaydını tek seferde açar (PTT: tek kabulEkle2 isteğinde birden çok "dongu").
+    /// Hepsi aynı hizmette olmalıdır. Sonuçlar isteklerle aynı sırada döner; her satır ayrı başarılı / başarısız olabilir.
+    /// Varsayılan uygulama istekleri tek tek gönderir.
+    /// </summary>
+    async Task<IReadOnlyList<CarrierShipmentResult>> CreateShipmentsAsync(IReadOnlyList<CarrierShipmentRequest> requests,
+        CancellationToken ct = default)
+    {
+        var results = new List<CarrierShipmentResult>(requests.Count);
+        foreach (var r in requests) results.Add(await CreateShipmentAsync(r, ct));
+        return results;
+    }
+
     Task<CarrierTrackingResult> TrackAsync(string barcode, CancellationToken ct = default);
 
     /// <summary>

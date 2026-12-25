@@ -92,6 +92,46 @@ public class PttPostalCarrierTests
         Assert.Equal("Barkod numarası size tahsis edilmemiş", result.Error);
     }
 
+    private static string Row(string barcode, bool ok, string text) =>
+        $"<ax:dongu><ax:barkod>{barcode}</ax:barkod><ax:donguAciklama>{text}</ax:donguAciklama>" +
+        $"<ax:donguHataKodu>{(ok ? 1 : -2)}</ax:donguHataKodu><ax:donguSonuc>{(ok ? "true" : "false")}</ax:donguSonuc></ax:dongu>";
+
+    [Fact]
+    public async Task Multiple_shipments_go_in_a_single_request()
+    {
+        var handler = new CapturingHandler(SoapResponse(Kabul, "kabulEkle2Response",
+            "<ns:return><ax:aciklama>BASARILI</ax:aciklama>" + Row("RR100000003TR", true, "OK") + Row("RR100000017TR", true, "OK") +
+            Row("RR100000025TR", true, "OK") + "<ax:hataKodu>1</ax:hataKodu></ns:return>", Kabul + "/xsd"));
+        string[] codes = ["RR100000003TR", "RR100000017TR", "RR100000025TR"];
+
+        var results = await Create(handler).CreateShipmentsAsync(codes.Select(c => SampleRequest() with { Barcode = c }).ToList());
+
+        Assert.Equal(1, handler.Calls);
+        var operation = ExtractOperation(handler.Body!, "kabulEkle2");
+        ValidateAgainstWsdl("PttVeriYuklemeTest.wsdl", operation);
+        var items = operation.Elements().Single().Elements().Where(e => e.Name.LocalName == "dongu").ToList();
+        Assert.Equal(codes, items.Select(i => i.Elements().Single(e => e.Name.LocalName == "barkodNo").Value));
+        Assert.All(results, r => Assert.True(r.Succeeded, r.Error));
+        Assert.Equal(codes, results.Select(r => r.Barcode));
+        Assert.Single(results.Select(r => r.CarrierReference).Distinct()); // aynı dosyaAdi: iptalde gerekir
+    }
+
+    [Fact]
+    public async Task Batch_keeps_accepted_rows_when_some_are_rejected()
+    {
+        // Satırlar barkodla eşleşir (PTT farklı sırada döndürse de).
+        var handler = new CapturingHandler(SoapResponse(Kabul, "kabulEkle2Response",
+            "<ns:return><ax:aciklama>HATALI</ax:aciklama>" + Row("RR100000017TR", false, "Adres eksik") + Row("RR100000003TR", true, "OK") +
+            "<ax:hataKodu>-1</ax:hataKodu></ns:return>", Kabul + "/xsd"));
+
+        var results = await Create(handler).CreateShipmentsAsync(
+            [SampleRequest() with { Barcode = "RR100000003TR" }, SampleRequest() with { Barcode = "RR100000017TR" }]);
+
+        Assert.True(results[0].Succeeded, results[0].Error);
+        Assert.False(results[1].Succeeded);
+        Assert.Equal("Adres eksik", results[1].Error);
+    }
+
     [Fact]
     public async Task Cancel_shipment_request_is_valid_against_ptt_wsdl_schema()
     {
@@ -290,9 +330,11 @@ public class PttPostalCarrierTests
         public string? Url { get; private set; }
         public string? SoapAction { get; private set; }
         public string? Body { get; private set; }
+        public int Calls { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            Calls++;
             Url = request.RequestUri!.ToString();
             SoapAction = request.Headers.TryGetValues("SOAPAction", out var v) ? v.Single() : null;
             Body = await request.Content!.ReadAsStringAsync(ct);

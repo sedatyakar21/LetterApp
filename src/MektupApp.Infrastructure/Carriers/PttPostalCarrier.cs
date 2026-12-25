@@ -36,13 +36,78 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
 
     // ---------------- Gönderi kaydı ----------------
 
-    public async Task<CarrierShipmentResult> CreateShipmentAsync(CarrierShipmentRequest r, CancellationToken ct = default)
+    public async Task<CarrierShipmentResult> CreateShipmentAsync(CarrierShipmentRequest r, CancellationToken ct = default) =>
+        (await CreateShipmentsAsync([r], ct))[0];
+
+    /// <summary>
+    /// Tüm gönderiler tek kabulEkle2 isteğinde (aynı dosyaAdi altında, her biri ayrı "dongu") gönderilir.
+    /// PTT her satır için ayrı sonuç (donguSonuc) döndürür; satırlar barkodla eşleştirilir.
+    /// </summary>
+    public async Task<IReadOnlyList<CarrierShipmentResult>> CreateShipmentsAsync(IReadOnlyList<CarrierShipmentRequest> requests,
+        CancellationToken ct = default)
     {
+        if (requests.Count == 0) return [];
+        var service = requests[0].Service;
+        if (requests.Any(x => x.Service != service))
+            throw new ArgumentException("Tek istekte yalnızca aynı hizmetteki gönderiler gönderilebilir.", nameof(requests));
+
         // dosyaAdi: PTT'de bu yükleme partisinin adı; kaydı silerken (barkodVeriSil) tekrar gerekir.
-        var fileName = $"MEKTUP-{DateTime.UtcNow:yyyyMMddHHmmss}-{r.Reference}";
+        var fileName = $"MEKTUP-{DateTime.UtcNow:yyyyMMddHHmmss}-{requests[0].Reference}";
+
+        var body = new XElement(Kabul + "kabulEkle2",
+            new XElement(Kabul + "input",
+                requests.Select(ShipmentItem),
+                E("dosyaAdi", fileName),
+                E("gonderiTip", _o.ShipmentKindFor(service)),
+                E("gonderiTur", _o.ShipmentType),
+                E("kullanici", _o.Username),
+                E("musteriId", _o.CustomerId),
+                E("sifre", _o.Password)));
+
+        var response = await SendAsync(_o.UploadUrl, "urn:kabulEkle2", body, ct);
+        if (response.Fault is { } fault)
+            return requests.Select(_ => new CarrierShipmentResult(false, null, null, fault)).ToList();
+
+        var ret = response.Return!;
+        var errorCode = Int(ret, "hataKodu");
+        var rows = ret.Elements().Where(e => e.Name.LocalName == "dongu").ToList();
+        static bool RowOk(XElement row) => Text(row, "donguSonuc")?.Equals("true", StringComparison.OrdinalIgnoreCase) == true;
+        // hataKodu = 1 başarılı. Toplu yüklemede bazı satırlar reddedilince hataKodu da hatalı gelir; o durumda
+        // başarılı satırlar (donguSonuc = true) yine kabul edilmiş sayılır.
+        var partial = rows.Any(row => !RowOk(row));
+
+        var results = new List<CarrierShipmentResult>(requests.Count);
+        for (var i = 0; i < requests.Count; i++)
+        {
+            var r = requests[i];
+            var row = rows.FirstOrDefault(x => Text(x, "barkod") == r.Barcode)
+                      ?? (rows.Count == requests.Count && Text(rows[i], "barkod") is null ? rows[i] : null);
+
+            var ok = row is null
+                ? errorCode == 1 && rows.Count == 0
+                : RowOk(row) && (errorCode == 1 || partial);
+            if (!ok)
+            {
+                var message = (row is null ? null : Text(row, "donguAciklama"))
+                              ?? (rows.Count > 0 && row is null && errorCode == 1 ? "PTT yanıtında bu gönderinin sonucu yok." : null)
+                              ?? Text(ret, "aciklama") ?? $"hataKodu={errorCode}";
+                logger.LogWarning("PTT kabulEkle2 reddetti: {Barcode} {Code} {Message}", r.Barcode, errorCode, message);
+                results.Add(new CarrierShipmentResult(false, null, null, message));
+                continue;
+            }
+
+            var barcode = (row is null ? null : Text(row, "barkod")) ?? r.Barcode;
+            logger.LogInformation("PTT gönderi kaydı açıldı: {Barcode} ({File})", barcode, fileName);
+            results.Add(new CarrierShipmentResult(true, barcode, fileName, null));
+        }
+        return results;
+    }
+
+    private XElement ShipmentItem(CarrierShipmentRequest r)
+    {
         var (senderFirst, senderLast) = SplitName(r.Sender.FullName);
 
-        var item = new XElement(KabulXsd + "dongu",
+        return new XElement(KabulXsd + "dongu",
             // İl / ilçe alanları PTT'nin listesiyle eşleşmezse de adres doğru okunsun diye satırın sonuna da yazılır.
             E("aAdres", WithDistrictAndCity(r.Recipient)),
             E("agirlik", r.WeightGrams),
@@ -73,37 +138,6 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
             E("odeme_sart_ucreti", 0),
             E("odemesekli", _o.PaymentMethod),
             E("yukseklik", 0));
-
-        var body = new XElement(Kabul + "kabulEkle2",
-            new XElement(Kabul + "input",
-                item,
-                E("dosyaAdi", fileName),
-                E("gonderiTip", _o.ShipmentKindFor(r.Service)),
-                E("gonderiTur", _o.ShipmentType),
-                E("kullanici", _o.Username),
-                E("musteriId", _o.CustomerId),
-                E("sifre", _o.Password)));
-
-        var response = await SendAsync(_o.UploadUrl, "urn:kabulEkle2", body, ct);
-        if (response.Fault is { } fault)
-            return new CarrierShipmentResult(false, null, null, fault);
-
-        var ret = response.Return!;
-        var errorCode = Int(ret, "hataKodu");
-        var row = ret.Elements().FirstOrDefault(e => e.Name.LocalName == "dongu");
-        var rowOk = row is null || Text(row, "donguSonuc")?.Equals("true", StringComparison.OrdinalIgnoreCase) == true;
-
-        // hataKodu = 1 başarılı; satır bazında da donguSonuc kontrol edilir.
-        if (errorCode != 1 || !rowOk)
-        {
-            var message = (row is null ? null : Text(row, "donguAciklama")) ?? Text(ret, "aciklama") ?? $"hataKodu={errorCode}";
-            logger.LogWarning("PTT kabulEkle2 reddetti: {Barcode} {Code} {Message}", r.Barcode, errorCode, message);
-            return new CarrierShipmentResult(false, null, null, message);
-        }
-
-        var barcode = (row is null ? null : Text(row, "barkod")) ?? r.Barcode;
-        logger.LogInformation("PTT gönderi kaydı açıldı: {Barcode} ({File})", barcode, fileName);
-        return new CarrierShipmentResult(true, barcode, fileName, null);
     }
 
     // ---------------- Gönderi kaydını silme ----------------
