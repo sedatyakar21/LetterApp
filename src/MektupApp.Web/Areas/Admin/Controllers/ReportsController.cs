@@ -1,17 +1,34 @@
 using System.Globalization;
 using MektupApp.Application.Admin;
+using MektupApp.Application.Expenses;
 using MektupApp.Domain.Common;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MektupApp.Web.Areas.Admin.Controllers;
 
-/// <summary>Raporlar: tarih aralığında teslim edilen siparişler (KDV hariç tutar, KDV ve toplamlar).</summary>
-public class ReportsController(IAdminQueries queries) : AdminControllerBase
+/// <param name="Expenses">Aynı tarih aralığında girilen giderlerin toplamları.</param>
+public sealed record ReportsViewModel(DeliveredOrdersReportDto Orders, AmountTotals Expenses)
+{
+    /// <summary>Gelir: test modunda alınmayan teslim edilmiş siparişler.</summary>
+    public AmountTotals Revenue
+    {
+        get
+        {
+            var real = Orders.Rows.Where(r => !r.IsTest).ToList();
+            return new AmountTotals(real.Sum(r => r.Net), real.Sum(r => r.VatAmount), real.Sum(r => r.Total));
+        }
+    }
+
+    public AmountTotals Profit => Revenue.Minus(Expenses);
+}
+
+/// <summary>Raporlar: tarih aralığında teslim edilen siparişler (KDV hariç tutar, KDV ve toplamlar) ve gelir - gider özeti.</summary>
+public class ReportsController(IAdminQueries queries, ExpenseService expenses) : AdminControllerBase
 {
     public async Task<IActionResult> Index(string? from, string? to, CancellationToken ct = default)
     {
         var (start, end) = ResolveRange(from, to, DateOnly.FromDateTime(TurkeyTime.Now));
-        return View(await queries.GetDeliveredOrdersAsync(start, end, ct));
+        return View(new ReportsViewModel(await queries.GetDeliveredOrdersAsync(start, end, ct), await expenses.GetTotalsAsync(start, end, ct)));
     }
 
     /// <summary>Boş / geçersiz tarihlerde içinde bulunulan ay (bugüne kadar); ters girilen aralık düzeltilir.</summary>

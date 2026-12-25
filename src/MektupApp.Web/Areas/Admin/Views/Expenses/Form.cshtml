@@ -1,0 +1,121 @@
+@using MektupApp.Domain.Expenses
+@model MektupApp.Web.Areas.Admin.Controllers.ExpenseFormViewModel
+@{
+    var f = Model.Form;
+    var isNew = f.Id is null;
+    ViewData["Title"] = isNew ? "Gider ekle" : "Gideri düzenle";
+    var vatOptions = new[] { 0, 1, 10, 20 };
+}
+
+<div class="mb-3">
+    <a asp-action="Index" class="small">← Giderler</a>
+    <h1 class="h4 mb-0 mt-1">@ViewData["Title"]</h1>
+</div>
+
+<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@f.Id" method="post" enctype="multipart/form-data" class="admin-card p-3" style="max-width:760px">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
+    <div class="row g-3">
+        <div class="col-sm-4">
+            <label asp-for="Form.Date" class="form-label small mb-1"></label>
+            <input asp-for="Form.Date" type="date" class="form-control" value="@f.Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" required />
+            <span asp-validation-for="Form.Date" class="text-danger small"></span>
+        </div>
+        <div class="col-sm-8">
+            <label asp-for="Form.CategoryId" class="form-label small mb-1"></label>
+            <select name="Form.CategoryId" id="Form_CategoryId" class="form-select" required>
+                <option value="">Seçin…</option>
+                @foreach (var c in Model.Categories.Where(c => c.IsActive || c.Id == f.CategoryId))
+                {
+                    <option value="@c.Id" selected="@(c.Id == f.CategoryId)">@c.Name@(c.IsActive ? "" : " (pasif)")</option>
+                }
+            </select>
+            <span asp-validation-for="Form.CategoryId" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Form.Description" class="form-label small mb-1"></label>
+            <input asp-for="Form.Description" class="form-control" maxlength="@Expense.DescriptionMax" placeholder="ör. 500 adet zarf" required />
+            <span asp-validation-for="Form.Description" class="text-danger small"></span>
+        </div>
+        <div class="col-sm-5">
+            <label asp-for="Form.Amount" class="form-label small mb-1"></label>
+            <input asp-for="Form.Amount" id="Form_Amount" class="form-control text-end" inputmode="decimal" placeholder="ör. 1.250,50" autocomplete="off" required />
+            <span asp-validation-for="Form.Amount" class="text-danger small"></span>
+            <div class="form-text">Faturadaki KDV dahil toplam.</div>
+        </div>
+        <div class="col-sm-3">
+            <label asp-for="Form.VatPercent" class="form-label small mb-1"></label>
+            <select name="Form.VatPercent" id="Form_VatPercent" class="form-select">
+                @foreach (var v in vatOptions)
+                {
+                    <option value="@v" selected="@(v == f.VatPercent)">%@v</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-4">
+            <label class="form-label small mb-1">Hesaplanan</label>
+            <div class="form-control-plaintext small" id="vatPreview">—</div>
+        </div>
+        <div class="col-sm-6">
+            <label asp-for="Form.Supplier" class="form-label small mb-1"></label>
+            <input asp-for="Form.Supplier" class="form-control" maxlength="@Expense.SupplierMax" />
+        </div>
+        <div class="col-sm-6">
+            <label asp-for="Form.DocumentNo" class="form-label small mb-1"></label>
+            <input asp-for="Form.DocumentNo" class="form-control" maxlength="@Expense.DocumentNoMax" />
+        </div>
+        <div class="col-sm-6">
+            <label asp-for="Form.PaymentMethod" class="form-label small mb-1"></label>
+            <select name="Form.PaymentMethod" id="Form_PaymentMethod" class="form-select">
+                <option value="">Belirtilmedi</option>
+                <option value="@ExpensePaymentMethod.Cash" selected="@(f.PaymentMethod == ExpensePaymentMethod.Cash)">Nakit</option>
+                <option value="@ExpensePaymentMethod.Card" selected="@(f.PaymentMethod == ExpensePaymentMethod.Card)">Kart</option>
+                <option value="@ExpensePaymentMethod.BankTransfer" selected="@(f.PaymentMethod == ExpensePaymentMethod.BankTransfer)">Havale / EFT</option>
+            </select>
+        </div>
+        <div class="col-sm-6">
+            <label asp-for="Form.Attachment" class="form-label small mb-1"></label>
+            <input type="file" name="Form.Attachment" id="Form_Attachment" class="form-control" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" />
+            <div class="form-text">PDF, JPG veya PNG · en fazla 10 MB@(f.AttachmentName is null ? "" : " · seçilirse mevcut belgenin yerine geçer")</div>
+            @if (f.AttachmentName is not null)
+            {
+                <div class="small mt-1">
+                    📎 <a asp-action="Attachment" asp-route-id="@f.Id" target="_blank" rel="noopener">@f.AttachmentName</a>
+                    <div class="form-check mt-1">
+                        <input class="form-check-input" type="checkbox" name="Form.RemoveAttachment" value="true" id="Form_RemoveAttachment" />
+                        <label class="form-check-label" for="Form_RemoveAttachment">Mevcut belgeyi kaldır</label>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="col-12">
+            <label asp-for="Form.Note" class="form-label small mb-1"></label>
+            <textarea asp-for="Form.Note" class="form-control" rows="2" maxlength="@Expense.NoteMax"></textarea>
+        </div>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary">@(isNew ? "Kaydet" : "Değişiklikleri kaydet")</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            var amount = document.getElementById('Form_Amount'), rate = document.getElementById('Form_VatPercent'), out = document.getElementById('vatPreview');
+            function parse(s) {
+                s = (s || '').replace(/[₺\s]|TL/gi, '');
+                if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+                else { var d = s.lastIndexOf('.'); if (!(d >= 0 && s.indexOf('.') === d && s.length - d - 1 >= 1 && s.length - d - 1 <= 2)) s = s.replace(/\./g, ''); }
+                var n = Number(s); return s && isFinite(n) ? n : null;
+            }
+            var fmt = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+            function update() {
+                var g = parse(amount.value), r = Number(rate.value) / 100;
+                if (g === null || g <= 0) { out.textContent = '—'; return; }
+                var vat = Math.round(g * r / (1 + r) * 100) / 100;
+                out.textContent = 'KDV ' + fmt.format(vat) + ' · KDV hariç ' + fmt.format(g - vat);
+            }
+            amount.addEventListener('input', update); rate.addEventListener('change', update); update();
+        })();
+    </script>
+}

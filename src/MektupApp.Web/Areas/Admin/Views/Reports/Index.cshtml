@@ -1,7 +1,12 @@
 @using MektupApp.Application.Admin
-@model DeliveredOrdersReportDto
+@using MektupApp.Application.Expenses
+@model MektupApp.Web.Areas.Admin.Controllers.ReportsViewModel
 @{
     ViewData["Title"] = "Raporlar";
+    var vm = Model;
+    var report = Model.Orders;
+    // Money negatif tutar kabul etmez; zarar eksi işaretiyle gösterilir.
+    string Tl(decimal v) => (v < 0 ? "−" : "") + new Money(Math.Abs(v));
     string DayValue(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     var today = DateOnly.FromDateTime(TurkeyTime.Now);
     var monthStart = new DateOnly(today.Year, today.Month, 1);
@@ -19,9 +24,9 @@
     <h1 class="h4 mb-0">📈 Raporlar <span class="text-muted fs-6 fw-normal">Teslim edilen siparişler</span></h1>
     <form method="get" class="d-flex flex-wrap align-items-center gap-2 no-print">
         <label class="small text-muted" for="from">Başlangıç</label>
-        <input type="date" id="from" name="from" value="@DayValue(Model.From)" class="form-control form-control-sm w-auto" required />
+        <input type="date" id="from" name="from" value="@DayValue(report.From)" class="form-control form-control-sm w-auto" required />
         <label class="small text-muted" for="to">Bitiş</label>
-        <input type="date" id="to" name="to" value="@DayValue(Model.To)" class="form-control form-control-sm w-auto" required />
+        <input type="date" id="to" name="to" value="@DayValue(report.To)" class="form-control form-control-sm w-auto" required />
         <button class="btn btn-sm btn-primary" type="submit">Listele</button>
     </form>
 </div>
@@ -29,15 +34,58 @@
 <div class="d-flex flex-wrap gap-2 mb-3 no-print">
     @foreach (var (label, from, to) in ranges)
     {
-        <a class="btn btn-sm @(from == Model.From && to == Model.To ? "btn-secondary" : "btn-outline-secondary")"
+        <a class="btn btn-sm @(from == report.From && to == report.To ? "btn-secondary" : "btn-outline-secondary")"
            asp-action="Index" asp-route-from="@DayValue(from)" asp-route-to="@DayValue(to)">@label</a>
     }
 </div>
 
 <p class="small text-muted">
-    @Model.From.ToString("dd.MM.yyyy") – @Model.To.ToString("dd.MM.yyyy") arasında teslim edilen @Model.Rows.Count sipariş.
+    @report.From.ToString("dd.MM.yyyy") – @report.To.ToString("dd.MM.yyyy") arasında teslim edilen @report.Rows.Count sipariş.
     Net tutar, indirimler düşülmüş KDV hariç tutardır.
 </p>
+
+<div class="admin-card p-3 mb-3" id="kar-ozeti">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h2 class="h6 mb-0">💹 Gelir – gider özeti</h2>
+        <a class="small no-print" asp-controller="Expenses" asp-action="Index" asp-route-from="@DayValue(report.From)" asp-route-to="@DayValue(report.To)">Giderleri gör →</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-1">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th class="text-end">KDV hariç</th>
+                    <th class="text-end">KDV</th>
+                    <th class="text-end">KDV dahil</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Gelir <span class="text-muted small">(teslim edilen siparişler)</span></td>
+                    <td class="text-end text-nowrap">@(new Money(vm.Revenue.Net))</td>
+                    <td class="text-end text-nowrap">@(new Money(vm.Revenue.Vat))</td>
+                    <td class="text-end text-nowrap">@(new Money(vm.Revenue.Gross))</td>
+                </tr>
+                <tr>
+                    <td>Gider <span class="text-muted small">(bu tarihlerde girilen)</span></td>
+                    <td class="text-end text-nowrap">− @(new Money(vm.Expenses.Net))</td>
+                    <td class="text-end text-nowrap">− @(new Money(vm.Expenses.Vat))</td>
+                    <td class="text-end text-nowrap">− @(new Money(vm.Expenses.Gross))</td>
+                </tr>
+                <tr class="fw-bold border-top border-2">
+                    <td>@(vm.Profit.Net < 0 ? "Zarar" : "Kâr")</td>
+                    <td class="text-end text-nowrap @(vm.Profit.Net < 0 ? "text-danger" : "text-success")">@Tl(vm.Profit.Net)</td>
+                    <td class="text-end text-nowrap">@Tl(vm.Profit.Vat)</td>
+                    <td class="text-end text-nowrap @(vm.Profit.Gross < 0 ? "text-danger" : "text-success")">@Tl(vm.Profit.Gross)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="small text-muted">
+        Kâr, KDV hariç tutarlar üzerinden okunmalıdır. KDV satırı, tahsil edilen KDV ile giderlerde ödenen KDV arasındaki farktır (yaklaşık; kesin hesap için muhasebecinize danışın).
+        Test modunda alınan ödemeler gelire katılmaz; puanla ödenen kısım gelire dahildir.
+    </div>
+</div>
 
 <div class="admin-card overflow-hidden">
     <div class="table-responsive">
@@ -55,7 +103,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var o in Model.Rows)
+                @foreach (var o in report.Rows)
                 {
                     <tr>
                         <td class="font-monospace small text-nowrap">
@@ -74,21 +122,21 @@
                         </td>
                     </tr>
                 }
-                @if (Model.Rows.Count == 0)
+                @if (report.Rows.Count == 0)
                 {
                     <tr><td colspan="8" class="text-center text-muted py-4">Bu tarih aralığında teslim edilen sipariş yok.</td></tr>
                 }
             </tbody>
-            @if (Model.Rows.Count > 0)
+            @if (report.Rows.Count > 0)
             {
                 <tfoot>
                     <tr class="fw-bold border-top border-2">
-                        <td colspan="5">Toplam (@Model.Rows.Count sipariş)</td>
-                        <td class="text-end text-nowrap">@(new Money(Model.NetTotal))</td>
-                        <td class="text-end text-nowrap">@(new Money(Model.VatTotal))</td>
+                        <td colspan="5">Toplam (@report.Rows.Count sipariş)</td>
+                        <td class="text-end text-nowrap">@(new Money(report.NetTotal))</td>
+                        <td class="text-end text-nowrap">@(new Money(report.VatTotal))</td>
                         <td class="text-end text-nowrap">
-                            @(new Money(Model.GrandTotal))
-                            @if (Model.PointsTotal > 0) { <div class="text-muted small fw-normal">@(new Money(Model.PointsTotal)) puanla</div> }
+                            @(new Money(report.GrandTotal))
+                            @if (report.PointsTotal > 0) { <div class="text-muted small fw-normal">@(new Money(report.PointsTotal)) puanla</div> }
                         </td>
                     </tr>
                 </tfoot>

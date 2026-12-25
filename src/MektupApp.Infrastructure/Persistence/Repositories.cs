@@ -141,6 +141,43 @@ internal sealed class ScentRepository(AppDbContext db) : MektupApp.Domain.Scents
     public void Remove(MektupApp.Domain.Scents.ScentOption scent) => Set.Remove(scent);
 }
 
+internal sealed class ExpenseRepository(AppDbContext db) : MektupApp.Domain.Expenses.IExpenseRepository
+{
+    private DbSet<MektupApp.Domain.Expenses.Expense> Set => db.Set<MektupApp.Domain.Expenses.Expense>();
+
+    public Task<MektupApp.Domain.Expenses.Expense?> GetAsync(Guid id, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(e => e.Id == id, ct);
+
+    public async Task<IReadOnlyList<MektupApp.Domain.Expenses.Expense>> ListAsync(DateOnly from, DateOnly to, Guid? categoryId,
+        CancellationToken ct = default) =>
+        await Set.Where(e => e.Date >= from && e.Date <= to && (categoryId == null || e.CategoryId == categoryId))
+            .OrderByDescending(e => e.Date).ThenByDescending(e => e.CreatedAt).ToListAsync(ct);
+
+    public void Add(MektupApp.Domain.Expenses.Expense expense) => Set.Add(expense);
+    public void Remove(MektupApp.Domain.Expenses.Expense expense) => Set.Remove(expense);
+}
+
+internal sealed class ExpenseCategoryRepository(AppDbContext db) : MektupApp.Domain.Expenses.IExpenseCategoryRepository
+{
+    private DbSet<MektupApp.Domain.Expenses.ExpenseCategory> Set => db.Set<MektupApp.Domain.Expenses.ExpenseCategory>();
+
+    public Task<MektupApp.Domain.Expenses.ExpenseCategory?> GetAsync(Guid id, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<MektupApp.Domain.Expenses.ExpenseCategory>> ListAsync(CancellationToken ct = default) =>
+        await Set.OrderBy(c => c.Name).ToListAsync(ct);
+
+    // SQL Server varsayılan harmanlaması büyük/küçük harf duyarsızdır.
+    public Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default) =>
+        Set.AnyAsync(c => c.Name == name && c.Id != exceptId, ct);
+
+    public Task<bool> IsUsedAsync(Guid id, CancellationToken ct = default) =>
+        db.Set<MektupApp.Domain.Expenses.Expense>().AnyAsync(e => e.CategoryId == id, ct);
+
+    public void Add(MektupApp.Domain.Expenses.ExpenseCategory category) => Set.Add(category);
+    public void Remove(MektupApp.Domain.Expenses.ExpenseCategory category) => Set.Remove(category);
+}
+
 internal sealed class PostcardRepository(AppDbContext db) : MektupApp.Domain.Postcards.IPostcardRepository
 {
     private DbSet<MektupApp.Domain.Postcards.PostcardDesign> Set => db.Set<MektupApp.Domain.Postcards.PostcardDesign>();

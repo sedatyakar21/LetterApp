@@ -182,6 +182,61 @@ internal sealed class ScentOptionConfiguration : IEntityTypeConfiguration<Mektup
     }
 }
 
+internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<MektupApp.Domain.Expenses.Expense>
+{
+    public void Configure(EntityTypeBuilder<MektupApp.Domain.Expenses.Expense> b)
+    {
+        b.ToTable("Expenses");
+        b.HasKey(e => e.Id);
+        b.Property(e => e.Id).ValueGeneratedNever();
+        b.Ignore(e => e.DomainEvents);
+        b.Ignore(e => e.NetAmount);
+        b.Property(e => e.Description).HasMaxLength(MektupApp.Domain.Expenses.Expense.DescriptionMax).IsRequired();
+        b.Property(e => e.Amount).HasPrecision(18, 2);
+        b.Property(e => e.VatRate).HasPrecision(5, 4);
+        b.Property(e => e.VatAmount).HasPrecision(18, 2);
+        b.Property(e => e.Supplier).HasMaxLength(MektupApp.Domain.Expenses.Expense.SupplierMax);
+        b.Property(e => e.DocumentNo).HasMaxLength(MektupApp.Domain.Expenses.Expense.DocumentNoMax);
+        b.Property(e => e.PaymentMethod).HasConversion<string>().HasMaxLength(20);
+        b.Property(e => e.Note).HasMaxLength(MektupApp.Domain.Expenses.Expense.NoteMax);
+        b.Property(e => e.AttachmentKey).HasMaxLength(300);
+        b.Property(e => e.AttachmentName).HasMaxLength(MektupApp.Domain.Expenses.Expense.AttachmentNameMax);
+        b.Property(e => e.CreatedBy).HasMaxLength(MektupApp.Domain.Expenses.Expense.ByMax).IsRequired();
+        b.Property(e => e.UpdatedBy).HasMaxLength(MektupApp.Domain.Expenses.Expense.ByMax);
+        b.HasOne<MektupApp.Domain.Expenses.ExpenseCategory>().WithMany().HasForeignKey(e => e.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(e => e.Date);
+    }
+}
+
+internal sealed class ExpenseCategoryConfiguration : IEntityTypeConfiguration<MektupApp.Domain.Expenses.ExpenseCategory>
+{
+    /// <summary>Başlangıç kategorileri (sabit kimliklerle; yönetimden değiştirilebilir).</summary>
+    private static readonly string[] Initial =
+    [
+        "Kâğıt ve baskı malzemesi", "Zarf", "Fotoğraf baskısı", "Koku", "PTT / kargo ücreti", "Kira",
+        "Elektrik / su / internet", "Personel", "Reklam / pazarlama", "Yazılım / sunucu / SMS", "Ödeme komisyonu",
+        "Muhasebe / vergi", "Diğer"
+    ];
+
+    public void Configure(EntityTypeBuilder<MektupApp.Domain.Expenses.ExpenseCategory> b)
+    {
+        b.ToTable("ExpenseCategories");
+        b.HasKey(c => c.Id);
+        b.Property(c => c.Id).ValueGeneratedNever();
+        b.Ignore(c => c.DomainEvents);
+        b.Property(c => c.Name).HasMaxLength(MektupApp.Domain.Expenses.ExpenseCategory.NameMax).IsRequired();
+        b.HasIndex(c => c.Name).IsUnique();
+        var createdAt = new DateTime(2026, 12, 25, 0, 0, 0, DateTimeKind.Utc);
+        b.HasData(Initial.Select((name, i) => new
+        {
+            Id = new Guid($"e8e05e00-0000-0000-0000-{i + 1:000000000000}"),
+            Name = name,
+            IsActive = true,
+            CreatedAt = createdAt
+        }));
+    }
+}
+
 internal sealed class PostcardDesignConfiguration : IEntityTypeConfiguration<PostcardDesign>
 {
     public void Configure(EntityTypeBuilder<PostcardDesign> b)

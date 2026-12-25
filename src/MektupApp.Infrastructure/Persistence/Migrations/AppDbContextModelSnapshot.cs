@@ -566,6 +566,199 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.ToTable("PendingRegistrations", (string)null);
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Expenses.Expense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("AttachmentKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("AttachmentName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DocumentNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("VatRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Date");
+
+                    b.ToTable("Expenses", (string)null);
+                });
+
+            modelBuilder.Entity("MektupApp.Domain.Expenses.ExpenseCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ExpenseCategories", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000001"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Kâğıt ve baskı malzemesi"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000002"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Zarf"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000003"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Fotoğraf baskısı"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000004"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Koku"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000005"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "PTT / kargo ücreti"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000006"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Kira"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000007"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Elektrik / su / internet"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000008"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Personel"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000009"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Reklam / pazarlama"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000010"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Yazılım / sunucu / SMS"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000011"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Ödeme komisyonu"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000012"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Muhasebe / vergi"
+                        },
+                        new
+                        {
+                            Id = new Guid("e8e05e00-0000-0000-0000-000000000013"),
+                            CreatedAt = new DateTime(2026, 12, 25, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Diğer"
+                        });
+                });
+
             modelBuilder.Entity("MektupApp.Domain.Legal.LegalDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2391,6 +2584,15 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MektupApp.Domain.Expenses.Expense", b =>
+                {
+                    b.HasOne("MektupApp.Domain.Expenses.ExpenseCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

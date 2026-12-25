@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<Counters.CounterService>();
         services.AddScoped<Postcards.PostcardService>();
         services.AddScoped<Scents.ScentService>();
+        services.AddScoped<Expenses.ExpenseService>();
         services.AddScoped<Letters.OrderConfirmationService>();
         services.AddScoped<Support.ContactMessageService>();
         services.AddScoped<Letters.LetterColorService>();

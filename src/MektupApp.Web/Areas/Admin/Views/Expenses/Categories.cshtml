@@ -1,0 +1,60 @@
+@using MektupApp.Domain.Expenses
+@model IReadOnlyList<MektupApp.Application.Expenses.ExpenseCategoryDto>
+@{
+    ViewData["Title"] = "Gider kategorileri";
+}
+
+<div class="mb-3">
+    <a asp-action="Index" class="small">← Giderler</a>
+    <h1 class="h4 mb-0 mt-1">Gider kategorileri</h1>
+    <div class="small text-muted">
+        @Model.Count kategori · @Model.Count(c => c.IsActive) aktif. Gider girilmiş kategori silinemez; pasife alınırsa yeni girişte listelenmez, eski giderler etkilenmez.
+    </div>
+</div>
+
+<form asp-action="CreateCategory" method="post" class="admin-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-sm-9">
+            <label class="form-label small mb-1" for="newName">Yeni kategori</label>
+            <input id="newName" name="name" class="form-control" maxlength="@ExpenseCategory.NameMax" placeholder="ör. Ambalaj" required />
+        </div>
+        <div class="col-sm-3 d-grid">
+            <button class="btn btn-primary">+ Ekle</button>
+        </div>
+    </div>
+</form>
+
+<div class="admin-card">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Kategori</th><th>Durum</th><th class="text-end">İşlem</th></tr></thead>
+        <tbody>
+            @foreach (var c in Model)
+            {
+                <tr class="@(c.IsActive ? "" : "text-muted")">
+                    <td>
+                        <form asp-action="RenameCategory" asp-route-id="@c.Id" method="post" class="d-flex gap-1">
+                            <input name="name" value="@c.Name" class="form-control form-control-sm" maxlength="@ExpenseCategory.NameMax" required aria-label="Kategori adı" />
+                            <button class="btn btn-sm btn-outline-secondary text-nowrap">Adı kaydet</button>
+                        </form>
+                        @if (c.IsUsed) { <span class="small text-muted">Gider girilmiş</span> }
+                    </td>
+                    <td>@if (c.IsActive) { <span class="badge bg-success">Aktif</span> } else { <span class="badge bg-secondary">Pasif</span> }</td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <form asp-action="ToggleCategory" asp-route-id="@c.Id" method="post">
+                                <input type="hidden" name="active" value="@(c.IsActive ? "false" : "true")" />
+                                <button class="btn btn-sm @(c.IsActive ? "btn-outline-warning" : "btn-outline-success")">@(c.IsActive ? "Pasife al" : "Aktif et")</button>
+                            </form>
+                            @if (!c.IsUsed)
+                            {
+                                <form asp-action="DeleteCategory" asp-route-id="@c.Id" method="post" data-confirm="&quot;@c.Name&quot; kategorisi silinecek. Emin misiniz?" onsubmit="return confirm(this.dataset.confirm);">
+                                    <button class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

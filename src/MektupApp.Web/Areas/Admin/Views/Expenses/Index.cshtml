@@ -1,0 +1,157 @@
+@using MektupApp.Application.Expenses
+@using MektupApp.Domain.Expenses
+@model MektupApp.Web.Areas.Admin.Controllers.ExpensesIndexViewModel
+@{
+    ViewData["Title"] = "Giderler";
+    var list = Model.List;
+    string DayValue(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    string Method(ExpensePaymentMethod? m) => m switch
+    {
+        ExpensePaymentMethod.Cash => "Nakit",
+        ExpensePaymentMethod.Card => "Kart",
+        ExpensePaymentMethod.BankTransfer => "Havale / EFT",
+        _ => "-"
+    };
+    var today = DateOnly.FromDateTime(TurkeyTime.Now);
+    var monthStart = new DateOnly(today.Year, today.Month, 1);
+    var ranges = new (string Label, DateOnly From, DateOnly To)[]
+    {
+        ("Bu ay", monthStart, today),
+        ("Geçen ay", monthStart.AddMonths(-1), monthStart.AddDays(-1)),
+        ("Bu yıl", new DateOnly(today.Year, 1, 1), today)
+    };
+    var totals = list.Totals;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">🧾 Giderler</h1>
+    <div class="d-flex gap-2 no-print">
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Categories">Kategoriler</a>
+        <a class="btn btn-sm btn-primary" asp-action="Create">+ Gider ekle</a>
+    </div>
+</div>
+
+<form method="get" class="admin-card p-3 mb-3 d-flex flex-wrap align-items-end gap-2 no-print">
+    <div>
+        <label class="small text-muted d-block" for="from">Başlangıç</label>
+        <input type="date" id="from" name="from" value="@DayValue(list.From)" class="form-control form-control-sm" required />
+    </div>
+    <div>
+        <label class="small text-muted d-block" for="to">Bitiş</label>
+        <input type="date" id="to" name="to" value="@DayValue(list.To)" class="form-control form-control-sm" required />
+    </div>
+    <div>
+        <label class="small text-muted d-block" for="category">Kategori</label>
+        <select id="category" name="category" class="form-select form-select-sm">
+            <option value="">Tümü</option>
+            @foreach (var c in Model.Categories)
+            {
+                <option value="@c.Id" selected="@(c.Id == list.CategoryId)">@c.Name@(c.IsActive ? "" : " (pasif)")</option>
+            }
+        </select>
+    </div>
+    <button class="btn btn-sm btn-primary" type="submit">Listele</button>
+    <div class="ms-auto d-flex flex-wrap gap-1">
+        @foreach (var (label, from, to) in ranges)
+        {
+            <a class="btn btn-sm @(from == list.From && to == list.To ? "btn-secondary" : "btn-outline-secondary")"
+               asp-action="Index" asp-route-from="@DayValue(from)" asp-route-to="@DayValue(to)" asp-route-category="@list.CategoryId">@label</a>
+        }
+    </div>
+</form>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-5">
+        <div class="admin-card p-3 h-100">
+            <div class="small text-muted mb-2">@list.From.ToString("dd.MM.yyyy") – @list.To.ToString("dd.MM.yyyy") · @list.Rows.Count gider</div>
+            <div class="d-flex justify-content-between"><span>KDV hariç</span><strong>@(new Money(totals.Net))</strong></div>
+            <div class="d-flex justify-content-between"><span>KDV</span><strong>@(new Money(totals.Vat))</strong></div>
+            <div class="d-flex justify-content-between border-top mt-2 pt-2 fs-5"><span>Toplam (KDV dahil)</span><strong>@(new Money(totals.Gross))</strong></div>
+            <a class="small d-inline-block mt-2 no-print" asp-controller="Reports" asp-action="Index" asp-route-from="@DayValue(list.From)" asp-route-to="@DayValue(list.To)" asp-fragment="kar-ozeti">Gelir – gider özeti →</a>
+        </div>
+    </div>
+    <div class="col-md-7">
+        <div class="admin-card p-3 h-100">
+            <div class="small text-muted mb-2">Kategoriye göre (KDV dahil)</div>
+            @if (list.ByCategory.Count == 0)
+            {
+                <div class="text-muted small">Bu aralıkta gider yok.</div>
+            }
+            @foreach (var c in list.ByCategory)
+            {
+                var pct = totals.Gross == 0 ? 0 : (int)Math.Round(c.Totals.Gross / totals.Gross * 100);
+                <div class="mb-1">
+                    <div class="d-flex justify-content-between small"><span>@c.CategoryName <span class="text-muted">(@c.Count)</span></span><span>@(new Money(c.Totals.Gross)) · %@pct</span></div>
+                    <div class="progress" style="height:6px"><div class="progress-bar" style="width:@pct%"></div></div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="admin-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-admin table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Tarih</th>
+                    <th>Kategori</th>
+                    <th>Açıklama</th>
+                    <th>Tedarikçi</th>
+                    <th>Ödeme</th>
+                    <th class="text-end">KDV hariç</th>
+                    <th class="text-end">KDV</th>
+                    <th class="text-end">Toplam</th>
+                    <th class="text-end no-print">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var e in list.Rows)
+                {
+                    <tr>
+                        <td class="small text-nowrap">@e.Date.ToString("dd.MM.yyyy")</td>
+                        <td class="small">@e.CategoryName</td>
+                        <td>
+                            <a asp-action="Edit" asp-route-id="@e.Id" class="text-reset">@e.Description</a>
+                            @if (e.DocumentNo is not null) { <div class="text-muted small">Belge no: @e.DocumentNo</div> }
+                            @if (e.Note is not null) { <div class="text-muted small">@e.Note</div> }
+                        </td>
+                        <td class="small">@(e.Supplier ?? "-")</td>
+                        <td class="small">@Method(e.PaymentMethod)</td>
+                        <td class="text-end text-nowrap">@(new Money(e.NetAmount))</td>
+                        <td class="text-end text-nowrap">@(new Money(e.VatAmount)) <span class="text-muted small">(%@((e.VatRate * 100).ToString("0.##")))</span></td>
+                        <td class="text-end text-nowrap fw-semibold">@(new Money(e.Amount))</td>
+                        <td class="text-end no-print">
+                            <div class="d-inline-flex gap-1">
+                                @if (e.HasAttachment)
+                                {
+                                    <a asp-action="Attachment" asp-route-id="@e.Id" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="@e.AttachmentName">📎</a>
+                                }
+                                <a asp-action="Edit" asp-route-id="@e.Id" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                                <form asp-action="Delete" asp-route-id="@e.Id" method="post" data-confirm="Bu gider (ve varsa belgesi) silinecek. Emin misiniz?" onsubmit="return confirm(this.dataset.confirm);">
+                                    <button class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (list.Rows.Count == 0)
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-4">Bu tarih aralığında gider yok.</td></tr>
+                }
+            </tbody>
+            @if (list.Rows.Count > 0)
+            {
+                <tfoot>
+                    <tr class="fw-bold border-top border-2">
+                        <td colspan="5">Toplam (@list.Rows.Count gider)</td>
+                        <td class="text-end text-nowrap">@(new Money(totals.Net))</td>
+                        <td class="text-end text-nowrap">@(new Money(totals.Vat))</td>
+                        <td class="text-end text-nowrap">@(new Money(totals.Gross))</td>
+                        <td class="no-print"></td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+</div>
