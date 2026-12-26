@@ -76,6 +76,7 @@ Listeleme ekranları aggregate yüklemeden doğrudan okuma modeline projekte ede
 **Kurulum (şifreleri `appsettings.json` dosyasına yazmayın):**
 - **SMS (Netgsm):** `Notifications:Sms:Netgsm:UserCode`, `Header` (Netgsm'de onaylı gönderici adı; `appsettings.json`'da `BIMEKTUBUM`) ve `Password`. Üçü de tanımlıysa Netgsm kullanılır, eksikse SMS simülasyonda (log) kalır.
 - **E-posta (SMTP):** `Notifications:Email:Smtp:Host`, `Port` (587 / 465), `Security` (`StartTls` / `SslOnConnect`), `UserName`, `Password`, `FromAddress`, `FromName`. `Host` ve `FromAddress` tanımlıysa SMTP kullanılır.
+- **WhatsApp (Meta WhatsApp Cloud API, yalnızca üyelik onay kodu):** `Notifications:WhatsApp:AccessToken` (sistem kullanıcısı erişim anahtarı; ortam değişkeni `Notifications__WhatsApp__AccessToken`), `PhoneNumberId` (WhatsApp Manager'daki gönderen numaranın *Phone number ID* değeri), `TemplateName` (onaylı şablon adı), isteğe bağlı `Language` (varsayılan `tr`) ve `ApiVersion` (varsayılan `v23.0`). İlk üçü tanımlıysa Cloud API kullanılır, eksikse WhatsApp simülasyonda (log) kalır. Şablon Meta'da **Authentication** kategorisinde, Türkçe, **Kodu kopyala** düğmeli oluşturulup onaylanmış olmalıdır (gövde metni Meta tarafından sabittir). Yönetim → Bildirimler → *Üyelik onay kodu* bölümünden "WhatsApp ile" seçilince kod WhatsApp'tan gider; şifre sıfırlamada WhatsApp kullanılmaz.
 - **Bağlantılar:** `Notifications:SiteUrl` e-posta ve SMS'teki bağlantıların adresidir (canlı: `https://bimektubum.com`).
 
 ```bash

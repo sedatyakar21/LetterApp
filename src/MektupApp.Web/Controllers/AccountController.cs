@@ -126,13 +126,13 @@ public class AccountController(AccountService accounts, ContactChangeService con
     }
 
     [HttpPost("kayit/onay/{id:guid}/tekrar"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
-    public async Task<IActionResult> ResendEmailCode(Guid id, string? returnUrl, CancellationToken ct)
+    public async Task<IActionResult> ResendEmailCode(Guid id, string? returnUrl, bool byEmail, CancellationToken ct)
     {
         try
         {
-            var renewed = await registrations.ResendAsync(id, ct);
+            var renewed = await registrations.ResendAsync(id, byEmail, ct);
             id = renewed.Id;
-            TempData["Success"] = $"Yeni onay kodu {(renewed.Method == PasswordResetMethod.Sms ? "cep telefonunuza" : "e-postanıza")} gönderildi. Önceki kod artık geçersiz.";
+            TempData["Success"] = $"Yeni onay kodu {(renewed.Method switch { PasswordResetMethod.Sms => "cep telefonunuza", PasswordResetMethod.WhatsApp => "WhatsApp'ınıza", _ => "e-postanıza" })} gönderildi. Önceki kod artık geçersiz.";
         }
         catch (Exception ex) when (ex is DomainException or AppException)
         {

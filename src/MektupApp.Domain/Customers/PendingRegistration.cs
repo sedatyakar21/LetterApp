@@ -29,8 +29,10 @@ public sealed class PendingRegistration : AggregateRoot
     public DateOnly? BirthDate { get; private set; }
 
     public string CodeHash { get; private set; } = string.Empty;
-    /// <summary>Kodun gönderildiği yer: e-posta adresi ya da cep telefonu (SMS).</summary>
+    /// <summary>Kodun gönderildiği yer: e-posta adresi ya da cep telefonu (SMS / WhatsApp).</summary>
     public PasswordResetMethod CodeMethod { get; private set; }
+    /// <summary>Kod WhatsApp'a gönderilemediği için e-postaya gönderildi (kod ekranında kişiye söylenir).</summary>
+    public bool WhatsAppFailed { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime ExpiresAt { get; private set; }
     /// <summary>Yeni kod gönderilince ya da kod gönderilemeyince geçersizleşir.</summary>
@@ -75,13 +77,20 @@ public sealed class PendingRegistration : AggregateRoot
     public void RegisterFailedAttempt() => FailedAttempts++;
 
     public void Close(DateTime now) => ClosedAt ??= now;
+
+    /// <summary>WhatsApp'a gidemeyen kodun yerine e-postaya gönderilen kod.</summary>
+    public void MarkWhatsAppFailed()
+    {
+        if (CodeMethod != PasswordResetMethod.Email) throw new DomainException("Yalnızca e-postaya gönderilen kod işaretlenebilir.");
+        WhatsAppFailed = true;
+    }
 }
 
 public interface IPendingRegistrationRepository
 {
     Task<PendingRegistration?> GetAsync(Guid id, CancellationToken ct = default);
     Task<IReadOnlyList<PendingRegistration>> ListByEmailAsync(string email, CancellationToken ct = default);
-    /// <summary>Bu numaraya verilen andan sonra SMS ile gönderilen kod sayısı (SMS ücretli; numara başına sınır).</summary>
+    /// <summary>Bu numaraya verilen andan sonra SMS veya WhatsApp ile gönderilen kod sayısı (ikisi de ücretli; numara başına sınır).</summary>
     Task<int> CountSmsSinceAsync(string phone, DateTime since, CancellationToken ct = default);
     /// <summary>Bu andan önce oluşturulmuş kayıtları siler.</summary>
     Task PurgeAsync(DateTime before, CancellationToken ct = default);

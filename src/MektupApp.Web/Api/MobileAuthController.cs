@@ -26,10 +26,13 @@ public sealed record RegisterRequest(
     bool AcceptPrivacyPolicy = false);
 
 public sealed record ConfirmRegistrationRequest(Guid Id, string? Code);
-public sealed record ResendRegistrationRequest(Guid Id);
-/// <param name="Method">Kodun gönderildiği yer: "email" ya da "sms".</param>
+/// <param name="ByEmail">WhatsApp / SMS kodu gelmediyse kod e-postaya gönderilir.</param>
+public sealed record ResendRegistrationRequest(Guid Id, bool ByEmail = false);
+/// <param name="Method">Kodun gönderildiği yer: "email", "sms" ya da "whatsapp".</param>
 /// <param name="SentTo">E-posta adresi ya da maskelenmiş numara (ör. 0555 *** ** 67); kod ekranında gösterilir.</param>
-public sealed record PendingRegistrationResponse(Guid Id, string Email, DateTime ExpiresAt, int CodeLength, string Method, string SentTo);
+/// <param name="Notice">Kod ekranında gösterilecek bilgi (ör. WhatsApp'a gönderilemeyen kodun e-postaya gönderildiği); yoksa null.</param>
+public sealed record PendingRegistrationResponse(Guid Id, string Email, DateTime ExpiresAt, int CodeLength, string Method, string SentTo,
+    string? Notice = null);
 
 public sealed record RefreshRequest(string? RefreshToken);
 
@@ -99,11 +102,17 @@ public sealed class MobileAuthController(
     /// <summary>Yeni kod gönderir; dönen yeni <c>id</c> kullanılmalıdır.</summary>
     [HttpPost("register/resend"), EnableRateLimiting(PasswordResetRateLimit.RegistrationPolicy)]
     public async Task<IActionResult> ResendRegistrationCode(ResendRegistrationRequest req, CancellationToken ct) =>
-        Ok(ToResponse(await registrations.ResendAsync(req.Id, ct)));
+        Ok(ToResponse(await registrations.ResendAsync(req.Id, req.ByEmail, ct)));
 
     private static PendingRegistrationResponse ToResponse(PendingRegistrationDto p) =>
         new(p.Id, p.Email, p.ExpiresAt, RegistrationService.CodeLength,
-            p.Method == MektupApp.Domain.Customers.PasswordResetMethod.Sms ? "sms" : "email", p.SentTo);
+            p.Method switch
+            {
+                MektupApp.Domain.Customers.PasswordResetMethod.Sms => "sms",
+                MektupApp.Domain.Customers.PasswordResetMethod.WhatsApp => "whatsapp",
+                _ => "email"
+            }, p.SentTo,
+            p.WhatsAppFailed ? "Onay kodu WhatsApp'tan gönderilemedi. Numaranız WhatsApp kullanmıyor olabilir; bu yüzden kodu e-posta adresinize gönderdik." : null);
 
     // ---------------- Şifremi unuttum ----------------
 

@@ -3,14 +3,30 @@
 @{
     var p = Model.Pending;
     var bySms = p.Method == PasswordResetMethod.Sms;
-    ViewData["Title"] = bySms ? "Üyeliğinizi Onaylayın" : "E-postanızı Onaylayın";
+    var byWhatsApp = p.Method == PasswordResetMethod.WhatsApp;
+    var byPhone = bySms || byWhatsApp;
+    ViewData["Title"] = byPhone ? "Üyeliğinizi Onaylayın" : "E-postanızı Onaylayın";
     var expired = p.ExpiresAt <= DateTime.UtcNow || p.RemainingAttempts == 0;
 }
 <div class="container py-4" style="max-width: 480px">
     <h1 class="h3 mb-4">@ViewData["Title"]</h1>
     <div class="card card-body">
+        @if (p.WhatsAppFailed)
+        {
+            <div class="alert alert-info d-flex gap-2 align-items-start mb-3" role="status" id="whatsapp-failed">
+                <span class="fs-4 lh-1" aria-hidden="true">💬</span>
+                <div>
+                    <strong>Onay kodu WhatsApp'tan gönderilemedi.</strong><br />
+                    Numaranız WhatsApp kullanmıyor olabilir; bu yüzden kodu e-posta adresinize gönderdik.
+                </div>
+            </div>
+        }
         <p class="mb-3">
-            @if (bySms)
+            @if (byWhatsApp)
+            {
+                @:💬 <strong class="text-nowrap">@p.SentTo</strong> numaralı telefonunuza WhatsApp'tan 6 haneli onay kodu gönderdik.
+            }
+            else if (bySms)
             {
                 @:📱 <strong class="text-nowrap">@p.SentTo</strong> numaralı cep telefonunuza SMS ile 6 haneli onay kodu gönderdik.
             }
@@ -27,7 +43,7 @@
                 <span>Kod @p.ExpiresAt.ToTurkeyTime().ToString("HH:mm")'e kadar geçerli.</span>
             }
         </p>
-        @if (!bySms)
+        @if (!byPhone)
         {
             @* Onay e-postaları sık sık spam'e düştüğü için kod kutusunun hemen üstünde, belirgin gösterilir. *@
             <div class="alert alert-warning d-flex gap-2 align-items-start mb-3" role="note">
@@ -51,10 +67,23 @@
                 <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
                 <button type="submit" class="btn btn-link btn-sm p-0">Kodu tekrar gönder</button>
             </form>
-            <a asp-action="Register">@(bySms ? "Numara yanlış mı?" : "E-posta yanlış mı?") Formu yeniden doldur</a>
+            <a asp-action="Register">@(byPhone ? "Numara yanlış mı?" : "E-posta yanlış mı?") Formu yeniden doldur</a>
         </div>
+        @if (byWhatsApp)
+        {
+            @* WhatsApp kodu gelmezse (numara WhatsApp kullanmıyor vb.) kod e-postaya istenebilir. *@
+            <form asp-action="ResendEmailCode" asp-route-id="@p.Id" method="post" class="mt-3" id="code-by-email">
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <input type="hidden" name="byEmail" value="true" />
+                <button type="submit" class="btn btn-outline-secondary w-100">✉️ Kod gelmedi mi? Onay kodunu e-postama gönder</button>
+            </form>
+        }
         <p class="form-text mb-0 mt-3">
-            @if (bySms)
+            @if (byWhatsApp)
+            {
+                @:WhatsApp mesajı birkaç dakika içinde gelmezse "Kodu tekrar gönder"e basın. Üyeliğiniz kodu girince oluşur.
+            }
+            else if (bySms)
             {
                 @:SMS birkaç dakika içinde gelmezse "Kodu tekrar gönder"e basın. Üyeliğiniz kodu girince oluşur.
             }

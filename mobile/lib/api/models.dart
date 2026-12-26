@@ -1026,14 +1026,21 @@ class AccountDeletionInfo {
   final double pointsBalance;
 }
 
-/// E-posta onayı bekleyen üyelik.
+/// Onay kodu bekleyen üyelik. [method]: email / sms / whatsapp; [sentTo]: adres ya da maskeli numara.
 class PendingRegistration {
   PendingRegistration.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
         email = j['email'] as String,
+        method = (j['method'] as String?) ?? 'email',
+        sentTo = (j['sentTo'] as String?) ?? j['email'] as String,
+        notice = j['notice'] as String?,
         expiresAt = _dt(j['expiresAt']);
-  final String id, email;
+  final String id, email, method, sentTo;
+  /// Kod ekranında gösterilecek bilgi (ör. WhatsApp'a gidemeyen kodun e-postaya gönderildiği).
+  final String? notice;
   final DateTime expiresAt;
+
+  bool get byPhone => method == 'sms' || method == 'whatsapp';
 }
 
 /// Onay bekleyen e-posta / telefon değişikliği ([kind]: Email / Phone).

@@ -39,9 +39,10 @@ class BiMektupApi {
   Future<void> confirmRegistration(String id, String code) async =>
       client.saveTokens(await client.post('/api/mobile/auth/register/confirm', {'id': id, 'code': code}));
 
-  /// Yeni kod gönderir; önceki kod ve kimlik geçersizleşir.
-  Future<PendingRegistration> resendRegistrationCode(String id) async =>
-      PendingRegistration.fromJson(await client.post('/api/mobile/auth/register/resend', {'id': id}));
+  /// Yeni kod gönderir; önceki kod ve kimlik geçersizleşir. [byEmail]: WhatsApp kodu gelmediyse e-postaya gönderilir.
+  Future<PendingRegistration> resendRegistrationCode(String id, {bool byEmail = false}) async =>
+      PendingRegistration.fromJson(
+          await client.post('/api/mobile/auth/register/resend', {'id': id, if (byEmail) 'byEmail': true}));
 
   // ---------------- Şifremi unuttum ----------------
 

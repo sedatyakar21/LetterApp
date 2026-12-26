@@ -9,13 +9,14 @@ using Microsoft.Extensions.Logging;
 namespace MektupApp.Application.Customers;
 
 /// <summary>E-posta onayı bekleyen üyelik (kod giriş ekranı için).</summary>
-/// <param name="Method">Kodun gönderildiği yer (e-posta / SMS).</param>
+/// <param name="Method">Kodun gönderildiği yer (e-posta / SMS / WhatsApp).</param>
 /// <param name="SentTo">Kodun gönderildiği adres ya da maskelenmiş numara (ör. 0555 *** ** 67).</param>
+/// <param name="WhatsAppFailed">Kod WhatsApp'a gönderilemediği için e-postaya gönderildi.</param>
 public sealed record PendingRegistrationDto(Guid Id, string Email, DateTime ExpiresAt, int RemainingAttempts,
-    PasswordResetMethod Method, string SentTo);
+    PasswordResetMethod Method, string SentTo, bool WhatsAppFailed = false);
 
 /// <summary>
-/// Üyelik: form bilgileri doğrulanır, 6 haneli onay kodu gönderilir (yönetimdeki ayara göre e-postaya ya da SMS ile cep telefonuna) ve kişi onaysız üye olarak kaydedilir
+/// Üyelik: form bilgileri doğrulanır, 6 haneli onay kodu gönderilir (yönetimdeki ayara göre e-postaya, SMS ile ya da WhatsApp'tan cep telefonuna) ve kişi onaysız üye olarak kaydedilir
 /// (giriş yapamaz, yönetimde "onaylanmadı" görünür). Kod girilince üyelik onaylanır.
 /// Google'ın doğruladığı e-postada kod istenmez (<see cref="AccountService.RegisterWithGoogleAsync"/>).
 /// Kod bildirim geçmişine yazılmaz, doğrudan gönderilir.
@@ -27,6 +28,7 @@ public sealed class RegistrationService(
     IPasswordHasher hasher,
     IEmailSender email,
     ISmsSender sms,
+    IWhatsAppSender whatsApp,
     IPasswordResetRepository settings,
     NotificationTemplates templates,
     IUnitOfWork unitOfWork,
@@ -95,11 +97,15 @@ public sealed class RegistrationService(
             c.Email, c.Phone, ct);
     }
 
-    /// <summary>Aynı bilgilerle yeni kod gönderir; önceki kod geçersizleşir.</summary>
-    public async Task<PendingRegistrationDto> ResendAsync(Guid id, CancellationToken ct = default)
+    /// <summary>
+    /// Aynı bilgilerle yeni kod gönderir; önceki kod geçersizleşir.
+    /// <paramref name="byEmail"/>: WhatsApp / SMS kodu gelmeyen kişi kodu e-postasına ister (ayardan bağımsız).
+    /// </summary>
+    public async Task<PendingRegistrationDto> ResendAsync(Guid id, bool byEmail = false, CancellationToken ct = default)
     {
         var current = await LoadAsync(id, ct);
-        return await SendAsync(current.Renew, new Email(current.Email), new PhoneNumber(current.Phone), ct);
+        return await SendAsync(current.Renew, new Email(current.Email), new PhoneNumber(current.Phone), ct,
+            byEmail ? PasswordResetMethod.Email : null);
     }
 
     /// <summary>Kod giriş ekranı için; kayıt yoksa (onaylandı / süresi doldu) null.</summary>
@@ -169,53 +175,77 @@ public sealed class RegistrationService(
     private async Task<PendingRegistration> LoadAsync(Guid id, CancellationToken ct) =>
         await pending.GetAsync(id, ct) is { } p && !IsStale(p) ? p : throw new AppException(NotFound);
 
-    /// <summary>Kod yönetimdeki ayara göre e-postaya ya da SMS ile cep telefonuna gönderilir.</summary>
+    /// <summary>
+    /// Kod yönetimdeki ayara göre (ya da <paramref name="forced"/> yöntemiyle) e-postaya, SMS ile ya da WhatsApp'tan cep telefonuna gönderilir.
+    /// WhatsApp gönderimi başarısız olursa (ör. numara WhatsApp kullanmıyor) kod e-postaya gönderilir.
+    /// </summary>
     private async Task<PendingRegistrationDto> SendAsync(Func<string, DateTime, PasswordResetMethod, PendingRegistration> create,
-        Email address, PhoneNumber phone, CancellationToken ct)
+        Email address, PhoneNumber phone, CancellationToken ct, PasswordResetMethod? forced = null)
     {
         var now = DateTime.UtcNow;
         await pending.PurgeAsync(now - PendingRegistration.Retention, ct);
-        var method = (await settings.GetSettingsAsync(ct))?.RegistrationCodeMethod ?? PasswordResetMethod.Email;
+        var method = forced ?? (await settings.GetSettingsAsync(ct))?.RegistrationCodeMethod ?? PasswordResetMethod.Email;
 
         var existing = await pending.ListByEmailAsync(address.Value, ct);
         if (existing.Count(r => r.CreatedAt >= now - PendingRegistration.CodeWindow) >= PendingRegistration.MaxCodesPerWindow)
             throw new AppException("Bu e-posta adresi için çok fazla onay kodu istendi. Lütfen bir saat sonra tekrar deneyin.");
-        // SMS ücretli: farklı e-postalarla aynı numaraya sınırsız kod gönderilemesin.
-        if (method == PasswordResetMethod.Sms
+        // SMS ve WhatsApp ücretli: farklı e-postalarla aynı numaraya sınırsız kod gönderilemesin.
+        if (method != PasswordResetMethod.Email
             && await pending.CountSmsSinceAsync(phone.Value, now - PendingRegistration.CodeWindow, ct) >= PendingRegistration.MaxCodesPerWindow)
             throw new AppException("Bu telefon numarası için çok fazla onay kodu istendi. Lütfen bir saat sonra tekrar deneyin.");
         // Yalnızca son gönderilen kod geçerlidir.
         foreach (var old in existing) old.Close(now);
 
-        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-        var created = create(Hash(code), now, method);
-        pending.Add(created);
-        await unitOfWork.SaveChangesAsync(ct);
-
-        SendResult result;
-        try
-        {
-            if (method == PasswordResetMethod.Sms)
-                result = await sms.SendAsync(phone.Value, templates.RegistrationSms(code, PendingRegistration.Lifetime), ct);
-            else
-            {
-                var content = templates.RegistrationCode(created.FullName, code, PendingRegistration.Lifetime, created.Id);
-                result = await email.SendAsync(address.Value, content.EmailSubject, content.EmailText, content.EmailHtml, ct);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "Üyelik onay kodu gönderilemedi.");
-            result = SendResult.Fail(ex.Message);
-        }
+        var (created, result) = await CreateAndSendAsync(create, method, address, phone, now, ct);
         if (result.Success) return ToDto(created);
 
         logger.LogWarning("Üyelik onay kodu gönderilemedi ({Method}): {Error}", method, result.Error);
         created.Close(DateTime.UtcNow);
         await unitOfWork.SaveChangesAsync(ct);
-        throw new AppException(method == PasswordResetMethod.Sms
-            ? "Onay kodu SMS'i şu an gönderilemedi. Cep telefonu numaranızı kontrol edip biraz sonra tekrar deneyin."
-            : "Onay e-postası şu an gönderilemedi. Adresinizi kontrol edip biraz sonra tekrar deneyin.");
+
+        if (method == PasswordResetMethod.WhatsApp)
+        {
+            // WhatsApp'a gidemeyen kod e-postaya gönderilir; kişi kod ekranında e-postasına gönderildiğini görür.
+            (created, result) = await CreateAndSendAsync(create, PasswordResetMethod.Email, address, phone, DateTime.UtcNow, ct,
+                whatsAppFailed: true);
+            if (result.Success) return ToDto(created);
+            logger.LogWarning("Üyelik onay kodu e-postaya da gönderilemedi: {Error}", result.Error);
+            created.Close(DateTime.UtcNow);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+
+        throw new AppException(method switch
+        {
+            PasswordResetMethod.Sms => "Onay kodu SMS'i şu an gönderilemedi. Cep telefonu numaranızı kontrol edip biraz sonra tekrar deneyin.",
+            PasswordResetMethod.WhatsApp => "Onay kodu WhatsApp'tan ve e-postayla şu an gönderilemedi. Numaranızı ve e-posta adresinizi kontrol edip biraz sonra tekrar deneyin.",
+            _ => "Onay e-postası şu an gönderilemedi. Adresinizi kontrol edip biraz sonra tekrar deneyin."
+        });
+    }
+
+    private async Task<(PendingRegistration Created, SendResult Result)> CreateAndSendAsync(
+        Func<string, DateTime, PasswordResetMethod, PendingRegistration> create, PasswordResetMethod method,
+        Email address, PhoneNumber phone, DateTime now, CancellationToken ct, bool whatsAppFailed = false)
+    {
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var created = create(Hash(code), now, method);
+        if (whatsAppFailed) created.MarkWhatsAppFailed();
+        pending.Add(created);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        try
+        {
+            if (method == PasswordResetMethod.Sms)
+                return (created, await sms.SendAsync(phone.Value, templates.RegistrationSms(code, PendingRegistration.Lifetime), ct));
+            if (method == PasswordResetMethod.WhatsApp)
+                return (created, await whatsApp.SendCodeAsync(phone.Value, code, ct));
+            var content = templates.RegistrationCode(created.FullName, code, PendingRegistration.Lifetime, created.Id);
+            return (created, await email.SendAsync(address.Value, content.EmailSubject, content.EmailText, content.EmailHtml, ct));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Üyelik onay kodu gönderilemedi.");
+            return (created, SendResult.Fail(ex.Message));
+        }
     }
 
     private async Task EnsurePhoneFreeAsync(PhoneNumber phone, Guid? exceptCustomerId, CancellationToken ct)
@@ -249,7 +279,7 @@ public sealed class RegistrationService(
     }
 
     private static PendingRegistrationDto ToDto(PendingRegistration p) => new(p.Id, p.Email, p.ExpiresAt, p.RemainingAttempts,
-        p.CodeMethod, p.CodeMethod == PasswordResetMethod.Sms ? MaskPhone(p.Phone) : p.Email);
+        p.CodeMethod, p.CodeMethod == PasswordResetMethod.Email ? p.Email : MaskPhone(p.Phone), p.WhatsAppFailed);
 
     /// <summary>5551234567 → 0555 *** ** 67</summary>
     private static string MaskPhone(string phone) =>

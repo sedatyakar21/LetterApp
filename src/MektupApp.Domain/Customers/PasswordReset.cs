@@ -3,11 +3,15 @@ using MektupApp.Domain.Common;
 
 namespace MektupApp.Domain.Customers;
 
-/// <summary>Şifremi unuttum: sıfırlama bağlantısı e-postayla ya da doğrulama kodu SMS ile gönderilir.</summary>
+/// <summary>
+/// Şifremi unuttum: sıfırlama bağlantısı e-postayla ya da doğrulama kodu SMS ile gönderilir.
+/// Üyelik onay kodu ayrıca WhatsApp ile de gönderilebilir (şifre sıfırlamada WhatsApp yoktur).
+/// </summary>
 public enum PasswordResetMethod
 {
     [Display(Name = "E-posta")] Email = 0,
-    [Display(Name = "SMS")] Sms = 1
+    [Display(Name = "SMS")] Sms = 1,
+    [Display(Name = "WhatsApp")] WhatsApp = 2
 }
 
 /// <summary>Hangi şifre sıfırlama yönteminin açık olduğu (sistemde tek kayıt; yönetim panelinden değiştirilir).</summary>
@@ -19,7 +23,7 @@ public sealed class PasswordResetSettings : AggregateRoot
 
     public bool EmailEnabled { get; private set; }
     public bool SmsEnabled { get; private set; }
-    /// <summary>Yeni üyelikte onay kodunun gönderileceği yer: e-posta (varsayılan) ya da cep telefonu (SMS).</summary>
+    /// <summary>Yeni üyelikte onay kodunun gönderileceği yer: e-posta (varsayılan), SMS ya da WhatsApp.</summary>
     public PasswordResetMethod RegistrationCodeMethod { get; private set; }
     public DateTime UpdatedAt { get; private set; }
     public string? UpdatedBy { get; private set; }

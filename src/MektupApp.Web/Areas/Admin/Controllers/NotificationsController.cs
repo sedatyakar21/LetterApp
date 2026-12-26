@@ -133,12 +133,18 @@ public class NotificationsController(NotificationAdminService notifications, Pas
         return BackWith($"Şifremi unuttum ayarı kaydedildi: {state}.", Url.Action(nameof(Index))!);
     }
 
-    /// <summary>Yeni üyelikte onay kodu: e-posta ya da SMS.</summary>
+    /// <summary>Yeni üyelikte onay kodu: e-posta, SMS ya da WhatsApp.</summary>
     [HttpPost]
     public async Task<IActionResult> RegistrationCode(PasswordResetMethod method, CancellationToken ct)
     {
         await passwordResets.UpdateRegistrationCodeMethodAsync(method, User.Identity?.Name ?? "yönetici", ct);
-        return BackWith($"Üyelik onay kodu artık {(method == PasswordResetMethod.Sms ? "SMS ile cep telefonuna" : "e-posta adresine")} gönderilecek.",
+        var where = method switch
+        {
+            PasswordResetMethod.Sms => "SMS ile cep telefonuna",
+            PasswordResetMethod.WhatsApp => "WhatsApp'tan cep telefonuna",
+            _ => "e-posta adresine"
+        };
+        return BackWith($"Üyelik onay kodu artık {where} gönderilecek.",
             Url.Action(nameof(Index))! + "#registration-code");
     }
 

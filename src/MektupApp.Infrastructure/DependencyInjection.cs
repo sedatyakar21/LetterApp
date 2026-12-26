@@ -97,6 +97,15 @@ public static class DependencyInjection
         else
             services.AddSingleton<ISmsSender, Notifications.LoggingSmsSender>();
 
+        // WhatsApp (üyelik onay kodu): Meta bilgileri tanımlıysa Cloud API, değilse log'a yazan simülasyon.
+        var whatsAppSection = config.GetSection(Notifications.WhatsAppOptions.Section);
+        services.Configure<Notifications.WhatsAppOptions>(whatsAppSection);
+        var whatsApp = whatsAppSection.Get<Notifications.WhatsAppOptions>() ?? new();
+        if (whatsApp.IsConfigured)
+            services.AddHttpClient<IWhatsAppSender, Notifications.CloudApiWhatsAppSender>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, whatsApp.TimeoutSeconds)));
+        else
+            services.AddSingleton<IWhatsAppSender, Notifications.LoggingWhatsAppSender>();
+
         var smtpSection = config.GetSection(Notifications.SmtpOptions.Section);
         services.Configure<Notifications.SmtpOptions>(smtpSection);
         if ((smtpSection.Get<Notifications.SmtpOptions>() ?? new()).IsConfigured)

@@ -2,6 +2,7 @@
 @using MektupApp.Domain.Notifications
 @using MektupApp.Domain.Customers
 @using MektupApp.Web.Areas.Admin.Controllers
+@inject MektupApp.Application.Abstractions.IWhatsAppSender WhatsApp
 @{
     ViewData["Title"] = "Bildirimler";
     var s = Model.Settings;
@@ -152,13 +153,20 @@
                 <input class="form-check-input" type="radio" name="method" value="@PasswordResetMethod.Email" id="rcEmail" @(pr.RegistrationCodeMethod == PasswordResetMethod.Email ? "checked" : "") />
                 <label class="form-check-label" for="rcEmail">E-posta adresine gönderilsin</label>
             </div>
-            <div class="form-check mb-2">
+            <div class="form-check mb-1">
                 <input class="form-check-input" type="radio" name="method" value="@PasswordResetMethod.Sms" id="rcSms" @(pr.RegistrationCodeMethod == PasswordResetMethod.Sms ? "checked" : "") />
                 <label class="form-check-label" for="rcSms">SMS ile cep telefonuna gönderilsin</label>
             </div>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="method" value="@PasswordResetMethod.WhatsApp" id="rcWhatsApp" @(pr.RegistrationCodeMethod == PasswordResetMethod.WhatsApp ? "checked" : "") />
+                <label class="form-check-label" for="rcWhatsApp">WhatsApp ile cep telefonuna gönderilsin</label>
+                <span class="small text-muted ms-1">(@WhatsApp.ProviderName@(WhatsApp.IsSimulation ? "" : " · aktif"))</span>
+            </div>
             <div class="form-text mb-2">
-                Kayıt formunu dolduran kişi bu kodu girince üyeliği onaylanır (15 dk geçerli, 5 deneme). Her SMS ücretlidir;
+                Kayıt formunu dolduran kişi bu kodu girince üyeliği onaylanır (15 dk geçerli, 5 deneme). Her SMS ve WhatsApp mesajı ücretlidir;
                 bir numaraya saatte en çok 5 kod gönderilir. Google ile e-postası doğrulanmış üyelerden kod istenmez.
+                WhatsApp için numaranın WhatsApp kullanıyor olması gerekir; kullanmıyorsa kişi "Kodu tekrar gönder" ile de kod alamaz.
+                @if (pr.RegistrationCodeMethod == PasswordResetMethod.WhatsApp && WhatsApp.IsSimulation) { <br /><span class="text-warning-emphasis">WhatsApp simülasyonda: kod yalnızca log'a yazılır, üyeler kodu alamaz. Meta bilgilerini (<code>Notifications:WhatsApp</code>) tanımlayınca etkinleşir.</span> }
                 @if (pr.RegistrationCodeMethod == PasswordResetMethod.Sms && s.SmsSimulation) { <br /><span class="text-warning-emphasis">SMS simülasyonda: kod yalnızca log'a yazılır, üyeler kodu alamaz.</span> }
                 @if (pr.RegistrationCodeMethod == PasswordResetMethod.Email && s.EmailSimulation) { <br /><span class="text-warning-emphasis">E-posta simülasyonda: kod yalnızca log'a yazılır, üyeler kodu alamaz.</span> }
             </div>

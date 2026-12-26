@@ -46,27 +46,47 @@ class _ConfirmEmailScreenState extends State<ConfirmEmailScreen> {
     });
   }
 
-  Future<void> _resend() => _run((session) async {
-        final p = await session.api.resendRegistrationCode(_pending.id);
+  Future<void> _resend({bool byEmail = false}) => _run((session) async {
+        final p = await session.api.resendRegistrationCode(_pending.id, byEmail: byEmail);
         if (!mounted) return;
         setState(() {
           _pending = p;
           _code.clear();
         });
-        showMessage(context, 'Yeni onay kodu e-postanıza gönderildi.');
+        showMessage(context, switch (p.method) {
+          'sms' => 'Yeni onay kodu cep telefonunuza gönderildi.',
+          'whatsapp' => 'Yeni onay kodu WhatsApp\'ınıza gönderildi.',
+          _ => 'Yeni onay kodu e-postanıza gönderildi.',
+        });
       });
 
   @override
   Widget build(BuildContext context) {
     final t = _pending.expiresAt;
+    final p = _pending;
+    final until = 'Kod ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}\'e kadar geçerli.';
     return Scaffold(
-      appBar: SiteAppBar(title: const Text('E-postanızı Onaylayın')),
+      appBar: SiteAppBar(title: Text(p.byPhone ? 'Üyeliğinizi Onaylayın' : 'E-postanızı Onaylayın')),
       body: SafeArea(
         child: Form(
           key: _form,
           child: ListView(padding: const EdgeInsets.all(20), children: [
-            Text('${_pending.email} adresine 6 haneli onay kodu gönderdik. '
-                'Kod ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}\'e kadar geçerli.'),
+            if (p.notice != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  border: Border.all(color: Colors.blue.shade200),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(p.notice!),
+              ),
+            Text(switch (p.method) {
+              'sms' => '${p.sentTo} numaralı cep telefonunuza SMS ile 6 haneli onay kodu gönderdik. $until',
+              'whatsapp' => '${p.sentTo} numaralı telefonunuza WhatsApp\'tan 6 haneli onay kodu gönderdik. $until',
+              _ => '${p.sentTo} adresine 6 haneli onay kodu gönderdik. $until',
+            }),
             const SizedBox(height: 16),
             TextFormField(
               controller: _code,
@@ -86,10 +106,20 @@ class _ConfirmEmailScreenState extends State<ConfirmEmailScreen> {
                   : const Text('Onayla ve Üyeliği Tamamla'),
             ),
             TextButton(onPressed: _busy ? null : _resend, child: const Text('Kodu tekrar gönder')),
+            if (p.method == 'whatsapp')
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _resend(byEmail: true),
+                icon: const Icon(Icons.email_outlined),
+                label: const Text('Kod gelmedi mi? E-postama gönder'),
+              ),
             TextButton(
-                onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('E-posta yanlış mı? Forma dön')),
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                child: Text(p.byPhone ? 'Numara yanlış mı? Forma dön' : 'E-posta yanlış mı? Forma dön')),
             const SizedBox(height: 8),
-            Text('E-posta birkaç dakika içinde gelmezse spam klasörünü kontrol edin. Üyeliğiniz kodu girince oluşur.',
+            Text(
+                p.byPhone
+                    ? 'Kod birkaç dakika içinde gelmezse "Kodu tekrar gönder"e basın. Üyeliğiniz kodu girince oluşur.'
+                    : 'E-posta birkaç dakika içinde gelmezse spam klasörünü kontrol edin. Üyeliğiniz kodu girince oluşur.',
                 style: TextStyle(color: Brand.muted, fontSize: 12)),
           ]),
         ),

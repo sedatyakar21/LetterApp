@@ -15,13 +15,14 @@ public class RegistrationServiceTests
     private readonly Customers _customers = new();
     private readonly Mailer _mail = new();
     private readonly Sms _sms = new();
+    private readonly WhatsApp _whatsApp = new();
     private readonly ResetSettings _settings = new();
 
     private RegistrationService Service()
     {
         var uow = new UnitOfWork();
         var accounts = new AccountService(_customers, new Hasher(), uow);
-        return new(_pending, _customers, accounts, new Hasher(), _mail, _sms, _settings,
+        return new(_pending, _customers, accounts, new Hasher(), _mail, _sms, _whatsApp, _settings,
             new NotificationTemplates(new NotificationOptions { SiteUrl = "https://bimektubum.com" }), uow, NullLogger<RegistrationService>.Instance);
     }
 
@@ -279,11 +280,96 @@ public class RegistrationServiceTests
         Assert.Equal("sub-1", Assert.Single(_customers.Items).GoogleSubject);
     }
 
-    private void UseSms()
+    private void UseSms() => Use(PasswordResetMethod.Sms);
+
+    private void Use(PasswordResetMethod method)
     {
         var s = PasswordResetSettings.CreateDefault();
-        s.UpdateRegistrationCodeMethod(PasswordResetMethod.Sms, "test");
+        s.UpdateRegistrationCodeMethod(method, "test");
         _settings.Settings = s;
+    }
+
+    [Fact]
+    public async Task Code_goes_by_whatsapp_when_admin_chose_whatsapp()
+    {
+        Use(PasswordResetMethod.WhatsApp);
+        var p = await Service().StartAsync(Form());
+        Assert.Empty(_mail.Sent);
+        Assert.Empty(_sms.Sent);
+        var (to, code) = Assert.Single(_whatsApp.Sent);
+        Assert.Equal("5551234567", to);
+        Assert.Matches(@"^\d{6}$", code);
+        Assert.Equal(PasswordResetMethod.WhatsApp, p.Method);
+        Assert.Equal("0555 *** ** 67", p.SentTo);
+
+        await Service().ConfirmAsync(p.Id, code);
+        Assert.True(Assert.Single(_customers.Items).IsEmailConfirmed);
+    }
+
+    [Fact]
+    public async Task Whatsapp_and_sms_codes_share_the_per_phone_limit()
+    {
+        UseSms();
+        for (var i = 0; i < PendingRegistration.MaxCodesPerWindow - 1; i++) await Service().StartAsync(Form($"a{i}@example.com"));
+        Use(PasswordResetMethod.WhatsApp);
+        await Service().StartAsync(Form("w@example.com"));
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(Form("son@example.com")));
+        Assert.Contains("telefon", ex.Message);
+        Assert.Single(_whatsApp.Sent);
+    }
+
+    [Fact]
+    public async Task Failed_whatsapp_falls_back_to_email_and_tells_the_person()
+    {
+        Use(PasswordResetMethod.WhatsApp);
+        _whatsApp.Fail = true;
+        var p = await Service().StartAsync(Form());
+        Assert.Equal(PasswordResetMethod.Email, p.Method);
+        Assert.Equal("ali@example.com", p.SentTo);
+        Assert.True(p.WhatsAppFailed);
+        Assert.True((await Service().GetAsync(p.Id))!.WhatsAppFailed);  // kod ekranı yenilenince de görünür
+        Assert.Equal("ali@example.com", Assert.Single(_mail.Sent).To);
+
+        await Service().ConfirmAsync(p.Id, LastCode);
+        Assert.True(Assert.Single(_customers.Items).IsEmailConfirmed);
+    }
+
+    [Fact]
+    public async Task Whatsapp_and_email_both_failing_is_reported()
+    {
+        Use(PasswordResetMethod.WhatsApp);
+        _whatsApp.Fail = true;
+        _mail.Fail = true;
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(Form()));
+        Assert.Contains("WhatsApp", ex.Message);
+        Assert.Empty(_customers.Items);
+        Assert.All(_pending.Items, x => Assert.False(x.IsUsable(DateTime.UtcNow)));
+    }
+
+    [Fact]
+    public async Task Person_can_ask_the_whatsapp_code_by_email()
+    {
+        Use(PasswordResetMethod.WhatsApp);
+        var p = await Service().StartAsync(Form());
+        var whatsAppCode = _whatsApp.Sent[^1].Code;
+        Assert.False(p.WhatsAppFailed);
+
+        var byEmail = await Service().ResendAsync(p.Id, byEmail: true);
+        Assert.Equal(PasswordResetMethod.Email, byEmail.Method);
+        Assert.Equal("ali@example.com", byEmail.SentTo);
+        Assert.False(byEmail.WhatsAppFailed);
+        Assert.Single(_whatsApp.Sent);
+        await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(p.Id, whatsAppCode)); // eski kod geçersiz
+        await Service().ConfirmAsync(byEmail.Id, LastCode);
+        Assert.True(Assert.Single(_customers.Items).IsEmailConfirmed);
+    }
+
+    [Fact]
+    public void Password_reset_never_uses_whatsapp()
+    {
+        var s = PasswordResetSettings.CreateDefault();
+        s.Update(true, true, "test");
+        Assert.False(s.IsEnabled(PasswordResetMethod.WhatsApp));
     }
 
     [Fact]
@@ -349,6 +435,20 @@ public class RegistrationServiceTests
         }
     }
 
+    private sealed class WhatsApp : IWhatsAppSender
+    {
+        public readonly List<(string To, string Code)> Sent = [];
+        public bool Fail;
+        public bool IsSimulation => true;
+        public string ProviderName => "test";
+        public Task<SendResult> SendCodeAsync(string phoneNumber, string code, CancellationToken ct = default)
+        {
+            if (Fail) return Task.FromResult(SendResult.Fail("WhatsApp 131026"));
+            Sent.Add((phoneNumber, code));
+            return Task.FromResult(SendResult.Ok());
+        }
+    }
+
     private sealed class ResetSettings : IPasswordResetRepository
     {
         public PasswordResetSettings? Settings;
@@ -368,7 +468,7 @@ public class RegistrationServiceTests
         public Task<IReadOnlyList<PendingRegistration>> ListByEmailAsync(string email, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<PendingRegistration>>(Items.Where(p => p.Email == email).ToList());
         public Task<int> CountSmsSinceAsync(string phone, DateTime since, CancellationToken ct = default) =>
-            Task.FromResult(Items.Count(p => p.Phone == phone && p.CodeMethod == PasswordResetMethod.Sms && p.CreatedAt >= since));
+            Task.FromResult(Items.Count(p => p.Phone == phone && p.CodeMethod != PasswordResetMethod.Email && p.CreatedAt >= since));
         public Task PurgeAsync(DateTime before, CancellationToken ct = default) { Items.RemoveAll(p => p.CreatedAt < before); return Task.CompletedTask; }
         public void Add(PendingRegistration registration) => Items.Add(registration);
         public void Remove(PendingRegistration registration) => Items.Remove(registration);

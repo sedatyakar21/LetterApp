@@ -221,7 +221,7 @@ internal sealed class PendingRegistrationRepository(AppDbContext db) : IPendingR
         await Set.Where(r => r.Email == email).ToListAsync(ct);
 
     public Task<int> CountSmsSinceAsync(string phone, DateTime since, CancellationToken ct = default) =>
-        Set.CountAsync(r => r.Phone == phone && r.CodeMethod == PasswordResetMethod.Sms && r.CreatedAt >= since, ct);
+        Set.CountAsync(r => r.Phone == phone && r.CodeMethod != PasswordResetMethod.Email && r.CreatedAt >= since, ct);
 
     public Task PurgeAsync(DateTime before, CancellationToken ct = default) =>
         Set.Where(r => r.CreatedAt < before).ExecuteDeleteAsync(ct);

@@ -30,6 +30,16 @@ public interface ISmsSender
     Task<SendResult> SendAsync(string phoneNumber, string message, CancellationToken ct = default);
 }
 
+/// <summary>WhatsApp ile doğrulama kodu (Meta WhatsApp Cloud API, onaylı "authentication" şablonu).</summary>
+public interface IWhatsAppSender
+{
+    /// <summary>Meta bilgileri tanımlı değilse kod yalnızca log'a yazılır.</summary>
+    bool IsSimulation { get; }
+    string ProviderName { get; }
+    /// <param name="phoneNumber">5XXXXXXXXX biçiminde cep telefonu.</param>
+    Task<SendResult> SendCodeAsync(string phoneNumber, string code, CancellationToken ct = default);
+}
+
 public interface IEmailSender
 {
     bool IsSimulation { get; }
