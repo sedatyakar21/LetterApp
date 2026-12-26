@@ -516,6 +516,10 @@ public sealed class MobileLettersController(
                 p.CreatedAt, bank);
         }
 
+        // Müşteri görünümü: torba işlemleri ve tekrarlanan teslim hareketi gizli, teslim alan baş harfleriyle.
+        var history = CustomerHistory.ForCustomer(l.History);
+        var (lastMovement, lastMovementAt) = CustomerHistory.LastMovementForCustomer(l.CarrierLastMovement, l.CarrierLastMovementAt, l.Carrier, history);
+
         return new LetterApiDto(
             l.Id, l.SenderName, l.SenderAddress, l.RecipientName, l.RecipientType.ToString(), l.RecipientDetail, l.RecipientAddress,
             l.Content, l.Style.Paper, l.Style.Envelope, l.Style.Font.ToString(), l.Style.Ink.ToString(),
@@ -523,9 +527,9 @@ public sealed class MobileLettersController(
             l.Postcards.Select(pc => new PostcardApiDto(pc.DesignId, pc.Title, pc.Category,
                 pc.DesignId is { } pcId ? MektupApp.Web.Controllers.PostcardsController.ImageUrl(Url, pcId) : null)).ToList(),
             l.Status.ToString(), l.Status.DisplayName(), l.PageCount, l.PaidAmount, l.PaymentMethod?.ToString(), l.TrackingCode,
-            l.Carrier, l.CarrierLastMovement, l.CarrierLastMovementAt,
+            l.Carrier, lastMovement, lastMovementAt,
             l.Photos.Select(ph => new PhotoApiDto(ph.Id, ph.OriginalFileName, $"/api/mobile/letters/{l.Id}/photos/{ph.Id}")).ToList(),
-            l.History.Select(ApiMapping.ToApi).ToList(),
+            history.Select(ApiMapping.ToApi).ToList(),
             // Ödemesi alınmış siparişi müşteri iptal edemez: uygulamada iptal düğmesi gösterilmez.
             l.IsEditable, l.CanCustomerCancel, l.CanDelete, l.CanChangeAddress,
             l.PointsUsed, l.PointsDiscount, l.PointsToEarn, l.CampaignTitle, l.CampaignDiscount, l.CreatedAt,

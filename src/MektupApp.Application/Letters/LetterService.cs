@@ -334,13 +334,12 @@ public sealed class LetterService(
         if (letter is null || letter.IsDeleted || letter.CustomerId != customerId) return null;
 
         // Alıcının adı baş harfleriyle gösterilir (ekran görüntüsü paylaşılırsa kişisel bilgi görünmesin).
-        var initials = string.Join(" ", letter.Recipient.FullName
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(p => p[0] + "***"));
+        var initials = CustomerHistory.Initials(letter.Recipient.FullName);
 
+        // Müşteri görünümü: torba işlemleri ve tekrarlanan teslim hareketi gizli, teslim alan baş harfleriyle.
         return new TrackingResultDto(code, initials, letter.Recipient.Address.City, letter.Status,
-            letter.History.Where(h => h.Status != LetterStatus.Draft)
-                .Select(h => new StatusChangeDto(h.Status, h.Note, h.At)).ToList());
+            CustomerHistory.ForCustomer(letter.History.Where(h => h.Status != LetterStatus.Draft)
+                .Select(h => new StatusChangeDto(h.Status, h.Note, h.At))));
     }
 
     private async Task<Letter> LoadOwnedAsync(Guid letterId, Guid customerId, CancellationToken ct)

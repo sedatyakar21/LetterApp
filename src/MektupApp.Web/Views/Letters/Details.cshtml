@@ -266,7 +266,8 @@
                 <div class="card-header fw-semibold">Durum Geçmişi</div>
                 <div class="card-body">
                     <ul class="timeline">
-                        @foreach (var h in Model.History.Reverse())
+                        @* Müşteri görünümü: torba işlemleri ve tekrarlanan teslim hareketi gizli, teslim alan baş harfleriyle (yönetimde olduğu gibi kalır). *@
+                        @foreach (var h in MektupApp.Application.Letters.CustomerHistory.ForCustomer(Model.History).Reverse())
                         {
                             <li>
                                 <div class="fw-semibold small">@h.Status.DisplayName()</div>
