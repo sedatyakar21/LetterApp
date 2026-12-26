@@ -953,18 +953,15 @@ a.app-badge:hover, a.app-badge:focus-visible { color: #fff; transform: translate
 .app-badge-top { font-size: .68rem; line-height: 1.1; opacity: .85; }
 .app-badge-name { font-size: 1.05rem; font-weight: 600; line-height: 1.15; }
 .app-badge.is-soon { opacity: .6; cursor: default; }
-/* Ana sayfa: uygulama duyurusu, ilk rozette YENİ etiketi ve açılışta iki kez geçen parlama; geniş ekranda QR kod */
+/* Ana sayfa: uygulama duyurusu, son rozette (en son çıkan Google Play) YENİ etiketi ve açılışta iki kez geçen parlama */
 .hero-app-news { display: inline-block; padding: .3rem .85rem; border-radius: 999px; font-weight: 600;
     background: rgba(139, 30, 52, .09); color: var(--burgundy); }
-.hero-app-new .app-badge:first-child { position: relative;
+.hero-app-new .app-badge:last-child { position: relative;
     background: linear-gradient(110deg, #000 42%, #6b6b6b 50%, #000 58%) 100% 0 / 300% 100%; animation: app-shine 1.4s ease-in-out 1.2s 2; }
-.hero-app-new .app-badge:first-child::after { content: "YENİ"; position: absolute; top: -.7rem; right: -.6rem; padding: .15rem .5rem;
+.hero-app-new .app-badge:last-child::after { content: "YENİ"; position: absolute; top: -.7rem; right: -.6rem; padding: .15rem .5rem;
     border-radius: 999px; background: #8E2235; color: #fff; font-size: .68rem; font-weight: 700; line-height: 1.3; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
 @keyframes app-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.hero-qr { display: none; align-items: center; gap: .6rem; font-size: .8rem; line-height: 1.25; color: var(--muted); }
-.hero-qr img { background: #fff; border: 1px solid var(--line); border-radius: .5rem; }
-@media (min-width: 1200px) { .hero-qr { display: flex; } }
-@media (prefers-reduced-motion: reduce) { .hero-app-new .app-badge:first-child { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-app-new .app-badge:last-child { animation: none; } }
 /* Ödeme logoları bandı (iyzico, kart markaları) */
 .payment-logos { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1rem; max-width: 100%; }
 .payment-logos img { display: block; max-width: 100%; height: auto; }

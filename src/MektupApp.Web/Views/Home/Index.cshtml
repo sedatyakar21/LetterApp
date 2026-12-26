@@ -26,33 +26,39 @@
                     kağıda, kaleme, postane kuyruğuna gerek yok.
                 </p>
                 @* Gönderi takibi giriş gerektirdiği için burada mobil uygulama indirme rozetleri var (adres yoksa "Yakında").
-                   App Store bağlantısı girilmişse: duyuru ve YENİ etiketi (appNewsUntil gününe kadar), geniş ekranda QR kod. *@
+                   Mağaza bağlantısı girilmişse: duyuru ve YENİ etiketi (appNewsUntil gününe kadar).
+                   Android de yayındaysa duyuru iki uygulamayı anar, YENİ etiketi en son çıkan Google Play rozetine geçer. *@
                 @{
                     var heroApps = await SeoSettingsForApps.GetAsync();
                     var iosLive = heroApps.AppStoreUrl is not null;
+                    var androidLive = heroApps.PlayStoreUrl is not null;
+                    var anyLive = iosLive || androidLive;
                     var appNewsUntil = new DateTime(2027, 3, 31);
-                    var appNews = iosLive && TurkeyTime.Now.Date <= appNewsUntil;
-                    var heroBadges = new ViewDataDictionary(ViewData) { ["HideSoonBadges"] = iosLive };
+                    var appNews = anyLive && TurkeyTime.Now.Date <= appNewsUntil;
+                    var appNewsText = (iosLive, androidLive) switch
+                    {
+                        (true, true) => "🎉 iPhone ve Android uygulamalarımız yayında!",
+                        (false, true) => "🎉 Android uygulamamız yayında!",
+                        _ => "🎉 iPhone uygulamamız yayında!"
+                    };
+                    var heroBadges = new ViewDataDictionary(ViewData) { ["HideSoonBadges"] = anyLive };
                 }
                 <div class="mt-4">
                     @if (appNews)
                     {
-                        <p class="hero-app-news mb-3">🎉 iPhone uygulamamız yayında!</p>
+                        <p class="hero-app-news mb-3">@appNewsText</p>
                     }
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <a class="btn btn-primary btn-lg px-4" asp-controller="Letters" asp-action="Write">Mektup Yaz</a>
                         <div class="@(appNews ? "hero-app-new" : "")"><partial name="_AppBadges" model="heroApps" view-data="heroBadges" /></div>
-                        @if (iosLive)
-                        {
-                            <div class="hero-qr">
-                                <img src="~/img/qr-uygulama.svg" width="76" height="76" alt="Uygulamayı indirmek için QR kod" />
-                                <span>Telefonunuzla<br />okutun</span>
-                            </div>
-                        }
                     </div>
-                    @if (iosLive && heroApps.PlayStoreUrl is null)
+                    @if (iosLive && !androidLive)
                     {
                         <p class="text-muted small mt-2 mb-0">Android uygulamamız çok yakında.</p>
+                    }
+                    else if (androidLive && !iosLive)
+                    {
+                        <p class="text-muted small mt-2 mb-0">iPhone uygulamamız çok yakında.</p>
                     }
                 </div>
                 @* Aynı gün postaya teslim bilgisi (mektup yazma ekranındaki tutar kartında da var). *@
