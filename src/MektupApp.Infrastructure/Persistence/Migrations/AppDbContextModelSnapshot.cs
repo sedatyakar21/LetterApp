@@ -2029,6 +2029,12 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("InvoiceIssued")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("InvoiceIssuedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsTest")
                         .HasColumnType("bit");
 

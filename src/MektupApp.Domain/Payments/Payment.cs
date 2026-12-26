@@ -162,6 +162,19 @@ public sealed class Payment : AggregateRoot
         CompletedAt = DateTime.UtcNow;
     }
 
+    /// <summary>Yönetici bu ödeme için fatura kestiğini işaretledi (Raporlar → Ödemeleri göster).</summary>
+    public bool InvoiceIssued { get; private set; }
+    public DateTime? InvoiceIssuedAt { get; private set; }
+
+    /// <summary>Fatura kesildi / kesilmedi işareti; yalnızca başarılı ödemelerde.</summary>
+    public void SetInvoiceIssued(bool issued)
+    {
+        if (Status != PaymentStatus.Succeeded) throw new DomainException("Fatura yalnızca başarılı ödemeler için işaretlenebilir.");
+        if (InvoiceIssued == issued) return;
+        InvoiceIssued = issued;
+        InvoiceIssuedAt = issued ? DateTime.UtcNow : null;
+    }
+
     public decimal RefundableAmount => Status == PaymentStatus.Succeeded && RefundStatus != RefundStatus.Refunded ? Amount : 0;
 
     public void MarkRefunded(decimal amount)
@@ -203,5 +216,7 @@ public interface IPaymentRepository
     Task<IReadOnlyList<Payment>> ListPendingBankTransfersOlderThanAsync(DateTime createdBefore, int maxCount, CancellationToken ct = default);
     /// <summary>Onay bekleyen tüm havale / EFT'ler (yönetim paneli).</summary>
     Task<IReadOnlyList<Payment>> ListPendingBankTransfersAsync(CancellationToken ct = default);
+    /// <summary>Verilen ödemeler (güncellenmek üzere izlenir).</summary>
+    Task<IReadOnlyList<Payment>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
     void Add(Payment payment);
 }

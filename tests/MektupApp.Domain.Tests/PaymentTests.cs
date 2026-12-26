@@ -19,6 +19,27 @@ public class PaymentTests
         Payment.Start(l.Id, l.CustomerId, "PayTR", PaymentMethod.Card, amount, 0, 0, 29, null, 0);
 
     [Fact]
+    public void Invoice_flag_is_only_for_succeeded_payments_and_records_time()
+    {
+        var p = Start(Draft());
+        Assert.Throws<DomainException>(() => p.SetInvoiceIssued(true));
+
+        p.Succeed(290, isTest: false);
+        Assert.False(p.InvoiceIssued);
+        p.SetInvoiceIssued(true);
+        Assert.True(p.InvoiceIssued);
+        Assert.NotNull(p.InvoiceIssuedAt);
+
+        p.SetInvoiceIssued(false);
+        Assert.False(p.InvoiceIssued);
+        Assert.Null(p.InvoiceIssuedAt);
+
+        var failed = Start(Draft());
+        failed.Fail("Red");
+        Assert.Throws<DomainException>(() => failed.SetInvoiceIssued(true));
+    }
+
+    [Fact]
     public void Merchant_oid_is_alphanumeric_and_unique()
     {
         var l = Draft();

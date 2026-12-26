@@ -1,0 +1,116 @@
+@using MektupApp.Application.Admin
+@model MektupApp.Web.Areas.Admin.Controllers.ReportsViewModel
+@* Teslim edilen siparişler raporu: gelir – gider özeti ve teslim tarihine göre sipariş listesi. *@
+@{
+    var vm = Model;
+    var report = Model.Orders;
+    // Money negatif tutar kabul etmez; zarar eksi işaretiyle gösterilir.
+    string Tl(decimal v) => (v < 0 ? "−" : "") + new Money(Math.Abs(v));
+    string DayValue(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+<p class="small text-muted">
+    @report.From.ToString("dd.MM.yyyy") – @report.To.ToString("dd.MM.yyyy") arasında teslim edilen @report.Rows.Count sipariş.
+    Net tutar, indirimler düşülmüş KDV hariç tutardır.
+</p>
+
+<div class="admin-card p-3 mb-3" id="kar-ozeti">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h2 class="h6 mb-0">💹 Gelir – gider özeti</h2>
+        <a class="small no-print" asp-controller="Expenses" asp-action="Index" asp-route-from="@DayValue(report.From)" asp-route-to="@DayValue(report.To)">Giderleri gör →</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-1">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th class="text-end">KDV hariç</th>
+                    <th class="text-end">KDV</th>
+                    <th class="text-end">KDV dahil</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Gelir <span class="text-muted small">(teslim edilen siparişler)</span></td>
+                    <td class="text-end text-nowrap">@(new Money(vm.Revenue.Net))</td>
+                    <td class="text-end text-nowrap">@(new Money(vm.Revenue.Vat))</td>
+                    <td class="text-end text-nowrap">@(new Money(vm.Revenue.Gross))</td>
+                </tr>
+                <tr>
+                    <td>Gider <span class="text-muted small">(bu tarihlerde girilen)</span></td>
+                    <td class="text-end text-nowrap">− @(new Money(vm.Expenses.Net))</td>
+                    <td class="text-end text-nowrap">− @(new Money(vm.Expenses.Vat))</td>
+                    <td class="text-end text-nowrap">− @(new Money(vm.Expenses.Gross))</td>
+                </tr>
+                <tr class="fw-bold border-top border-2">
+                    <td>@(vm.Profit.Net < 0 ? "Zarar" : "Kâr")</td>
+                    <td class="text-end text-nowrap @(vm.Profit.Net < 0 ? "text-danger" : "text-success")">@Tl(vm.Profit.Net)</td>
+                    <td class="text-end text-nowrap">@Tl(vm.Profit.Vat)</td>
+                    <td class="text-end text-nowrap @(vm.Profit.Gross < 0 ? "text-danger" : "text-success")">@Tl(vm.Profit.Gross)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="small text-muted">
+        Kâr, KDV hariç tutarlar üzerinden okunmalıdır. KDV satırı, tahsil edilen KDV ile giderlerde ödenen KDV arasındaki farktır (yaklaşık; kesin hesap için muhasebecinize danışın).
+        Test modunda alınan ödemeler gelire katılmaz; puanla ödenen kısım gelire dahildir.
+    </div>
+</div>
+
+<div class="admin-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-admin table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Sipariş No</th>
+                    <th>Teslim tarihi</th>
+                    <th>Gönderen</th>
+                    <th>Alıcı</th>
+                    <th>Ödeme</th>
+                    <th class="text-end">Net tutar</th>
+                    <th class="text-end">KDV</th>
+                    <th class="text-end">Toplam (KDV dahil)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in report.Rows)
+                {
+                    <tr>
+                        <td class="font-monospace small text-nowrap">
+                            <a asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id" class="text-reset">#@o.OrderNo</a>
+                            @if (o.IsTest) { <span class="badge bg-warning text-dark" title="Ödeme test modunda alındı; gerçek tahsilat değildir.">Test</span> }
+                        </td>
+                        <td class="small text-nowrap">@o.DeliveredAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@o.SenderName</td>
+                        <td>@o.RecipientName</td>
+                        <td class="small">@(o.PaymentMethod?.DisplayName() ?? "-")</td>
+                        <td class="text-end text-nowrap">@(new Money(o.Net))</td>
+                        <td class="text-end text-nowrap">@(new Money(o.VatAmount))@if (o.VatRate > 0) { <span class="text-muted small"> (%@((o.VatRate * 100).ToString("0.##")))</span> }</td>
+                        <td class="text-end text-nowrap">
+                            @(new Money(o.Total))
+                            @if (o.PointsDiscount > 0) { <div class="text-muted small">@(new Money(o.PointsDiscount)) puanla</div> }
+                        </td>
+                    </tr>
+                }
+                @if (report.Rows.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Bu tarih aralığında teslim edilen sipariş yok.</td></tr>
+                }
+            </tbody>
+            @if (report.Rows.Count > 0)
+            {
+                <tfoot>
+                    <tr class="fw-bold border-top border-2">
+                        <td colspan="5">Toplam (@report.Rows.Count sipariş)</td>
+                        <td class="text-end text-nowrap">@(new Money(report.NetTotal))</td>
+                        <td class="text-end text-nowrap">@(new Money(report.VatTotal))</td>
+                        <td class="text-end text-nowrap">
+                            @(new Money(report.GrandTotal))
+                            @if (report.PointsTotal > 0) { <div class="text-muted small fw-normal">@(new Money(report.PointsTotal)) puanla</div> }
+                        </td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+</div>

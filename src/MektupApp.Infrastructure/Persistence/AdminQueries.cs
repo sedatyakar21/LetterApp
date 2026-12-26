@@ -229,6 +229,31 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
         return new DeliveredOrdersReportDto(from, to, rows);
     }
 
+    public async Task<PaymentsReportDto> GetPaymentsAsync(DateOnly from, DateOnly to, bool? invoiceIssued, CancellationToken ct = default)
+    {
+        var startUtc = ToUtc(from.ToDateTime(TimeOnly.MinValue));
+        var endUtc = ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
+        // Başarılı her ödeme bir satırdır (puanla ödenenler de); ödeme tarihi denemenin tamamlandığı an.
+        var payments = db.Set<Payment>().AsNoTracking()
+            .Where(p => p.Status == PaymentStatus.Succeeded && p.CompletedAt >= startUtc && p.CompletedAt < endUtc);
+        if (invoiceIssued is { } issued) payments = payments.Where(p => p.InvoiceIssued == issued);
+
+        var rows = await (
+            from p in payments
+            join l in db.Letters.AsNoTracking().IgnoreAutoIncludes() on p.LetterId equals l.Id
+            join c in db.Customers.AsNoTracking() on p.CustomerId equals c.Id into customers
+            from c in customers.DefaultIfEmpty()
+            orderby p.CompletedAt descending
+            select new PaymentReportRowDto(
+                p.Id, l.Id, l.OrderNo, p.CompletedAt!.Value, p.CustomerId, c == null ? l.SenderName : c.FullName,
+                p.Method, p.Provider, p.Amount, p.PointsDiscount, p.VatAmount, p.VatRate, p.IsTest,
+                p.RefundStatus == RefundStatus.Refunded, p.FailureReason != null,
+                p.InvoiceIssued))
+            .ToListAsync(ct);
+        return new PaymentsReportDto(from, to, invoiceIssued, rows);
+    }
+
     // ---------- Yardımcılar ----------
 
     private IQueryable<AdminLetterRowDto> ToRows(IQueryable<Letter> query) =>

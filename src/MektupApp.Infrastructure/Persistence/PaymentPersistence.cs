@@ -134,5 +134,8 @@ internal sealed class PaymentRepository(AppDbContext db) : IPaymentRepository
             .OrderBy(p => p.CreatedAt)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Payment>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
+        ids.Count == 0 ? [] : await db.Set<Payment>().Where(p => ids.Contains(p.Id)).ToListAsync(ct);
+
     public void Add(Payment payment) => db.Set<Payment>().Add(payment);
 }

@@ -141,6 +141,45 @@ public sealed record DeliveredOrdersReportDto(DateOnly From, DateOnly To, IReadO
     public decimal PointsTotal => Rows.Sum(r => r.PointsDiscount);
 }
 
+/// <summary>Ödemeler raporunun bir satırı: tamamlanmış (başarılı) bir ödeme.</summary>
+/// <param name="Collected">Tahsil edilen tutar (puanla ödenen kısım hariç).</param>
+/// <param name="NotApplied">Ödeme mektuba işlenmedi (deneme kapandıktan sonra geldi; iade edilmeli). Başarılı ödemede hata nedeni yalnızca bu durumda dolu.</param>
+public sealed record PaymentReportRowDto(
+    Guid Id,
+    Guid LetterId,
+    string OrderNo,
+    DateTime PaidAt,
+    Guid CustomerId,
+    string PayerName,
+    PaymentMethod Method,
+    string Provider,
+    decimal Collected,
+    decimal PointsDiscount,
+    decimal VatAmount,
+    decimal VatRate,
+    bool IsTest,
+    bool Refunded,
+    bool NotApplied,
+    bool InvoiceIssued)
+{
+    /// <summary>KDV dahil tutar (puan indirimi düşülmeden önce; puanla ödenen kısım da faturaya girer).</summary>
+    public decimal Total => Collected + PointsDiscount;
+    public decimal Net => Total - VatAmount;
+    /// <summary>Toplamlara katılır: gerçek, iade edilmemiş ve mektuba işlenmiş ödeme.</summary>
+    public bool Counts => !IsTest && !Refunded && !NotApplied;
+}
+
+/// <summary>Fatura filtresi: null tümü, true kesilenler, false kesilmeyenler.</summary>
+public sealed record PaymentsReportDto(DateOnly From, DateOnly To, bool? InvoiceIssued, IReadOnlyList<PaymentReportRowDto> Rows)
+{
+    private IEnumerable<PaymentReportRowDto> Counted => Rows.Where(r => r.Counts);
+    public decimal NetTotal => Counted.Sum(r => r.Net);
+    public decimal VatTotal => Counted.Sum(r => r.VatAmount);
+    public decimal GrandTotal => Counted.Sum(r => r.Total);
+    public int CountedCount => Counted.Count();
+    public int InvoicedCount => Rows.Count(r => r.InvoiceIssued);
+}
+
 public interface IAdminQueries
 {
     Task<DashboardDto> GetDashboardAsync(CancellationToken ct = default);
@@ -154,4 +193,6 @@ public interface IAdminQueries
     Task<CustomerRowDto?> GetCustomerAsync(Guid id, CancellationToken ct = default);
     /// <summary>Verilen günler arasında (ikisi de dahil, Türkiye saatiyle) teslim edilen siparişler; en yeni teslim önce.</summary>
     Task<DeliveredOrdersReportDto> GetDeliveredOrdersAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+    /// <summary>Verilen günler arasında (Türkiye saatiyle) tamamlanan başarılı ödemeler; en yeni önce.</summary>
+    Task<PaymentsReportDto> GetPaymentsAsync(DateOnly from, DateOnly to, bool? invoiceIssued, CancellationToken ct = default);
 }

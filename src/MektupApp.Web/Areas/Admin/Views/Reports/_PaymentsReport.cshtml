@@ -1,0 +1,164 @@
+@using MektupApp.Application.Admin
+@using MektupApp.Application.Payments
+@using MektupApp.Domain.Payments
+@model PaymentsReportDto
+@*
+    Ödemeleri göster: tarih aralığında tamamlanan başarılı ödemeler (puanla ödenenler dahil).
+    "Fatura kesildi" satırdaki anahtarla tek tek (sayfa yenilenmeden) ya da seçilenlere toplu işaretlenir.
+*@
+@{
+    var report = Model;
+    string MethodName(PaymentReportRowDto r) => r.Provider switch
+    {
+        PaymentService.PointsOnlyProvider => "Puan",
+        BankTransferSettings.ProviderName => "Havale / EFT",
+        _ => r.Method.DisplayName()
+    };
+    var filterText = report.InvoiceIssued switch { true => " (fatura kesilenler)", false => " (fatura kesilmeyenler)", _ => "" };
+}
+
+<p class="small text-muted">
+    @report.From.ToString("dd.MM.yyyy") – @report.To.ToString("dd.MM.yyyy") arasında alınan @report.Rows.Count ödeme@(filterText).
+    Net tutar KDV hariç, toplam tutar KDV dahildir; puanla ödenen kısım tutara dahildir.
+</p>
+
+<form asp-action="SetInvoice" method="post" id="invoiceForm">
+    <div class="admin-card overflow-hidden">
+        @if (report.Rows.Count > 0)
+        {
+            <div class="d-flex flex-wrap align-items-center gap-2 p-2 border-bottom no-print">
+                <span class="small text-muted">Seçilenleri:</span>
+                <button type="submit" name="issued" value="true" class="btn btn-sm btn-success" data-bulk>🧾 Fatura kesildi</button>
+                <button type="submit" name="issued" value="false" class="btn btn-sm btn-outline-secondary" data-bulk>Fatura kesilmedi</button>
+                <span class="small text-muted" id="selectedCount"></span>
+                <span class="small text-muted ms-auto" id="invoicedCount" data-total="@report.Rows.Count">
+                    Fatura kesilen: <strong>@report.InvoicedCount</strong> / @report.Rows.Count
+                </span>
+            </div>
+        }
+        <div class="table-responsive">
+            <table class="table table-admin table-hover mb-0" id="paymentsTable">
+                <thead>
+                    <tr>
+                        <th style="width:1%" class="no-print"><input type="checkbox" class="form-check-input" id="selectAll" aria-label="Tümünü seç" /></th>
+                        <th>Sipariş No</th>
+                        <th>Ödeme tarihi</th>
+                        <th>Ödemeyi yapan</th>
+                        <th>Ödeme türü</th>
+                        <th class="text-end">Net tutar</th>
+                        <th class="text-end">KDV</th>
+                        <th class="text-end">Toplam tutar</th>
+                        <th class="text-center">Fatura kesildi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in report.Rows)
+                    {
+                        <tr class="@(p.Counts ? "" : "text-muted")">
+                            <td class="no-print"><input type="checkbox" class="form-check-input row-check" name="ids" value="@p.Id" aria-label="Seç: #@p.OrderNo" /></td>
+                            <td class="font-monospace small text-nowrap">
+                                <a asp-controller="Orders" asp-action="Details" asp-route-id="@p.LetterId" class="text-reset">#@p.OrderNo</a>
+                                @if (p.IsTest) { <span class="badge bg-warning text-dark" title="Ödeme test modunda alındı; gerçek tahsilat değildir.">Test</span> }
+                                @if (p.Refunded) { <span class="badge bg-secondary" title="Ödeme iade edildi; toplamlara katılmaz.">İade</span> }
+                                @if (p.NotApplied) { <span class="badge bg-danger" title="Ödeme deneme kapandıktan sonra geldi; siparişe işlenmedi ve iade edilmeli. Toplamlara katılmaz.">İşlenmedi</span> }
+                            </td>
+                            <td class="small text-nowrap">@p.PaidAt.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</td>
+                            <td><a asp-controller="Customers" asp-action="Details" asp-route-id="@p.CustomerId" class="text-reset">@p.PayerName</a></td>
+                            <td class="small">@MethodName(p)</td>
+                            <td class="text-end text-nowrap">@(new Money(p.Net))</td>
+                            <td class="text-end text-nowrap">@(new Money(p.VatAmount))@if (p.VatRate > 0) { <span class="text-muted small"> (%@((p.VatRate * 100).ToString("0.##")))</span> }</td>
+                            <td class="text-end text-nowrap">
+                                @(new Money(p.Total))
+                                @if (p.PointsDiscount > 0) { <div class="text-muted small">@(new Money(p.PointsDiscount)) puanla</div> }
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-block m-0" title="Fatura kesildi">
+                                    <input class="form-check-input invoice-toggle" type="checkbox" role="switch" data-id="@p.Id"
+                                           aria-label="Fatura kesildi: #@p.OrderNo" @(p.InvoiceIssued ? "checked" : "") />
+                                </div>
+                                <span class="visually-hidden invoice-text">@(p.InvoiceIssued ? "Evet" : "Hayır")</span>
+                            </td>
+                        </tr>
+                    }
+                    @if (report.Rows.Count == 0)
+                    {
+                        <tr><td colspan="9" class="text-center text-muted py-4">Bu tarih aralığında ödeme yok.</td></tr>
+                    }
+                </tbody>
+                @if (report.Rows.Count > 0)
+                {
+                    <tfoot>
+                        <tr class="fw-bold border-top border-2">
+                            <td class="no-print"></td>
+                            <td colspan="4">
+                                Toplam (@report.CountedCount ödeme)
+                                @if (report.CountedCount < report.Rows.Count)
+                                {
+                                    <div class="small fw-normal text-muted">Test, iade edilen ve işlenmeyen ödemeler toplama katılmaz.</div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">@(new Money(report.NetTotal))</td>
+                            <td class="text-end text-nowrap">@(new Money(report.VatTotal))</td>
+                            <td class="text-end text-nowrap">@(new Money(report.GrandTotal))</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    </div>
+</form>
+
+<script>
+    (() => {
+        const form = document.getElementById("invoiceForm");
+        if (!form) return;
+        const checks = () => [...form.querySelectorAll(".row-check")];
+        const selected = () => checks().filter(c => c.checked);
+        const countLabel = document.getElementById("selectedCount");
+        const updateCount = () => { if (countLabel) countLabel.textContent = selected().length ? `${selected().length} seçili` : ""; };
+        const invoicedLabel = document.getElementById("invoicedCount");
+        const updateInvoiced = () => {
+            if (!invoicedLabel) return;
+            const n = form.querySelectorAll(".invoice-toggle:checked").length;
+            invoicedLabel.querySelector("strong").textContent = n;
+        };
+
+        document.getElementById("selectAll")?.addEventListener("change", e => {
+            checks().forEach(c => c.checked = e.target.checked);
+            updateCount();
+        });
+        checks().forEach(c => c.addEventListener("change", updateCount));
+
+        // Toplu işlem: en az bir seçim ve onay.
+        form.querySelectorAll("[data-bulk]").forEach(b => b.addEventListener("click", e => {
+            const n = selected().length;
+            if (n === 0) { e.preventDefault(); alert("Lütfen en az bir ödeme seçin."); return; }
+            const text = b.value === "true" ? "fatura kesildi" : "fatura kesilmedi";
+            if (!confirm(`${n} ödeme "${text}" olarak işaretlenecek. Devam edilsin mi?`)) e.preventDefault();
+        }));
+
+        // Satırdaki anahtar: sayfa yenilenmeden tek kayıt güncellenir; hata olursa eski haline döner.
+        const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+        form.querySelectorAll(".invoice-toggle").forEach(t => t.addEventListener("change", async () => {
+            const issued = t.checked;
+            t.disabled = true;
+            const body = new FormData();
+            body.append("ids", t.dataset.id);
+            body.append("issued", issued);
+            body.append("__RequestVerificationToken", token);
+            try {
+                const res = await fetch(form.action, { method: "POST", body, headers: { "X-Requested-With": "fetch" } });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) throw new Error(data.error || "Kaydedilemedi.");
+                t.closest("td").querySelector(".invoice-text").textContent = issued ? "Evet" : "Hayır";
+            } catch (err) {
+                t.checked = !issued;
+                alert(err.message || "Kaydedilemedi. Lütfen tekrar deneyin.");
+            } finally {
+                t.disabled = false;
+                updateInvoiced();
+            }
+        }));
+    })();
+</script>
