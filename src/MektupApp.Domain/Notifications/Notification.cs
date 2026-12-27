@@ -36,7 +36,9 @@ public enum NotificationType
     /// <summary>Müşteriye: havale siparişi oluştu; IBAN, tutar, açıklamaya yazılacak sipariş no ve son gün (SMS yok).</summary>
     [Display(Name = "Havale bilgileri")] BankTransferInstructions = 4096,
     /// <summary>Yöneticiye: kayıt formunu dolduran kişi 2 dakika içinde onay kodunu girmedi (kişi başına bir e-posta).</summary>
-    [Display(Name = "Onaylanmamış üyelik")] AdminUnconfirmedRegistration = 8192
+    [Display(Name = "Onaylanmamış üyelik")] AdminUnconfirmedRegistration = 8192,
+    /// <summary>Yöneticiye: ertesi gün doğum günü olan üyeler (günde bir e-posta, doğum günü olan yoksa gönderilmez).</summary>
+    [Display(Name = "Yarın doğum günü olan üyeler")] AdminBirthdayReminder = 16384
 }
 
 public enum NotificationStatus
@@ -173,12 +175,16 @@ public sealed class NotificationSettings : AggregateRoot
     public const NotificationType NoSmsTypes = PushOnlyTypes | NotificationType.BankTransferInstructions;
 
     public const NotificationType AdminTypeMask =
-        NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedRegistration;
+        NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedRegistration |
+        NotificationType.AdminBirthdayReminder;
     public const string DefaultAdminEmails = "info@bimektubum.com";
     public const int MaxAdminEmails = 5;
 
     /// <summary>Kayıt formundan bu kadar süre sonra hâlâ onay kodu girilmemişse yöneticiye e-posta gider.</summary>
     public static readonly TimeSpan UnconfirmedAlertDelay = TimeSpan.FromMinutes(2);
+
+    /// <summary>Doğum günü hatırlatmasının varsayılan saati (Türkiye saatiyle).</summary>
+    public const int DefaultBirthdayReminderHour = 9;
 
     private NotificationSettings() { } // EF Core
 
@@ -190,13 +196,16 @@ public sealed class NotificationSettings : AggregateRoot
     public string? AdminEmails { get; private set; }
     /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş / onaylanmamış üyelik).</summary>
     public NotificationType AdminTypes { get; private set; }
+    /// <summary>Doğum günü hatırlatması her gün bu saatten (0–23, Türkiye saatiyle) sonra, ertesi günün doğum günleri için gönderilir.</summary>
+    public int BirthdayReminderHour { get; private set; } = DefaultBirthdayReminderHour;
     public DateTime UpdatedAt { get; private set; }
 
     public static NotificationSettings CreateDefault() =>
         new()
         {
             Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail, PushTypes = DefaultPush,
-            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask, UpdatedAt = DateTime.UtcNow
+            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask, BirthdayReminderHour = DefaultBirthdayReminderHour,
+            UpdatedAt = DateTime.UtcNow
         };
 
     public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
@@ -213,12 +222,15 @@ public sealed class NotificationSettings : AggregateRoot
     public IReadOnlyList<string> AdminRecipients(NotificationType type) =>
         type != NotificationType.None && AdminTypes.HasFlag(type) ? ParseEmails(AdminEmails) : [];
 
-    public void UpdateAdmin(string? emails, NotificationType types)
+    /// <param name="birthdayHour">null: doğum günü hatırlatma saati değişmez.</param>
+    public void UpdateAdmin(string? emails, NotificationType types, int? birthdayHour = null)
     {
         var list = ParseEmails(emails);
         if (list.Count > MaxAdminEmails) throw new DomainException($"En fazla {MaxAdminEmails} yönetici e-posta adresi girilebilir.");
+        if (birthdayHour is < 0 or > 23) throw new DomainException("Doğum günü hatırlatma saati 00 ile 23 arasında olmalı.");
         AdminEmails = list.Count == 0 ? null : string.Join(", ", list);
         AdminTypes = types & AdminTypeMask;
+        BirthdayReminderHour = birthdayHour ?? BirthdayReminderHour;
         UpdatedAt = DateTime.UtcNow;
     }
 

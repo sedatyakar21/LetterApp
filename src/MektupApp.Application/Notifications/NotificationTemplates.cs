@@ -152,6 +152,24 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
             $"{Site}/yonetim/customers/details/{customerId}",
             footer: AdminFooter);
 
+    /// <summary>Ertesi gün doğum günü olan üyeler (tek e-postada liste).</summary>
+    public NotificationContent AdminBirthdayReminder(DateOnly birthday, IReadOnlyList<BirthdayCustomer> people) =>
+        Email(NotificationType.AdminBirthdayReminder, EmailTemplateKey.AdminBirthdayReminder,
+            new()
+            {
+                ["Tarih"] = birthday.ToString("dd.MM.yyyy dddd", Tr),
+                ["Sayi"] = people.Count.ToString(Tr),
+                ["Liste"] = string.Join("\n", people.Select(p => "• " + string.Join(" – ", new[]
+                {
+                    p.FullName,
+                    p.AgeOn(birthday) is { } age ? $"{age} yaşına giriyor" : null,
+                    p.Phone.Length > 0 ? FormatPhone(p.Phone) : null,
+                    p.Email
+                }.Where(s => !string.IsNullOrEmpty(s)))))
+            },
+            $"{Site}/yonetim/customers",
+            footer: AdminFooter);
+
     /// <summary>Yönetim panelinden "test bildirimi gönder" için.</summary>
     public NotificationContent Test() => Email(NotificationType.None, EmailTemplateKey.Test, [], Site,
         sms: $"{Brand} test SMS'i. Bu mesajı aldıysanız SMS ayarlarınız çalışıyor.")

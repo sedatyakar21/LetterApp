@@ -23,7 +23,8 @@ public enum EmailTemplateKey
     Test = 16,
     // 17: kaldırılan günlük onaysız üyelik raporu (değer tekrar kullanılmasın).
     BankTransferInstructions = 18,
-    AdminUnconfirmedRegistration = 19
+    AdminUnconfirmedRegistration = 19,
+    AdminBirthdayReminder = 20
 }
 
 /// <summary>

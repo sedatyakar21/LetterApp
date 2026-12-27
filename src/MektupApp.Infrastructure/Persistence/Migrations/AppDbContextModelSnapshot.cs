@@ -1848,6 +1848,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<int>("AdminTypes")
                         .HasColumnType("int");
 
+                    b.Property<int>("BirthdayReminderHour")
+                        .HasColumnType("int");
+
                     b.Property<int>("EmailTypes")
                         .HasColumnType("int");
 

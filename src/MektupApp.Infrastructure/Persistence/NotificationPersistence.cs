@@ -41,6 +41,8 @@ internal sealed class NotificationSettingsConfiguration : IEntityTypeConfigurati
         // Var olan kayıtta da yönetici bildirimleri açık başlar (AdminNotifications migration'ı doldurur).
         b.Property(s => s.AdminTypes).HasConversion<int>();
         b.Property(s => s.AdminEmails).HasMaxLength(500);
+        // Var olan kayıtta 09:00 ile başlar (AdminBirthdayReminder migration'ı).
+        b.Property(s => s.BirthdayReminderHour);
     }
 }
 
@@ -76,6 +78,25 @@ internal sealed class NotificationRepository(AppDbContext db) : INotificationRep
     public void Add(Notification notification) => Set.Add(notification);
 
     public void AddSettings(NotificationSettings settings) => db.Set<NotificationSettings>().Add(settings);
+}
+
+internal sealed class BirthdayReminderStore(AppDbContext db) : MektupApp.Application.Notifications.IBirthdayReminderStore
+{
+    public async Task<IReadOnlyList<MektupApp.Application.Notifications.BirthdayCustomer>> ListByBirthdayAsync(
+        int month, int day, bool includeLeapDay, CancellationToken ct = default)
+    {
+        var rows = await db.Customers.AsNoTracking()
+            .Where(c => c.BirthDate != null && c.DeletedAt == null && c.IsActive && c.EmailConfirmedAt != null
+                && c.BirthDate.Value.Month == month
+                && (c.BirthDate.Value.Day == day || (includeLeapDay && c.BirthDate.Value.Day == 29)))
+            .OrderBy(c => c.FullName)
+            .ToListAsync(ct);
+        return rows.Select(c => new MektupApp.Application.Notifications.BirthdayCustomer(
+            c.Id, c.FullName, c.Email.Value, c.Phone.Value, c.BirthDate!.Value)).ToList();
+    }
+
+    public Task<bool> ReminderQueuedSinceAsync(DateTime sinceUtc, CancellationToken ct = default) =>
+        db.Set<Notification>().AnyAsync(n => n.Type == NotificationType.AdminBirthdayReminder && n.CreatedAt >= sinceUtc, ct);
 }
 
 internal sealed class PushDeviceConfiguration : IEntityTypeConfiguration<PushDevice>

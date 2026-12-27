@@ -199,6 +199,17 @@ public static class EmailTemplateCatalog
                 "üye sayfasından üyeliği onaylayabilirsiniz.",
                 "Üyeyi Görüntüle")),
 
+        new(EmailTemplateKey.AdminBirthdayReminder, AdminGroup, "Yarın doğum günü olan üyeler",
+            "Her sabah, ertesi gün doğum günü olan üyeler için yöneticilere (doğum günü olan yoksa gönderilmez).",
+            [new("Tarih", "Doğum günü (yarın)", "28.12.2026 Pazartesi"), new("Sayi", "Doğum günü olan üye sayısı", "2"),
+             new("Liste", "Üyeler: ad soyad, yaş, telefon, e-posta (her biri ayrı satırda)",
+                 "• Ayşe Demir – 30 yaşına giriyor – 0555 123 45 67 – ayse@example.com\n• Mehmet Kaya – 0532 765 43 21 – mehmet@example.com")],
+            new("Yarın doğum günü: {Sayi} üye ({Tarih})", "Yarın doğum günü olan üyeler 🎂",
+                "**{Tarih}** tarihinde doğum günü olan **{Sayi}** üye var:\n\n" +
+                "{Liste}\n\n" +
+                "Kutlama mesajı ya da doğum günü kampanyası için hatırlatmadır.",
+                "Müşterileri Görüntüle")),
+
         new(EmailTemplateKey.Test, AdminGroup, "Test e-postası",
             "Yönetim → Bildirimler'deki \"test gönder\" ile.",
             [],

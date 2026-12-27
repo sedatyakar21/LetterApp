@@ -131,6 +131,8 @@ public static class DependencyInjection
 
         services.AddHostedService<Notifications.NotificationSenderService>();
         services.AddHostedService<Notifications.UnconfirmedRegistrationAlertService>();
+        services.AddScoped<MektupApp.Application.Notifications.IBirthdayReminderStore, BirthdayReminderStore>();
+        services.AddHostedService<Notifications.BirthdayReminderService>();
     }
 
     /// <summary>

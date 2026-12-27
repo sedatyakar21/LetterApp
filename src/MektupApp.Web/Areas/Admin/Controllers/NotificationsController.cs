@@ -185,11 +185,12 @@ public class NotificationsController(NotificationAdminService notifications, Pas
     /// <param name="emails">Virgülle ayrılmış yönetici adresleri.</param>
     /// <param name="types">İşaretli yönetici olayları (yeni üyelik / yeni sipariş / onaylanmamış üyelik).</param>
     [HttpPost]
-    public async Task<IActionResult> AdminSettings(string? emails, int[]? types, CancellationToken ct)
+    /// <param name="birthdayHour">Doğum günü hatırlatma saati (0–23).</param>
+    public async Task<IActionResult> AdminSettings(string? emails, int[]? types, int? birthdayHour, CancellationToken ct)
     {
         var flags = (types ?? []).Select(v => (NotificationType)v).Where(t => NotificationSettings.AdminTypeMask.HasFlag(t) && t != NotificationType.None)
             .Aggregate(NotificationType.None, (a, t) => a | t);
-        await notifications.UpdateAdminSettingsAsync(emails, flags, ct);
+        await notifications.UpdateAdminSettingsAsync(emails, flags, ct, birthdayHour);
         return BackWith("Yönetici bildirim ayarları kaydedildi.", Url.Action(nameof(Index))! + "#admin-notifications");
     }
 

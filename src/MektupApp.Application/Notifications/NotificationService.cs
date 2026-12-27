@@ -28,6 +28,7 @@ public sealed record NotificationSettingsDto(NotificationType SmsTypes, Notifica
 {
     public string? AdminEmails { get; init; }
     public NotificationType AdminTypes { get; init; }
+    public int BirthdayReminderHour { get; init; } = NotificationSettings.DefaultBirthdayReminderHour;
     public NotificationType PushTypes { get; init; }
     public bool PushSimulation { get; init; } = true;
     public string PushProvider { get; init; } = "";
@@ -145,6 +146,7 @@ public sealed class NotificationAdminService(
         {
             AdminEmails = s.AdminEmails,
             AdminTypes = s.AdminTypes,
+            BirthdayReminderHour = s.BirthdayReminderHour,
             PushTypes = s.PushTypes,
             PushSimulation = push.IsSimulation,
             PushProvider = push.ProviderName,
@@ -153,9 +155,11 @@ public sealed class NotificationAdminService(
     }
 
     /// <summary>Yönetici bildirimleri: adresler (virgülle) ve açık olaylar.</summary>
-    public async Task UpdateAdminSettingsAsync(string? emails, NotificationType types, CancellationToken ct = default)
+    /// <param name="birthdayHour">Doğum günü hatırlatma saati (null: değişmez).</param>
+    public async Task UpdateAdminSettingsAsync(string? emails, NotificationType types, CancellationToken ct = default,
+        int? birthdayHour = null)
     {
-        try { (await service.GetSettingsAsync(ct)).UpdateAdmin(emails, types); }
+        try { (await service.GetSettingsAsync(ct)).UpdateAdmin(emails, types, birthdayHour); }
         catch (DomainException ex) { throw new AppException(ex.Message); }
         await unitOfWork.SaveChangesAsync(ct);
     }
