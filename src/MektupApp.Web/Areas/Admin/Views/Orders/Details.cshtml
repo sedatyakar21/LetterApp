@@ -436,13 +436,29 @@
             </div>
         }
 
+        @* Ödeme denemeleri ve durum geçmişi: en güncel kayıt görünür, öncekiler ▶ ile açılır. *@
         @if (Model.Payments.Count > 0)
         {
+            var payments = Model.Payments.OrderByDescending(p => p.CreatedAt).ToList();
             <div class="card admin-card mb-3">
                 <div class="card-header">Ödeme denemeleri</div>
                 <ul class="list-group list-group-flush small">
-                    @foreach (var p in Model.Payments)
-                    {
+                    @foreach (var p in payments.Take(1)) { PaymentRow(p); }
+                </ul>
+                @if (payments.Count > 1)
+                {
+                    <details class="border-top">
+                        <summary class="small text-muted px-3 py-2">Önceki denemeler (@(payments.Count - 1))</summary>
+                        <ul class="list-group list-group-flush small border-top">
+                            @foreach (var p in payments.Skip(1)) { PaymentRow(p); }
+                        </ul>
+                    </details>
+                }
+            </div>
+        }
+        @{
+            void PaymentRow(MektupApp.Application.Payments.PaymentRowDto p)
+            {
                         var badge = p.Status switch
                         {
                             MektupApp.Domain.Payments.PaymentStatus.Succeeded => "bg-success",
@@ -471,26 +487,37 @@
                                 <div class="text-danger fw-semibold">İade başarısız — @p.Provider panelinden elle iade edin: @p.RefundError</div>
                             }
                         </li>
-                    }
-                </ul>
-            </div>
+            }
         }
 
+        @{ var history = l.History.Reverse().ToList(); }
         <div class="card admin-card mb-3">
             <div class="card-header">Durum geçmişi</div>
             <div class="card-body">
-                <ul class="timeline">
-                    @foreach (var h in l.History.Reverse())
-                    {
-                        <li>
-                            <div class="fw-semibold small">@h.Status.DisplayName()</div>
-                            <div class="small">@h.Note</div>
-                            <div class="text-muted small">@h.At.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</div>
-                        </li>
-                    }
+                <ul class="timeline mb-0">
+                    @foreach (var h in history.Take(1)) { HistoryRow(h); }
                 </ul>
+                @if (history.Count > 1)
+                {
+                    <details class="mt-2">
+                        <summary class="small text-muted">Önceki hareketler (@(history.Count - 1))</summary>
+                        <ul class="timeline mb-0 mt-3">
+                            @foreach (var h in history.Skip(1)) { HistoryRow(h); }
+                        </ul>
+                    </details>
+                }
             </div>
         </div>
+        @{
+            void HistoryRow(MektupApp.Application.Letters.StatusChangeDto h)
+            {
+                <li>
+                    <div class="fw-semibold small">@h.Status.DisplayName()</div>
+                    <div class="small">@h.Note</div>
+                    <div class="text-muted small">@h.At.ToTurkeyTime().ToString("dd.MM.yyyy HH:mm")</div>
+                </li>
+            }
+        }
 
         @if (l.CanCancel)
         {
