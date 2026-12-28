@@ -2,12 +2,12 @@
 @using MektupApp.Domain.Customers
 @{
     ViewData["Title"] = "Şifremi Unuttum";
-    var both = Model.EmailEnabled && Model.SmsEnabled;
+    var choose = Model.EnabledCount > 1;
 }
 <div class="container py-4" style="max-width: 440px">
     <h1 class="h3 mb-4">Şifremi Unuttum</h1>
     <div class="card card-body">
-        @if (!Model.EmailEnabled && !Model.SmsEnabled)
+        @if (Model.EnabledCount == 0)
         {
             <p class="mb-2">Şifre sıfırlama şu an kullanılamıyor.</p>
             <p class="small text-muted mb-0">Hesabınız Google'a bağlıysa <a asp-controller="Account" asp-action="Login">giriş sayfasındaki</a> "Google ile devam et" düğmesini kullanabilir ya da destek ekibimize yazabilirsiniz.</p>
@@ -17,27 +17,42 @@
             <form asp-action="Forgot" method="post">
                 <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
                 <p class="small text-muted">
-                    @if (both) { <text>Üyelikte kullandığınız e-posta adresini girin ve yeni şifreyi nasıl belirlemek istediğinizi seçin.</text> }
-                    else if (Model.EmailEnabled) { <text>Üyelikte kullandığınız e-posta adresini girin; size yeni şifre belirleme bağlantısı gönderelim.</text> }
-                    else { <text>Üyelikte kullandığınız e-posta adresini girin; kayıtlı cep telefonunuza doğrulama kodu gönderelim.</text> }
+                    Üyelikte kullandığınız e-posta adresini ya da cep telefonu numaranızı girin;
+                    @if (choose) { <text>ardından yeni şifreyi nasıl belirlemek istediğinizi seçin.</text> }
+                    else if (Model.EmailEnabled) { <text>kayıtlı e-posta adresinize yeni şifre belirleme bağlantısı gönderelim.</text> }
+                    else if (Model.WhatsAppEnabled) { <text>kayıtlı cep telefonunuza WhatsApp'tan doğrulama kodu gönderelim.</text> }
+                    else { <text>kayıtlı cep telefonunuza SMS ile doğrulama kodu gönderelim.</text> }
                 </p>
                 <div class="mb-3">
                     <label asp-for="Email" class="form-label"></label>
-                    <input asp-for="Email" class="form-control" autocomplete="username" autofocus />
+                    <input asp-for="Email" class="form-control" autocomplete="username" placeholder="ornek@mail.com veya 05XX XXX XX XX" autofocus />
                     <span asp-validation-for="Email" class="text-danger small"></span>
                 </div>
-                @if (both)
+                @if (choose)
                 {
                     <fieldset class="mb-3">
                         <legend class="form-label fs-6 mb-1">Nasıl sıfırlamak istersiniz?</legend>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" asp-for="Method" value="@PasswordResetMethod.Email" id="methodEmail" />
-                            <label class="form-check-label" for="methodEmail">✉️ E-postama bağlantı gönder</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" asp-for="Method" value="@PasswordResetMethod.Sms" id="methodSms" />
-                            <label class="form-check-label" for="methodSms">📱 Kayıtlı telefonuma SMS kodu gönder</label>
-                        </div>
+                        @if (Model.EmailEnabled)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" asp-for="Method" value="@PasswordResetMethod.Email" id="methodEmail" />
+                                <label class="form-check-label" for="methodEmail">✉️ E-postama bağlantı gönder</label>
+                            </div>
+                        }
+                        @if (Model.SmsEnabled)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" asp-for="Method" value="@PasswordResetMethod.Sms" id="methodSms" />
+                                <label class="form-check-label" for="methodSms">📱 Kayıtlı telefonuma SMS kodu gönder</label>
+                            </div>
+                        }
+                        @if (Model.WhatsAppEnabled)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" asp-for="Method" value="@PasswordResetMethod.WhatsApp" id="methodWhatsApp" />
+                                <label class="form-check-label" for="methodWhatsApp">💬 Kayıtlı telefonuma WhatsApp'tan kod gönder</label>
+                            </div>
+                        }
                     </fieldset>
                 }
                 else
@@ -45,7 +60,7 @@
                     <input type="hidden" asp-for="Method" />
                 }
                 <button type="submit" class="btn btn-primary w-100">
-                    @(Model.Method == PasswordResetMethod.Sms && !both ? "Kod Gönder" : "Gönder")
+                    @(Model.Method != PasswordResetMethod.Email && !choose ? "Kod Gönder" : "Gönder")
                 </button>
             </form>
         }

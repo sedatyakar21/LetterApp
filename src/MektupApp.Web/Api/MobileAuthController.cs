@@ -39,7 +39,8 @@ public sealed record RefreshRequest(string? RefreshToken);
 /// <summary>Girişte e-posta onaylanmamışsa (409): yeni kod gönderildi, <c>registration.id</c> ile onaylanır.</summary>
 public sealed record EmailNotConfirmedResponse(string Error, string Message, PendingRegistrationResponse Registration);
 
-public sealed record PasswordResetOptionsResponse(bool EmailEnabled, bool SmsEnabled, int CodeLength);
+public sealed record PasswordResetOptionsResponse(bool EmailEnabled, bool SmsEnabled, int CodeLength, bool WhatsAppEnabled);
+/// <param name="Email">Üyelikteki e-posta adresi ya da kayıtlı cep telefonu (alan adı eski sürümler için korunuyor).</param>
 public sealed record PasswordResetRequestBody(string? Email, PasswordResetMethod? Method);
 public sealed record PasswordResetConfirmBody(string? Email, string? Code, string? NewPassword);
 
@@ -116,34 +117,38 @@ public sealed class MobileAuthController(
 
     // ---------------- Şifremi unuttum ----------------
 
-    /// <summary>Hangi sıfırlama yöntemleri açık: { emailEnabled, smsEnabled }.</summary>
+    /// <summary>Hangi sıfırlama yöntemleri açık: { emailEnabled, smsEnabled, whatsAppEnabled }.</summary>
     [HttpGet("password-reset/options")]
     public async Task<IActionResult> PasswordResetOptions(CancellationToken ct)
     {
         var o = await resets.GetOptionsAsync(ct);
-        return Ok(new PasswordResetOptionsResponse(o.EmailEnabled, o.SmsEnabled, PasswordResetService.CodeLength));
+        return Ok(new PasswordResetOptionsResponse(o.EmailEnabled, o.SmsEnabled, PasswordResetService.CodeLength, o.WhatsAppEnabled));
     }
 
     /// <summary>
-    /// Bağlantı (e-posta) veya kod (SMS) gönderir. Adres kayıtlı olmasa da aynı yanıt döner.
-    /// E-posta bağlantısı sitede açılır (/sifre-sifirla); SMS kodu <c>password-reset/confirm</c> ile kullanılır.
+    /// Bağlantı (e-posta) veya kod (SMS / WhatsApp) gönderir. Hesap e-posta adresi ya da cep telefonuyla bulunur;
+    /// kayıtlı olmasa da aynı yanıt döner. E-posta bağlantısı sitede açılır (/sifre-sifirla);
+    /// kod <c>password-reset/confirm</c> ile kullanılır.
     /// </summary>
     [HttpPost("password-reset/request"), EnableRateLimiting(PasswordResetRateLimit.Policy)]
     public async Task<IActionResult> PasswordResetRequest(PasswordResetRequestBody req, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.Email)) throw new AppException("E-posta zorunludur.");
+        if (string.IsNullOrWhiteSpace(req.Email)) throw new AppException("E-posta veya cep telefonu zorunludur.");
         var method = req.Method ?? PasswordResetMethod.Email;
         await resets.RequestAsync(req.Email.Trim(), method, ct);
-        return Ok(new { message = method == PasswordResetMethod.Sms
-            ? "Bu e-posta adresiyle kayıtlı bir hesap varsa, kayıtlı cep telefonuna doğrulama kodu gönderdik."
-            : "Bu e-posta adresiyle kayıtlı bir hesap varsa, şifre sıfırlama bağlantısını gönderdik. Bağlantı 60 dakika geçerlidir." });
+        return Ok(new { message = method switch
+        {
+            PasswordResetMethod.Sms => "Bu bilgilerle kayıtlı bir hesap varsa, kayıtlı cep telefonuna SMS ile doğrulama kodu gönderdik.",
+            PasswordResetMethod.WhatsApp => "Bu bilgilerle kayıtlı bir hesap varsa, kayıtlı cep telefonuna WhatsApp'tan doğrulama kodu gönderdik.",
+            _ => "Bu bilgilerle kayıtlı bir hesap varsa, şifre sıfırlama bağlantısını hesaptaki e-posta adresine gönderdik. Bağlantı 60 dakika geçerlidir."
+        } });
     }
 
-    /// <summary>SMS kodu ile yeni şifre. Başarılıysa üyenin tüm açık oturumları kapanır; uygulama giriş ekranına döner.</summary>
+    /// <summary>SMS / WhatsApp kodu ile yeni şifre. Başarılıysa üyenin tüm açık oturumları kapanır; uygulama giriş ekranına döner.</summary>
     [HttpPost("password-reset/confirm"), EnableRateLimiting(PasswordResetRateLimit.Policy)]
     public async Task<IActionResult> PasswordResetConfirm(PasswordResetConfirmBody req, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.Email)) throw new AppException("E-posta zorunludur.");
+        if (string.IsNullOrWhiteSpace(req.Email)) throw new AppException("E-posta veya cep telefonu zorunludur.");
         await resets.ResetWithCodeAsync(req.Email.Trim(), req.Code, req.NewPassword ?? "", ct);
         return Ok(new { message = "Şifreniz değiştirildi. Yeni şifrenizle giriş yapabilirsiniz." });
     }

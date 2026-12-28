@@ -57,15 +57,24 @@ class Support {
 
 /// Şifremi unuttum: yönetim panelinden açılan yöntemler.
 class PasswordResetOptions {
-  PasswordResetOptions(this.emailEnabled, this.smsEnabled, this.codeLength);
+  PasswordResetOptions(this.emailEnabled, this.smsEnabled, this.codeLength, {this.whatsAppEnabled = false});
   PasswordResetOptions.fromJson(Map<String, dynamic> j)
       : emailEnabled = j['emailEnabled'] as bool? ?? false,
         smsEnabled = j['smsEnabled'] as bool? ?? false,
+        whatsAppEnabled = j['whatsAppEnabled'] as bool? ?? false,
         codeLength = j['codeLength'] as int? ?? 6;
   final bool emailEnabled;
   final bool smsEnabled;
+  final bool whatsAppEnabled;
   final int codeLength;
-  bool get anyEnabled => emailEnabled || smsEnabled;
+  bool get anyEnabled => emailEnabled || smsEnabled || whatsAppEnabled;
+
+  /// Açık yöntemler, gösterim sırasıyla: 'Email', 'Sms', 'WhatsApp'.
+  List<String> get methods => [
+        if (emailEnabled) 'Email',
+        if (smsEnabled) 'Sms',
+        if (whatsAppEnabled) 'WhatsApp',
+      ];
 }
 
 /// Birim ağırlıklar (gram). Tahmini ağırlık sunucudaki LetterWeightPolicy ile aynı hesaplanır.

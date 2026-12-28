@@ -9,18 +9,20 @@ using Microsoft.Extensions.Logging;
 namespace MektupApp.Application.Customers;
 
 /// <summary>Şifremi unuttum ekranında hangi yöntemlerin sunulacağı.</summary>
-public sealed record PasswordResetOptionsDto(bool EmailEnabled, bool SmsEnabled)
+public sealed record PasswordResetOptionsDto(bool EmailEnabled, bool SmsEnabled, bool WhatsAppEnabled = false)
 {
-    public bool AnyEnabled => EmailEnabled || SmsEnabled;
+    public bool AnyEnabled => EmailEnabled || SmsEnabled || WhatsAppEnabled;
+    /// <summary>Kaç yöntem açık (birden fazlaysa ekranda seçim gösterilir).</summary>
+    public int EnabledCount => (EmailEnabled ? 1 : 0) + (SmsEnabled ? 1 : 0) + (WhatsAppEnabled ? 1 : 0);
     /// <summary>Yeni üyelikte onay kodunun gönderildiği yer.</summary>
     public PasswordResetMethod RegistrationCodeMethod { get; init; }
 }
 
 /// <summary>
-/// Şifremi unuttum. Üye e-posta adresini girer ve yöntemi seçer:
+/// Şifremi unuttum. Üye e-posta adresini ya da kayıtlı cep telefonunu girer ve yöntemi seçer:
 /// <list type="bullet">
 /// <item>E-posta: tek kullanımlık, 60 dakika geçerli bir bağlantı gönderilir (/sifre-sifirla?token=...).</item>
-/// <item>SMS: kayıtlı cep telefonuna 10 dakika geçerli, 6 haneli bir kod gönderilir; en çok 5 yanlış deneme.</item>
+/// <item>SMS / WhatsApp: kayıtlı cep telefonuna 10 dakika geçerli, 6 haneli bir kod gönderilir; en çok 5 yanlış deneme.</item>
 /// </list>
 /// Yöntemler yönetim panelinden ayrı ayrı açılıp kapatılır. Gizli değerler veritabanına yalnızca özet olarak yazılır
 /// ve bildirim geçmişine düşmez (doğrudan gönderilir). Şifre değişince üyenin tüm açık oturumları kapanır.
@@ -31,6 +33,7 @@ public sealed class PasswordResetService(
     IPasswordHasher hasher,
     ISmsSender sms,
     IEmailSender email,
+    IWhatsAppSender whatsApp,
     NotificationTemplates templates,
     IUnitOfWork unitOfWork,
     ILogger<PasswordResetService> logger)
@@ -44,7 +47,7 @@ public sealed class PasswordResetService(
     public async Task<PasswordResetOptionsDto> GetOptionsAsync(CancellationToken ct = default)
     {
         var s = await GetSettingsAsync(ct);
-        return new PasswordResetOptionsDto(s.EmailEnabled, s.SmsEnabled) { RegistrationCodeMethod = s.RegistrationCodeMethod };
+        return new PasswordResetOptionsDto(s.EmailEnabled, s.SmsEnabled, s.WhatsAppEnabled) { RegistrationCodeMethod = s.RegistrationCodeMethod };
     }
 
     /// <summary>Yeni üyelikte onay kodu e-postaya mı, SMS ile cep telefonuna mı gitsin.</summary>
@@ -55,9 +58,10 @@ public sealed class PasswordResetService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    public async Task UpdateSettingsAsync(bool emailEnabled, bool smsEnabled, string updatedBy, CancellationToken ct = default)
+    public async Task UpdateSettingsAsync(bool emailEnabled, bool smsEnabled, string updatedBy, CancellationToken ct = default,
+        bool whatsAppEnabled = false)
     {
-        (await GetSettingsAsync(ct)).Update(emailEnabled, smsEnabled, updatedBy);
+        (await GetSettingsAsync(ct)).Update(emailEnabled, smsEnabled, updatedBy, whatsAppEnabled);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -73,9 +77,12 @@ public sealed class PasswordResetService(
     private async Task EnsureEnabledAsync(PasswordResetMethod method, CancellationToken ct)
     {
         if (!(await GetSettingsAsync(ct)).IsEnabled(method))
-            throw new AppException(method == PasswordResetMethod.Sms
-                ? "SMS ile şifre sıfırlama şu an kullanılamıyor."
-                : "E-posta ile şifre sıfırlama şu an kullanılamıyor.");
+            throw new AppException(method switch
+            {
+                PasswordResetMethod.Sms => "SMS ile şifre sıfırlama şu an kullanılamıyor.",
+                PasswordResetMethod.WhatsApp => "WhatsApp ile şifre sıfırlama şu an kullanılamıyor.",
+                _ => "E-posta ile şifre sıfırlama şu an kullanılamıyor."
+            });
     }
 
     // ---------------- talep ----------------
@@ -84,14 +91,14 @@ public sealed class PasswordResetService(
     /// Sıfırlama bağlantısı / kodu gönderir. Adres kayıtlı değilse veya hesap askıdaysa sessizce hiçbir şey yapmaz
     /// (ekranda her durumda aynı mesaj gösterilir).
     /// </summary>
-    public async Task RequestAsync(string emailAddress, PasswordResetMethod method, CancellationToken ct = default)
+    /// <param name="login">Üyelikteki e-posta adresi ya da kayıtlı cep telefonu numarası.</param>
+    public async Task RequestAsync(string login, PasswordResetMethod method, CancellationToken ct = default)
     {
         await EnsureEnabledAsync(method, ct);
-        var parsed = ParseEmail(emailAddress);
 
-        var customer = await customers.GetByEmailAsync(parsed, ct);
         // E-postası onaylanmamış üyelik şifre sıfırlayamaz; giriş ekranında yeni onay kodu alır.
-        if (customer is not { IsActive: true, IsEmailConfirmed: true }) return;
+        var customer = (await FindAccountsAsync(login, ct)).FirstOrDefault(c => c is { IsActive: true, IsEmailConfirmed: true });
+        if (customer is null) return;
 
         var now = DateTime.UtcNow;
         if (await resets.CountSinceAsync(customer.Id, now - PasswordResetRequest.RequestWindow, ct) >= PasswordResetRequest.MaxRequestsPerWindow)
@@ -114,6 +121,10 @@ public sealed class PasswordResetService(
                 var content = templates.PasswordResetEmail(customer.FullName, templates.PasswordResetUrl(secret), lifetime);
                 result = await email.SendAsync(customer.Email.Value, content.EmailSubject, content.EmailText, content.EmailHtml, ct);
             }
+            else if (method == PasswordResetMethod.WhatsApp)
+            {
+                result = await whatsApp.SendCodeAsync(customer.Phone.Value, secret, ct);
+            }
             else
             {
                 result = await sms.SendAsync(customer.Phone.Value, templates.PasswordResetSms(secret, lifetime), ct);
@@ -130,9 +141,12 @@ public sealed class PasswordResetService(
             logger.LogWarning("Şifre sıfırlama gönderilemedi ({Method}, üye {CustomerId}): {Error}", method, customer.Id, result.Error);
             request.Close(DateTime.UtcNow);
             await unitOfWork.SaveChangesAsync(ct);
-            throw new AppException(method == PasswordResetMethod.Sms
-                ? "SMS şu an gönderilemedi. Lütfen biraz sonra tekrar deneyin veya e-posta ile sıfırlayın."
-                : "E-posta şu an gönderilemedi. Lütfen biraz sonra tekrar deneyin.");
+            throw new AppException(method switch
+            {
+                PasswordResetMethod.Sms => "SMS şu an gönderilemedi. Lütfen biraz sonra tekrar deneyin veya başka bir yöntemle sıfırlayın.",
+                PasswordResetMethod.WhatsApp => "Kod WhatsApp'tan gönderilemedi. Numaranız WhatsApp kullanmıyor olabilir; lütfen başka bir yöntemle sıfırlayın.",
+                _ => "E-posta şu an gönderilemedi. Lütfen biraz sonra tekrar deneyin."
+            });
         }
     }
 
@@ -160,22 +174,28 @@ public sealed class PasswordResetService(
         await CompleteAsync(request, newPassword, InvalidLink, ct);
     }
 
-    // ---------------- SMS kodu ----------------
+    // ---------------- SMS / WhatsApp kodu ----------------
 
     /// <returns>Kalan deneme hakkı bilgisiyle birlikte hata fırlatır; başarılıysa şifre değişmiştir.</returns>
-    public async Task ResetWithCodeAsync(string emailAddress, string? code, string newPassword, CancellationToken ct = default)
+    /// <param name="login">Kod istenirken girilen e-posta adresi ya da cep telefonu numarası.</param>
+    public async Task ResetWithCodeAsync(string login, string? code, string newPassword, CancellationToken ct = default)
     {
         ValidatePassword(newPassword);
-        await EnsureEnabledAsync(PasswordResetMethod.Sms, ct);
+        var settings = await GetSettingsAsync(ct);
+        if (!settings.SmsEnabled && !settings.WhatsAppEnabled)
+            throw new AppException("Kod ile şifre sıfırlama şu an kullanılamıyor.");
         var normalized = new string((code ?? "").Where(char.IsDigit).ToArray());
-        if (normalized.Length != CodeLength) throw new AppException($"Lütfen SMS ile gelen {CodeLength} haneli kodu girin.");
+        if (normalized.Length != CodeLength) throw new AppException($"Lütfen size gelen {CodeLength} haneli kodu girin.");
 
-        var customer = await customers.GetByEmailAsync(ParseEmail(emailAddress), ct);
-        if (customer is null) throw new AppException(InvalidCode);
+        var accounts = await FindAccountsAsync(login, ct);
+        if (accounts.Count == 0) throw new AppException(InvalidCode);
 
+        // Numara onaysız eski kayıtlarda da bulunabilir: kodu gönderilmiş olan (en yeni açık talep) seçilir.
         var now = DateTime.UtcNow;
-        var request = (await resets.ListOpenAsync(customer.Id, now, ct))
-            .Where(r => r.Method == PasswordResetMethod.Sms && r.IsUsable(now))
+        var open = new List<PasswordResetRequest>();
+        foreach (var account in accounts) open.AddRange(await resets.ListOpenAsync(account.Id, now, ct));
+        var request = open
+            .Where(r => r.Method != PasswordResetMethod.Email && settings.IsEnabled(r.Method) && r.IsUsable(now))
             .MaxBy(r => r.CreatedAt);
         if (request is null) throw new AppException(InvalidCode);
 
@@ -212,11 +232,28 @@ public sealed class PasswordResetService(
             throw new AppException($"Şifre en az {AccountService.MinPasswordLength} karakter olmalıdır.");
     }
 
-    private static Email ParseEmail(string? value)
+    /// <summary>
+    /// Girişteki gibi: "@" içeriyorsa e-posta, yoksa cep telefonu olarak aranır. Numara onaylı üyeler arasında tekildir;
+    /// onaysız eski kayıtlar da dönebilir, seçimi çağıran yapar.
+    /// </summary>
+    private async Task<IReadOnlyList<Customer>> FindAccountsAsync(string? login, CancellationToken ct)
     {
-        try { return new Email(value ?? ""); }
-        catch (DomainException) { throw new AppException("Geçerli bir e-posta adresi girin."); }
+        var value = (login ?? "").Trim();
+        if (value.Contains('@'))
+        {
+            Email email;
+            try { email = new Email(value); }
+            catch (DomainException) { throw new AppException(InvalidLogin); }
+            return await customers.GetByEmailAsync(email, ct) is { } c ? [c] : [];
+        }
+
+        PhoneNumber phone;
+        try { phone = new PhoneNumber(value); }
+        catch (DomainException) { throw new AppException(InvalidLogin); }
+        return await customers.ListByPhoneAsync(phone, ct);
     }
+
+    private const string InvalidLogin = "Geçerli bir e-posta adresi veya cep telefonu numarası girin.";
 
     /// <summary>Bağlantıdaki anahtar: 32 rastgele bayt, URL'de güvenli Base64.</summary>
     private static string NewToken() =>

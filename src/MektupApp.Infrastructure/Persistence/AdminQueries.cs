@@ -1,4 +1,4 @@
-using MektupApp.Application.Admin;
+﻿using MektupApp.Application.Admin;
 using MektupApp.Domain.Common;
 using MektupApp.Domain.Customers;
 using MektupApp.Domain.Letters;
@@ -130,16 +130,19 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             query = query.Where(l => l.CustomerId == customerId);
         if (!string.IsNullOrWhiteSpace(c.Query))
         {
-            var q = c.Query.Trim();
-            var code = q.ToUpperInvariant().Replace(" ", "");
-            // Sipariş no (#SY548640; eski siparişlerde #04F731B2): başıyla eşleşir.
-            var orderNo = OrderNumber.AsSearchPrefix(q);
-            query = query.Where(l =>
-                l.Recipient.FullName.Contains(q) ||
-                l.SenderName.Contains(q) ||
-                l.Recipient.Address.City.Contains(q) ||
-                l.TrackingCode == code ||
-                (orderNo != null && l.OrderNo.StartsWith(orderNo)));
+            // Büyük/küçük harfe ve Türkçe karakterlere (İ/I/ı/i, ş/s, ç/c...) duyarsız, "içinde geçiyor" araması:
+            // alıcı, gönderen, şehir, takip kodu ve sipariş no (# ve boşluklar yok sayılır).
+            var text = LikePattern(c.Query.Trim());
+            var code = LikePattern(c.Query.Trim().TrimStart('#').Replace(" ", ""));
+            var ids = db.Letters.FromSqlInterpolated($"""
+                SELECT * FROM Letters WHERE
+                    RecipientName COLLATE Latin1_General_100_CI_AI LIKE {text} ESCAPE '\'
+                 OR SenderName COLLATE Latin1_General_100_CI_AI LIKE {text} ESCAPE '\'
+                 OR RecipientCity COLLATE Latin1_General_100_CI_AI LIKE {text} ESCAPE '\'
+                 OR TrackingCode COLLATE Latin1_General_100_CI_AI LIKE {code} ESCAPE '\'
+                 OR OrderNo COLLATE Latin1_General_100_CI_AI LIKE {code} ESCAPE '\'
+                """).Select(l => l.Id);
+            query = query.Where(l => ids.Contains(l.Id));
         }
 
         // Operasyon kuyruklarında en eski ödeme önce (ilk giren ilk çıkar); diğerlerinde en yeni önce.
@@ -165,15 +168,21 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
 
         if (!string.IsNullOrWhiteSpace(c.Query))
         {
+            // Büyük/küçük harfe ve Türkçe karakterlere (İ/I/ı/i, ş/s, ç/c...) duyarsız, "içinde geçiyor" araması: ad soyad, e-posta, referans kodu
+            // ve telefon. Telefon 5XXXXXXXXX biçiminde saklanır; "0555 12" gibi yazılanlar rakamlara indirgenir.
             var q = c.Query.Trim();
-            var code = ReferralCode.Normalize(q);
-            // E-posta ve telefon value object olarak saklandığı için tam eşleşme ile, ad soyad ise içerik ile aranır.
-            if (TryCreate(() => new Email(q)) is { } email)
-                customers = customers.Where(x => x.Email == email);
-            else if (TryCreate(() => new PhoneNumber(q)) is { } phone)
-                customers = customers.Where(x => x.Phone == phone);
-            else
-                customers = customers.Where(x => x.FullName.Contains(q) || x.ReferralCode == code);
+            var text = LikePattern(q);
+            var digits = PhoneDigits(q);
+            // Telefon araması için en az 3 rakam; yoksa hiçbir numarayla eşleşmeyen kalıp.
+            var phone = digits.Length >= 3 ? LikePattern(digits) : "-";
+            var ids = db.Customers.FromSqlInterpolated($"""
+                SELECT * FROM Customers WHERE
+                    FullName COLLATE Latin1_General_100_CI_AI LIKE {text} ESCAPE '\'
+                 OR Email COLLATE Latin1_General_100_CI_AI LIKE {text} ESCAPE '\'
+                 OR ReferralCode COLLATE Latin1_General_100_CI_AI LIKE {text} ESCAPE '\'
+                 OR Phone LIKE {phone} ESCAPE '\'
+                """).Select(x => x.Id);
+            customers = customers.Where(x => ids.Contains(x.Id));
         }
 
         var (p, size) = Normalize(c.Page, c.PageSize);
@@ -315,9 +324,19 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
     private static DateTime ToUtc(DateTime turkeyLocal) =>
         TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(turkeyLocal, DateTimeKind.Unspecified), Turkey);
 
-    private static T? TryCreate<T>(Func<T> factory) where T : class
+    /// <summary>"İçinde geçiyor" için LIKE kalıbı: %, _ ve [ karakterleri aranan metnin parçası sayılır.</summary>
+    internal static string LikePattern(string value) =>
+        "%" + value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_").Replace("[", @"\[") + "%";
+
+    /// <summary>
+    /// Aramadaki telefon rakamları, saklanan biçime (5XXXXXXXXX) göre: "+90 555 12" → "55512", "0555" → "555".
+    /// Rakam dışında harf varsa telefon araması yapılmaz (boş döner).
+    /// </summary>
+    internal static string PhoneDigits(string value)
     {
-        try { return factory(); }
-        catch (DomainException) { return null; }
+        if (value.Any(char.IsLetter)) return "";
+        var digits = new string(value.Where(char.IsAsciiDigit).ToArray());
+        if (digits.StartsWith("90") && digits.Length > 10) digits = digits[2..];
+        return digits.TrimStart('0');
     }
 }

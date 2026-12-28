@@ -4,8 +4,8 @@ using MektupApp.Domain.Common;
 namespace MektupApp.Domain.Customers;
 
 /// <summary>
-/// Şifremi unuttum: sıfırlama bağlantısı e-postayla ya da doğrulama kodu SMS ile gönderilir.
-/// Üyelik onay kodu ayrıca WhatsApp ile de gönderilebilir (şifre sıfırlamada WhatsApp yoktur).
+/// Şifremi unuttum: sıfırlama bağlantısı e-postayla, doğrulama kodu SMS ile ya da WhatsApp'tan gönderilir.
+/// Üyelik onay kodu da aynı üç yoldan biriyle gönderilir.
 /// </summary>
 public enum PasswordResetMethod
 {
@@ -23,6 +23,8 @@ public sealed class PasswordResetSettings : AggregateRoot
 
     public bool EmailEnabled { get; private set; }
     public bool SmsEnabled { get; private set; }
+    /// <summary>Kod WhatsApp'tan (Meta'daki onaylı doğrulama kodu şablonuyla) gönderilir.</summary>
+    public bool WhatsAppEnabled { get; private set; }
     /// <summary>Yeni üyelikte onay kodunun gönderileceği yer: e-posta (varsayılan), SMS ya da WhatsApp.</summary>
     public PasswordResetMethod RegistrationCodeMethod { get; private set; }
     public DateTime UpdatedAt { get; private set; }
@@ -32,19 +34,21 @@ public sealed class PasswordResetSettings : AggregateRoot
     public static PasswordResetSettings CreateDefault() =>
         new() { Id = SingletonId, EmailEnabled = true, SmsEnabled = false, UpdatedAt = DateTime.UtcNow, UpdatedBy = "sistem" };
 
-    public bool AnyEnabled => EmailEnabled || SmsEnabled;
+    public bool AnyEnabled => EmailEnabled || SmsEnabled || WhatsAppEnabled;
 
     public bool IsEnabled(PasswordResetMethod method) => method switch
     {
         PasswordResetMethod.Email => EmailEnabled,
         PasswordResetMethod.Sms => SmsEnabled,
+        PasswordResetMethod.WhatsApp => WhatsAppEnabled,
         _ => false
     };
 
-    public void Update(bool emailEnabled, bool smsEnabled, string updatedBy)
+    public void Update(bool emailEnabled, bool smsEnabled, string updatedBy, bool whatsAppEnabled = false)
     {
         EmailEnabled = emailEnabled;
         SmsEnabled = smsEnabled;
+        WhatsAppEnabled = whatsAppEnabled;
         UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
         UpdatedAt = DateTime.UtcNow;
     }
@@ -60,7 +64,7 @@ public sealed class PasswordResetSettings : AggregateRoot
 
 /// <summary>
 /// Bir şifre sıfırlama talebi. Gönderilen gizli değerin (bağlantıdaki anahtar veya SMS kodu) yalnızca özeti saklanır;
-/// talep kısa sürede geçersizleşir, tek kullanımlıktır ve SMS kodunda yanlış deneme sayısı sınırlıdır.
+/// talep kısa sürede geçersizleşir, tek kullanımlıktır ve kodda (SMS / WhatsApp) yanlış deneme sayısı sınırlıdır.
 /// </summary>
 public sealed class PasswordResetRequest : AggregateRoot
 {

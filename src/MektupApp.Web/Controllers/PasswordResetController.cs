@@ -10,12 +10,13 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace MektupApp.Web.Controllers;
 
 /// <summary>
-/// Şifremi unuttum: e-posta bağlantısı veya SMS kodu ile yeni şifre belirleme.
+/// Şifremi unuttum: e-posta bağlantısı, SMS ya da WhatsApp kodu ile yeni şifre belirleme.
+/// Üye e-posta adresini ya da kayıtlı cep telefonunu yazar.
 /// Yöntemler yönetim panelinden (Bildirimler sayfası) açılıp kapatılır.
 /// </summary>
 public class PasswordResetController(PasswordResetService resets) : Controller
 {
-    private const string SentMessage = "Bu e-posta adresiyle kayıtlı bir hesap varsa";
+    private const string SentMessage = "Bu bilgilerle kayıtlı bir hesap varsa";
 
     [HttpGet("sifremi-unuttum")]
     public async Task<IActionResult> Forgot(string? email, CancellationToken ct) =>
@@ -36,21 +37,23 @@ public class PasswordResetController(PasswordResetService resets) : Controller
             return View(model);
         }
 
-        if (model.Method == PasswordResetMethod.Sms)
+        if (model.Method != PasswordResetMethod.Email)
         {
-            ViewBag.Info = $"{SentMessage}, kayıtlı cep telefonuna {PasswordResetService.CodeLength} haneli bir kod gönderdik. Kod 10 dakika geçerlidir.";
-            return View("Code", new ResetPasswordViewModel { Email = model.Email.Trim() });
+            var channel = model.Method == PasswordResetMethod.WhatsApp ? "WhatsApp'tan" : "SMS ile";
+            ViewBag.Info = $"{SentMessage}, kayıtlı cep telefonuna {channel} {PasswordResetService.CodeLength} haneli bir kod gönderdik. Kod 10 dakika geçerlidir.";
+            return View("Code", new ResetPasswordViewModel { Email = model.Email.Trim(), Method = model.Method });
         }
         ViewBag.Email = model.Email.Trim();
+        ViewBag.IsPhone = !model.Email.Contains('@');
         return View("EmailSent");
     }
 
-    /// <summary>SMS kodu + yeni şifre.</summary>
+    /// <summary>SMS / WhatsApp kodu + yeni şifre.</summary>
     [HttpPost("sifremi-unuttum/kod"), EnableRateLimiting(PasswordResetRateLimit.Policy)]
     public async Task<IActionResult> Code(ResetPasswordViewModel model, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(model.Code))
-            ModelState.AddModelError(nameof(model.Code), "Lütfen SMS ile gelen kodu girin.");
+            ModelState.AddModelError(nameof(model.Code), "Lütfen size gelen kodu girin.");
         if (string.IsNullOrWhiteSpace(model.Email)) return RedirectToAction(nameof(Forgot));
         if (!ModelState.IsValid) return View(model);
         try
@@ -102,9 +105,12 @@ public class PasswordResetController(PasswordResetService resets) : Controller
         var options = await resets.GetOptionsAsync(ct);
         model.EmailEnabled = options.EmailEnabled;
         model.SmsEnabled = options.SmsEnabled;
-        // Seçilen yöntem kapalıysa açık olana geç (yalnızca biri açıksa seçim gösterilmez).
-        if (!options.EmailEnabled && options.SmsEnabled) model.Method = PasswordResetMethod.Sms;
-        if (options.EmailEnabled && !options.SmsEnabled) model.Method = PasswordResetMethod.Email;
+        model.WhatsAppEnabled = options.WhatsAppEnabled;
+        // Seçilen yöntem kapalıysa ilk açık olana geç (yalnızca biri açıksa seçim gösterilmez).
+        var enabled = new[] { (options.EmailEnabled, PasswordResetMethod.Email), (options.SmsEnabled, PasswordResetMethod.Sms),
+                (options.WhatsAppEnabled, PasswordResetMethod.WhatsApp) }
+            .Where(m => m.Item1).Select(m => m.Item2).ToList();
+        if (enabled.Count > 0 && !enabled.Contains(model.Method)) model.Method = enabled[0];
         return model;
     }
 }

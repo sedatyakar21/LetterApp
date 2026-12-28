@@ -8,14 +8,17 @@ namespace MektupApp.Web.Models;
 /// <summary>Şifremi unuttum: e-posta adresi ve gönderim yöntemi.</summary>
 public sealed class ForgotPasswordViewModel
 {
-    [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta girin.")]
-    [Display(Name = "Üyelikte kullandığınız e-posta")]
+    /// <summary>Üyelikteki e-posta adresi ya da kayıtlı cep telefonu (alan adı eski bağlantılar için "Email" kaldı).</summary>
+    [Required(ErrorMessage = "E-posta veya cep telefonu zorunludur."), StringLength(200)]
+    [Display(Name = "E-posta veya cep telefonu")]
     public string Email { get; set; } = string.Empty;
 
     public MektupApp.Domain.Customers.PasswordResetMethod Method { get; set; }
 
     public bool EmailEnabled { get; set; }
     public bool SmsEnabled { get; set; }
+    public bool WhatsAppEnabled { get; set; }
+    public int EnabledCount => (EmailEnabled ? 1 : 0) + (SmsEnabled ? 1 : 0) + (WhatsAppEnabled ? 1 : 0);
 }
 
 /// <summary>Yeni şifre formu (e-posta bağlantısıyla veya SMS koduyla).</summary>
@@ -24,10 +27,13 @@ public sealed class ResetPasswordViewModel
     /// <summary>E-posta bağlantısındaki anahtar (SMS akışında boş).</summary>
     public string? Token { get; set; }
 
-    /// <summary>SMS akışında: kod gönderilen hesabın e-postası.</summary>
+    /// <summary>Kod akışında: kod istenirken girilen e-posta adresi ya da cep telefonu.</summary>
     public string? Email { get; set; }
 
-    [Display(Name = "SMS ile gelen kod")]
+    /// <summary>Kod akışında: kodun gönderildiği yer (SMS / WhatsApp), "yeniden gönder" için.</summary>
+    public MektupApp.Domain.Customers.PasswordResetMethod Method { get; set; } = MektupApp.Domain.Customers.PasswordResetMethod.Sms;
+
+    [Display(Name = "Size gelen kod")]
     public string? Code { get; set; }
 
     [Required(ErrorMessage = "Yeni şifre zorunludur."), DataType(DataType.Password)]

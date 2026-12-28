@@ -118,18 +118,16 @@ public class NotificationsController(NotificationAdminService notifications, Pas
             Templates = await templates.ListAsync(ct)
         };
 
-    /// <summary>Şifremi unuttum: e-posta bağlantısı ve SMS kodu ayrı ayrı açılıp kapatılır.</summary>
+    /// <summary>Şifremi unuttum: e-posta bağlantısı, SMS kodu ve WhatsApp kodu ayrı ayrı açılıp kapatılır.</summary>
     [HttpPost]
-    public async Task<IActionResult> PasswordReset(bool emailEnabled, bool smsEnabled, CancellationToken ct)
+    public async Task<IActionResult> PasswordReset(bool emailEnabled, bool smsEnabled, bool whatsAppEnabled, CancellationToken ct)
     {
-        await passwordResets.UpdateSettingsAsync(emailEnabled, smsEnabled, User.Identity?.Name ?? "yönetici", ct);
-        var state = (emailEnabled, smsEnabled) switch
-        {
-            (true, true) => "e-posta ve SMS açık",
-            (true, false) => "yalnızca e-posta açık",
-            (false, true) => "yalnızca SMS açık",
-            _ => "kapalı (üyeler şifrelerini sıfırlayamaz)"
-        };
+        await passwordResets.UpdateSettingsAsync(emailEnabled, smsEnabled, User.Identity?.Name ?? "yönetici", ct, whatsAppEnabled);
+        var open = new[] { (emailEnabled, "e-posta"), (smsEnabled, "SMS"), (whatsAppEnabled, "WhatsApp") }
+            .Where(m => m.Item1).Select(m => m.Item2).ToList();
+        var state = open.Count == 0
+            ? "kapalı (üyeler şifrelerini sıfırlayamaz)"
+            : string.Join(", ", open) + " açık";
         return BackWith($"Şifremi unuttum ayarı kaydedildi: {state}.", Url.Action(nameof(Index))!);
     }
 

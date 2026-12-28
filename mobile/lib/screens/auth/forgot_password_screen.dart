@@ -5,8 +5,9 @@ import '../../state/session.dart';
 import '../../ui/common.dart';
 import '../../ui/theme.dart';
 
-/// Şifremi unuttum. E-posta yönteminde bağlantı e-postayla gelir ve sitede açılır;
-/// SMS yönteminde kayıtlı telefona gelen kod ve yeni şifre bu ekranda girilir.
+/// Şifremi unuttum. Üye e-posta adresini ya da kayıtlı cep telefonunu yazar.
+/// E-posta yönteminde bağlantı e-postayla gelir ve sitede açılır; SMS / WhatsApp yönteminde
+/// kayıtlı telefona gelen kod ve yeni şifre bu ekranda girilir.
 /// Hangi yöntemlerin açık olduğu yönetim panelinden belirlenir.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key, this.initialEmail = ''});
@@ -55,7 +56,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (!mounted) return;
       setState(() {
         _options = o;
-        _method = o.emailEnabled ? 'Email' : 'Sms';
+        _method = o.methods.isEmpty ? 'Email' : o.methods.first;
       });
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
@@ -79,11 +80,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _request() async {
     if (!_requestForm.currentState!.validate()) return;
     await _run(() async {
-      final message = await AppScope.read(context).api.requestPasswordReset(_email.text.trim(), _method);
+      final message = await AppScope.read(context).api.requestPasswordReset(_login, _method);
       if (!mounted) return;
       setState(() {
         _info = message;
-        _step = _method == 'Sms' ? _Step.code : _Step.emailSent;
+        _step = _method == 'Email' ? _Step.emailSent : _Step.code;
         _code.clear();
       });
     });
@@ -94,10 +95,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     await _run(() async {
       final message = await AppScope.read(context)
           .api
-          .confirmPasswordReset(_email.text.trim(), _code.text.trim(), _password.text);
+          .confirmPasswordReset(_login, _code.text.trim(), _password.text);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      Navigator.of(context).pop(_email.text.trim());
+      Navigator.of(context).pop(_login);
     });
   }
 
@@ -136,53 +137,78 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
+  /// E-posta ya da cep telefonu; boşluklar telefonda sunucu tarafından da temizlenir.
+  String get _login => _email.text.trim();
+
+  static String? _validateLogin(String? v) {
+    final value = (v ?? '').trim();
+    if (value.contains('@')) return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value) ? null : 'Geçerli bir e-posta girin.';
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 10 ? null : 'E-posta adresinizi ya da cep telefonu numaranızı girin.';
+  }
+
   Widget _requestView() {
     final o = _options!;
-    final both = o.emailEnabled && o.smsEnabled;
+    final choose = o.methods.length > 1;
     return Form(
       key: _requestForm,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(
-          both
-              ? 'Üyelikte kullandığınız e-posta adresini girin ve yeni şifreyi nasıl belirlemek istediğinizi seçin.'
+          'Üyelikte kullandığınız e-posta adresini ya da cep telefonu numaranızı girin; ${choose
+              ? 'ardından yeni şifreyi nasıl belirlemek istediğinizi seçin.'
               : o.emailEnabled
-                  ? 'Üyelikte kullandığınız e-posta adresini girin; size yeni şifre belirleme bağlantısı gönderelim.'
-                  : 'Üyelikte kullandığınız e-posta adresini girin; kayıtlı cep telefonunuza doğrulama kodu gönderelim.',
+                  ? 'kayıtlı e-posta adresinize yeni şifre belirleme bağlantısı gönderelim.'
+                  : o.whatsAppEnabled
+                      ? 'kayıtlı cep telefonunuza WhatsApp\'tan doğrulama kodu gönderelim.'
+                      : 'kayıtlı cep telefonunuza SMS ile doğrulama kodu gönderelim.'}',
           style: TextStyle(color: Brand.muted),
         ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.email],
-          decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.mail_outline)),
-          validator: (v) => (v ?? '').contains('@') ? null : 'Geçerli bir e-posta girin.',
+          autofillHints: const [AutofillHints.username],
+          decoration: const InputDecoration(
+            labelText: 'E-posta veya cep telefonu',
+            hintText: 'ornek@mail.com veya 05XX XXX XX XX',
+            prefixIcon: Icon(Icons.person_outline),
+          ),
+          validator: _validateLogin,
         ),
-        if (both) ...[
+        if (choose) ...[
           const SizedBox(height: 12),
           RadioGroup<String>(
             groupValue: _method,
-            onChanged: (v) => setState(() => _method = v ?? 'Email'),
-            child: const Column(children: [
-              RadioListTile<String>(
-                value: 'Email',
-                contentPadding: EdgeInsets.zero,
-                title: Text('E-postama bağlantı gönder'),
-                secondary: Icon(Icons.mail_outline),
-              ),
-              RadioListTile<String>(
-                value: 'Sms',
-                contentPadding: EdgeInsets.zero,
-                title: Text('Kayıtlı telefonuma SMS kodu gönder'),
-                secondary: Icon(Icons.sms_outlined),
-              ),
+            onChanged: (v) => setState(() => _method = v ?? o.methods.first),
+            child: Column(children: [
+              if (o.emailEnabled)
+                const RadioListTile<String>(
+                  value: 'Email',
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('E-postama bağlantı gönder'),
+                  secondary: Icon(Icons.mail_outline),
+                ),
+              if (o.smsEnabled)
+                const RadioListTile<String>(
+                  value: 'Sms',
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Kayıtlı telefonuma SMS kodu gönder'),
+                  secondary: Icon(Icons.sms_outlined),
+                ),
+              if (o.whatsAppEnabled)
+                const RadioListTile<String>(
+                  value: 'WhatsApp',
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Kayıtlı telefonuma WhatsApp\'tan kod gönder'),
+                  secondary: Icon(Icons.chat_outlined),
+                ),
             ]),
           ),
         ],
         const SizedBox(height: 20),
         FilledButton(
           onPressed: _busy ? null : _request,
-          child: _busy ? const _Spinner() : Text(_method == 'Sms' ? 'Kod Gönder' : 'Bağlantı Gönder'),
+          child: _busy ? const _Spinner() : Text(_method == 'Email' ? 'Bağlantı Gönder' : 'Kod Gönder'),
         ),
       ]),
     );
@@ -199,7 +225,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           style: TextStyle(color: Brand.muted),
         ),
         const SizedBox(height: 20),
-        FilledButton(onPressed: () => Navigator.of(context).pop(_email.text.trim()), child: const Text('Girişe Dön')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(_login), child: const Text('Girişe Dön')),
         TextButton(
           onPressed: _busy ? null : () => setState(() => _step = _Step.request),
           child: const Text('Tekrar gönder'),
@@ -220,7 +246,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             maxLength: length,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 22, letterSpacing: 6, fontFamily: 'monospace'),
-            decoration: const InputDecoration(labelText: 'SMS ile gelen kod', counterText: ''),
+            decoration: InputDecoration(
+                labelText: _method == 'WhatsApp' ? 'WhatsApp\'tan gelen kod' : 'SMS ile gelen kod', counterText: ''),
             validator: (v) => RegExp('^\\d{$length}\$').hasMatch((v ?? '').trim()) ? null : '$length haneli kodu girin.',
           ),
           const SizedBox(height: 14),

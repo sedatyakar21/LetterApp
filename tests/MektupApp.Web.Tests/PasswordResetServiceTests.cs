@@ -20,15 +20,105 @@ public class PasswordResetServiceTests
         _customers.Items.Add(_ali);
     }
 
-    private PasswordResetService Service() => new(_resets, _customers, new FakeHasher(), _sender, _sender,
+    private PasswordResetService Service() => new(_resets, _customers, new FakeHasher(), _sender, _sender, _sender,
         new NotificationTemplates(new NotificationOptions { SiteUrl = "https://bimektubum.com" }), new FakeUnitOfWork(),
         NullLogger<PasswordResetService>.Instance);
 
-    private void Enable(bool email = true, bool sms = true)
+    private void Enable(bool email = true, bool sms = true, bool whatsApp = false)
     {
         var s = PasswordResetSettings.CreateDefault();
-        s.Update(email, sms, "test");
+        s.Update(email, sms, "test", whatsApp);
         _resets.Settings = s;
+    }
+
+    [Theory]
+    [InlineData("05551234567")]
+    [InlineData("0555 123 45 67")]
+    [InlineData("+90 555 123 45 67")]
+    public async Task Account_is_found_by_phone_for_sms_and_email(string login)
+    {
+        Enable();
+        await Service().RequestAsync(login, PasswordResetMethod.Sms);
+        var code = Regex.Match(Assert.Single(_sender.Sms).Text, @"\b(\d{6})\b").Groups[1].Value;
+
+        // Kod, istenirken yazılan numarayla kullanılır.
+        await Service().ResetWithCodeAsync(login, code, "yeni-sifre-123");
+        Assert.Equal("hash:yeni-sifre-123", _ali.PasswordHash);
+
+        // Numarayla e-posta yöntemi: bağlantı hesaptaki e-postaya gider.
+        await Service().RequestAsync(login, PasswordResetMethod.Email);
+        Assert.Equal("ali@example.com", Assert.Single(_sender.Emails).To);
+    }
+
+    [Fact]
+    public async Task Unknown_phone_sends_nothing_and_invalid_login_is_rejected()
+    {
+        Enable();
+        await Service().RequestAsync("05559998877", PasswordResetMethod.Sms);
+        Assert.Empty(_sender.Sms);
+        Assert.Empty(_resets.Requests);
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().RequestAsync("ali", PasswordResetMethod.Sms));
+        Assert.Contains("cep telefonu", ex.Message);
+    }
+
+    [Fact]
+    public async Task Phone_shared_with_unconfirmed_record_resets_the_confirmed_account()
+    {
+        Enable();
+        var stale = Customer.Register("Eski Kayıt", new Email("eski@example.com"), new PhoneNumber("05551234567"), "hash:x");
+        stale.RequireEmailConfirmation();
+        _customers.Items.Insert(0, stale);
+
+        await Service().RequestAsync("05551234567", PasswordResetMethod.Sms);
+        var code = Regex.Match(Assert.Single(_sender.Sms).Text, @"\b(\d{6})\b").Groups[1].Value;
+        await Service().ResetWithCodeAsync("05551234567", code, "yeni-sifre-123");
+
+        Assert.Equal("hash:yeni-sifre-123", _ali.PasswordHash);
+        Assert.Equal("hash:x", stale.PasswordHash);
+    }
+
+    [Fact]
+    public async Task WhatsApp_code_resets_password_when_enabled()
+    {
+        Enable(email: true, sms: false, whatsApp: true);
+        var o = await Service().GetOptionsAsync();
+        Assert.True(o.WhatsAppEnabled);
+        Assert.Equal(2, o.EnabledCount);
+        await Assert.ThrowsAsync<AppException>(() => Service().RequestAsync("ali@example.com", PasswordResetMethod.Sms));
+
+        await Service().RequestAsync("0555 123 45 67", PasswordResetMethod.WhatsApp);
+        Assert.Empty(_sender.Sms);
+        var (to, code) = Assert.Single(_sender.WhatsApp);
+        Assert.Equal("5551234567", to);
+
+        await Service().ResetWithCodeAsync("ali@example.com", code, "yeni-sifre-123");
+        Assert.Equal("hash:yeni-sifre-123", _ali.PasswordHash);
+    }
+
+    [Fact]
+    public async Task WhatsApp_is_off_by_default_and_failed_send_is_reported()
+    {
+        Assert.False((await Service().GetOptionsAsync()).WhatsAppEnabled);
+        await Assert.ThrowsAsync<AppException>(() => Service().RequestAsync("ali@example.com", PasswordResetMethod.WhatsApp));
+
+        Enable(whatsApp: true);
+        _sender.WhatsAppFails = true;
+        var ex = await Assert.ThrowsAsync<AppException>(() => Service().RequestAsync("ali@example.com", PasswordResetMethod.WhatsApp));
+        Assert.Contains("WhatsApp", ex.Message);
+        Assert.All(_resets.Requests, r => Assert.NotNull(r.ClosedAt));
+    }
+
+    [Fact]
+    public async Task WhatsApp_code_stops_working_when_method_is_turned_off()
+    {
+        Enable(whatsApp: true);
+        await Service().RequestAsync("ali@example.com", PasswordResetMethod.WhatsApp);
+        var code = _sender.WhatsApp[0].Code;
+
+        Enable(whatsApp: false);
+        await Assert.ThrowsAsync<AppException>(() => Service().ResetWithCodeAsync("ali@example.com", code, "yeni-sifre-123"));
+        Assert.Equal("hash:eski-sifre", _ali.PasswordHash);
     }
 
     [Fact]
@@ -189,10 +279,18 @@ public class PasswordResetServiceTests
         public void Add(Customer customer) => Items.Add(customer);
     }
 
-    private sealed class FakeSender : ISmsSender, IEmailSender
+    private sealed class FakeSender : ISmsSender, IEmailSender, IWhatsAppSender
     {
         public readonly List<(string To, string Text)> Sms = [];
         public readonly List<(string To, string Body)> Emails = [];
+        public readonly List<(string To, string Code)> WhatsApp = [];
+        public bool WhatsAppFails;
+        public Task<SendResult> SendCodeAsync(string phoneNumber, string code, CancellationToken ct = default)
+        {
+            if (WhatsAppFails) return Task.FromResult(SendResult.Fail("numara WhatsApp kullanmıyor"));
+            WhatsApp.Add((phoneNumber, code));
+            return Task.FromResult(SendResult.Ok());
+        }
         public bool IsSimulation => true;
         public string ProviderName => "test";
         public Task<SendResult> SendAsync(string phoneNumber, string message, CancellationToken ct = default)
