@@ -254,7 +254,12 @@ public sealed class CarrierShippingService(
         // Son kontrolden bu yana gelen tüm hareketleri sırayla kaydet (sadece sonuncuyu değil),
         // böylece takip sayfasında ara adımlar da görünür.
         var isNew = false;
-        var fresh = NewMovements(tracking.Movements, letter.CarrierLastMovement, letter.CarrierLastMovementAt);
+        var prefix = $"{letter.Carrier ?? "Posta"}: ";
+        var recorded = letter.History
+            .Where(h => h.Status == LetterStatus.Shipped && h.Note.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(h => (h.Note[prefix.Length..], h.At))
+            .ToList();
+        var fresh = NewMovements(tracking.Movements, letter.CarrierLastMovementAt, recorded);
         if (fresh.Count == 0) letter.MarkCarrierChecked();
         foreach (var m in fresh)
             isNew |= letter.RecordCarrierUpdate(MovementText(m), m.At);
@@ -272,22 +277,28 @@ public sealed class CarrierShippingService(
     private static string MovementText(CarrierMovement m) => m.Location is null ? m.Description : $"{m.Description} ({m.Location})";
 
     /// <summary>
-    /// Taşıyıcının (sıralı) hareket listesinden henüz kaydedilmemiş olanlar. PTT yalnızca gün gönderdiği için aynı güne ait
-    /// hareketlerin zamanı eşittir; bu yüzden zamana değil, son kaydedilen hareketin listedeki yerine bakılır ve ondan
-    /// sonrakiler alınır. Son hareket listede bulunamazsa (ör. taşıyıcı metni değiştirdi) daha yeni günler alınır;
-    /// hiçbiri yoksa en son hareket (aynıysa RecordCarrierUpdate zaten yazmaz).
+    /// Taşıyıcının (eskiden yeniye sıralı) hareket listesinden henüz geçmişe yazılmamış olanlar. PTT yalnızca gün gönderdiği
+    /// için aynı güne ait hareketlerin zamanı eşittir; bu yüzden listedeki sıraya değil, geçmişte aynı gün aynı metinle
+    /// kayıt olup olmadığına bakılır (aynı metin aynı gün iki kez geldiyse iki kayıt aranır). Son kaydedilen hareketin
+    /// gününden eski hareketler alınmaz (son hareket geriye gitmesin).
     /// </summary>
-    public static IReadOnlyList<CarrierMovement> NewMovements(IReadOnlyList<CarrierMovement> movements, string? lastText, DateTime? lastAt)
+    /// <param name="recorded">Geçmişte zaten bulunan taşıyıcı hareketleri (metin, geçmişteki zaman).</param>
+    public static IReadOnlyList<CarrierMovement> NewMovements(IReadOnlyList<CarrierMovement> movements, DateTime? lastAt,
+        IReadOnlyList<(string Text, DateTime At)> recorded)
     {
-        if (movements.Count == 0) return [];
-        if (lastText is null) return movements;
-
-        for (var i = movements.Count - 1; i >= 0; i--)
-            if (MovementText(movements[i]) == lastText && movements[i].At == lastAt)
-                return movements.Skip(i + 1).ToList();
-
-        var newer = movements.Where(m => lastAt is null || m.At is null || m.At > lastAt).ToList();
-        return newer.Count > 0 ? newer : [movements[^1]];
+        var lastDay = lastAt is { } l ? TurkeyTime.FromUtc(l).Date : (DateTime?)null;
+        var remaining = recorded.ToList();
+        var fresh = new List<CarrierMovement>();
+        foreach (var m in movements)
+        {
+            var day = m.At is { } at ? TurkeyTime.FromUtc(at).Date : (DateTime?)null;
+            if (day < lastDay) continue;
+            var text = MovementText(m);
+            var i = remaining.FindIndex(r => r.Text == text && (day is null || TurkeyTime.FromUtc(r.At).Date == day));
+            if (i >= 0) { remaining.RemoveAt(i); continue; }
+            fresh.Add(m);
+        }
+        return fresh;
     }
 
     /// <param name="weightGrams">Yönetim panelindeki birim ağırlıklardan hesaplanan, zarfa da basılan tahmini ağırlık.</param>

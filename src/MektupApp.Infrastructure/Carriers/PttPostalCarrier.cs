@@ -12,7 +12,7 @@ namespace MektupApp.Infrastructure.Carriers;
 /// <summary>
 /// PTT web servisleri adapter'ı (SOAP 1.1).
 ///  - Gönderi kaydı: PttVeriYukleme[Test] → kabulEkle2   (namespace http://kabul.ptt.gov.tr)
-///  - Gönderi takip: GonderiTakipV2[Test] → gonderiSorgu2 (namespace http://takip.ptt.gov.tr)
+///  - Gönderi takip: GonderiTakipV2[Test] → gonderiSorgu (namespace http://takip.ptt.gov.tr)
 /// Eleman adları ve sıraları pttws.ptt.gov.tr üzerindeki WSDL'lerden alınmıştır (Kasım 2026).
 /// Servis Axis2 tabanlıdır ve eleman sırasına duyarlıdır: sırayı WSDL'deki gibi koruyun.
 /// </summary>
@@ -171,15 +171,19 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
 
     // ---------------- Gönderi takip ----------------
 
+    /// <remarks>
+    /// gonderiSorgu kullanılır: gonderiSorgu2 bazı gönderilerde son günlerin hareketlerini döndürmüyor (Aralık 2026,
+    /// ör. 28.12'deki hareketler gelmedi) ve saat bilgisi (ISAAT) vermiyor. Girdi ve yanıt alanları aynıdır.
+    /// </remarks>
     public async Task<CarrierTrackingResult> TrackAsync(string barcode, CancellationToken ct = default)
     {
-        var body = new XElement(Takip + "gonderiSorgu2",
+        var body = new XElement(Takip + "gonderiSorgu",
             new XElement(Takip + "input",
                 new XElement(TakipXsd + "barkod", barcode),
                 new XElement(TakipXsd + "kullanici", _o.TrackingUsername ?? _o.Username),
                 new XElement(TakipXsd + "sifre", _o.TrackingPassword ?? _o.Password)));
 
-        var response = await SendAsync(_o.TrackingUrl, "urn:gonderiSorgu2", body, ct);
+        var response = await SendAsync(_o.TrackingUrl, "urn:gonderiSorgu", body, ct);
         if (response.Fault is { } fault)
             return CarrierTrackingResult.NotFound(fault);
 
@@ -191,11 +195,12 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
             .Select(d => new
             {
                 Order = Int(d, "siraNo") ?? 0,
-                Movement = new CarrierMovement(ParseDate(Text(d, "ITARIH")), Text(d, "ISLEM")!, Text(d, "IMERK"))
+                Movement = new CarrierMovement(ParseDate(JoinDateTime(Text(d, "ITARIH"), Text(d, "ISAAT"))), Text(d, "ISLEM")!, Text(d, "IMERK"))
             })
-            .OrderBy(x => x.Order).ThenBy(x => x.Movement.At)
+            .OrderBy(x => x.Order)
             .Select(x => x.Movement)
             .ToList();
+        movements = Chronological(movements);
 
         if (movements.Count == 0)
             return CarrierTrackingResult.NotFound(Text(ret, "sonucAciklama") ?? $"sonucKodu={Int(ret, "sonucKodu")}");
@@ -204,6 +209,17 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
         var receivedBy = Text(ret, "TESALAN");
         var delivered = !string.IsNullOrWhiteSpace(receivedBy) || IsDeliveredText(movements[^1].Description);
         return new CarrierTrackingResult(true, delivered, receivedBy, movements, null);
+    }
+
+    /// <summary>
+    /// siraNo'ya göre sıralı hareketleri eskiden yeniye dizer. PTT siraNo'yu en yeni hareketten başlatabildiği için liste
+    /// tarihe göre ters gidiyorsa çevrilir; ardından tarihe göre (aynı gün içinde siraNo sırası korunarak) sıralanır.
+    /// </summary>
+    internal static List<CarrierMovement> Chronological(List<CarrierMovement> bySiraNo)
+    {
+        var dated = bySiraNo.Where(m => m.At is not null).ToList();
+        var list = dated.Count >= 2 && dated[0].At > dated[^1].At ? Enumerable.Reverse(bySiraNo).ToList() : bySiraNo;
+        return list.All(m => m.At is not null) ? list.OrderBy(m => m.At).ToList() : list; // OrderBy kararlıdır
     }
 
     // ---------------- SOAP altyapısı ----------------
@@ -273,6 +289,10 @@ public sealed class PttPostalCarrier(HttpClient http, IOptions<PttOptions> optio
         "dd/MM/yyyy HH:mm:ss", "dd/MM/yyyy HH:mm", "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy HH:mm",
         "yyyy-MM-dd HH:mm:ss", "yyyy-MM-ddTHH:mm:ss", "yyyyMMddHHmmss", "yyyyMMdd", "dd/MM/yyyy", "dd.MM.yyyy"
     ];
+
+    /// <summary>ITARIH yalnızca gün içeriyorsa ve ISAAT geldiyse ikisi birleştirilir.</summary>
+    internal static string? JoinDateTime(string? date, string? time) =>
+        date is null || string.IsNullOrWhiteSpace(time) || date.Contains(':') ? date : $"{date.Trim()} {time.Trim()}";
 
     /// <summary>PTT tarihleri Türkiye saatiyle gelir; UTC'ye çevrilir.</summary>
     internal static DateTime? ParseDate(string? value)

@@ -25,7 +25,7 @@ public sealed class PttOptions
     public string Username { get; set; } = "PttWs";
     public string Password { get; set; } = string.Empty;
 
-    // Gönderi takip (gonderiSorgu2) kimlik bilgileri; boşsa gönderi kaydı bilgileri kullanılır
+    // Gönderi takip (gonderiSorgu) kimlik bilgileri; boşsa gönderi kaydı bilgileri kullanılır
     public string? TrackingUsername { get; set; }
     public string? TrackingPassword { get; set; }
 

@@ -591,13 +591,15 @@ public sealed class Letter : AggregateRoot
     }
 
     /// <summary>
-    /// Taşıyıcı hareketinin geçmişteki zamanı: gün, servisten gelen hareket tarihi (Türkiye saatiyle);
-    /// saat, sorgunun yapıldığı saat. Sorgu günler sonra yapılsa da hareket doğru güne yazılır.
+    /// Taşıyıcı hareketinin geçmişteki zamanı. Servis saati de gönderdiyse hareketin kendi zamanı; yalnızca gün
+    /// gönderdiyse (Türkiye saatiyle 00:00) gün hareketten, saat sorgudan alınır. Gelecek tarihli / tarihsiz hareket: sorgu zamanı.
     /// </summary>
     public static DateTime CarrierMovementHistoryTime(DateTime? occurredAtUtc, DateTime queriedAtUtc)
     {
         if (occurredAtUtc is not { } occurred || occurred > queriedAtUtc) return queriedAtUtc;
-        var day = TurkeyTime.FromUtc(occurred).Date;
+        var local = TurkeyTime.FromUtc(occurred);
+        if (local.TimeOfDay != TimeSpan.Zero) return occurred; // servis saati de gönderdi
+        var day = local.Date;
         return TurkeyTime.ToUtc(day + TurkeyTime.FromUtc(queriedAtUtc).TimeOfDay);
     }
 

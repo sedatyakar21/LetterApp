@@ -164,7 +164,7 @@ public class PttPostalCarrierTests
     [Fact]
     public async Task Tracking_request_is_valid_and_delivery_is_detected()
     {
-        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorgu2Response",
+        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorguResponse",
             "<ns:return><ax:BARNO>RR100000003TR</ax:BARNO><ax:TESALAN>AYŞE YILMAZ</ax:TESALAN>" +
             "<ax:dongu><ax:IMERK>ERZURUM DAĞITIM</ax:IMERK><ax:ISLEM>TESLİM EDİLDİ</ax:ISLEM><ax:ITARIH>07/11/2026 14:30:00</ax:ITARIH><ax:siraNo>3</ax:siraNo></ax:dongu>" +
             "<ax:dongu><ax:IMERK>BURSA PİM</ax:IMERK><ax:ISLEM>KABUL EDİLDİ</ax:ISLEM><ax:ITARIH>06/11/2026 09:00:00</ax:ITARIH><ax:siraNo>1</ax:siraNo></ax:dongu>" +
@@ -174,8 +174,8 @@ public class PttPostalCarrierTests
         var result = await carrier.TrackAsync("RR100000003TR");
 
         Assert.Equal("https://pttws.ptt.gov.tr/GonderiTakipV2Test/services/Sorgu", handler.Url);
-        Assert.Equal("urn:gonderiSorgu2", handler.SoapAction);
-        ValidateAgainstWsdl("GonderiTakipV2Test.wsdl", ExtractOperation(handler.Body!, "gonderiSorgu2"));
+        Assert.Equal("urn:gonderiSorgu", handler.SoapAction);
+        ValidateAgainstWsdl("GonderiTakipV2Test.wsdl", ExtractOperation(handler.Body!, "gonderiSorgu"));
 
         Assert.True(result.Found);
         Assert.True(result.Delivered);
@@ -185,9 +185,42 @@ public class PttPostalCarrierTests
     }
 
     [Fact]
+    public async Task Tracking_movements_are_oldest_first_even_when_sira_no_starts_from_the_newest()
+    {
+        // siraNo 1 en yeni hareket; aynı gün içindeki sıra da ters gelir.
+        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorguResponse",
+            "<ns:return>" +
+            "<ax:dongu><ax:IMERK>KADIKÖY</ax:IMERK><ax:ISLEM>DAĞITIMA ÇIKARILDI</ax:ISLEM><ax:ITARIH>28/12/2026</ax:ITARIH><ax:siraNo>1</ax:siraNo></ax:dongu>" +
+            "<ax:dongu><ax:IMERK>ÜMRANİYE</ax:IMERK><ax:ISLEM>GÖNDERİLDİ</ax:ISLEM><ax:ITARIH>27/12/2026</ax:ITARIH><ax:siraNo>2</ax:siraNo></ax:dongu>" +
+            "<ax:dongu><ax:IMERK>ÜMRANİYE</ax:IMERK><ax:ISLEM>KABUL EDİLDİ</ax:ISLEM><ax:ITARIH>27/12/2026</ax:ITARIH><ax:siraNo>3</ax:siraNo></ax:dongu>" +
+            "<ax:sonucKodu>1</ax:sonucKodu></ns:return>", Takip + "/xsd"));
+
+        var result = await Create(handler).TrackAsync("RR100000003TR");
+
+        Assert.Equal(["KABUL EDİLDİ", "GÖNDERİLDİ", "DAĞITIMA ÇIKARILDI"], result.Movements.Select(m => m.Description));
+        Assert.Equal("DAĞITIMA ÇIKARILDI", result.Latest!.Description);
+    }
+
+    [Fact]
+    public async Task Tracking_uses_the_movement_time_when_ptt_sends_it()
+    {
+        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorguResponse",
+            "<ns:return>" +
+            "<ax:dongu><ax:IKODU>1</ax:IKODU><ax:IMERK>ÜMRANİYE</ax:IMERK><ax:ISAAT>16:32:18</ax:ISAAT><ax:ISLEM>Kabul Edildi</ax:ISLEM><ax:ITARIH>25/12/2026</ax:ITARIH><ax:siraNo>1</ax:siraNo></ax:dongu>" +
+            "<ax:dongu><ax:IKODU>2</ax:IKODU><ax:IMERK>BİTLİS</ax:IMERK><ax:ISAAT>20:29:19</ax:ISAAT><ax:ISLEM>Gönderinin Geliş Kaydı Yapıldı</ax:ISLEM><ax:ITARIH>28/12/2026</ax:ITARIH><ax:siraNo>2</ax:siraNo></ax:dongu>" +
+            "<ax:sonucAciklama>islem basarili</ax:sonucAciklama><ax:sonucKodu>10</ax:sonucKodu></ns:return>", Takip + "/xsd"));
+
+        var result = await Create(handler).TrackAsync("2890091600054");
+
+        Assert.Equal(new DateTime(2026, 12, 25, 13, 32, 18, DateTimeKind.Utc), result.Movements[0].At); // TR → UTC
+        Assert.Equal(new DateTime(2026, 12, 28, 17, 29, 19, DateTimeKind.Utc), result.Latest!.At);
+        Assert.Equal("BİTLİS", result.Latest.Location);
+    }
+
+    [Fact]
     public async Task Tracking_in_transit_is_not_delivered()
     {
-        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorgu2Response",
+        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorguResponse",
             "<ns:return><ax:dongu><ax:IMERK>BURSA PİM</ax:IMERK><ax:ISLEM>KABUL EDİLDİ</ax:ISLEM><ax:ITARIH>06.11.2026 09:00</ax:ITARIH><ax:siraNo>1</ax:siraNo></ax:dongu>" +
             "<ax:sonucKodu>1</ax:sonucKodu></ns:return>", Takip + "/xsd"));
 
@@ -202,7 +235,7 @@ public class PttPostalCarrierTests
     public async Task Tracking_ignores_empty_rows_before_acceptance()
     {
         // Kabulden önce PTT işlemi boş bir satır döndürebilir: hareket sayılmaz (yoksa kayıt iptal edilemez).
-        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorgu2Response",
+        var handler = new CapturingHandler(SoapResponse(Takip, "gonderiSorguResponse",
             "<ns:return><ax:BARNO>2791994100002</ax:BARNO><ax:dongu><ax:IMERK></ax:IMERK><ax:ISLEM> </ax:ISLEM><ax:siraNo>1</ax:siraNo></ax:dongu>" +
             "<ax:sonucAciklama>BASARILI</ax:sonucAciklama><ax:sonucKodu>1</ax:sonucKodu></ns:return>", Takip + "/xsd"));
 

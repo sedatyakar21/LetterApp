@@ -182,7 +182,7 @@ public class CarrierTests
         letter.Ship("2791994100002", "PTT", "MEKTUP-1");
 
         // Dünkü hareket bugün sorgulandı: gün servisten, saat sorgudan.
-        var movedAt = DateTime.UtcNow.AddDays(-1).AddHours(-3);
+        var movedAt = TurkeyTime.ToUtc(TurkeyTime.Now.Date.AddDays(-1)); // yalnızca gün (TR 00:00)
         letter.RecordCarrierUpdate("Kabul Edildi", movedAt);
 
         var entry = letter.History.Single(h => h.Note == "PTT: Kabul Edildi");
@@ -197,8 +197,11 @@ public class CarrierTests
         var now = new DateTime(2026, 12, 24, 8, 38, 0, DateTimeKind.Utc);
         Assert.Equal(now, Letter.CarrierMovementHistoryTime(null, now));
         Assert.Equal(now, Letter.CarrierMovementHistoryTime(now.AddHours(2), now));
-        // 23.12 saat 01:00 (TR) hareketi, 24.12 11:38 (TR) sorgusu → 23.12 11:38 (TR).
+        // Yalnızca gün gelen 23.12 (TR 00:00) hareketi, 24.12 11:38 (TR) sorgusu → 23.12 11:38 (TR).
         Assert.Equal(new DateTime(2026, 12, 23, 8, 38, 0, DateTimeKind.Utc),
+            Letter.CarrierMovementHistoryTime(new DateTime(2026, 12, 22, 21, 0, 0, DateTimeKind.Utc), now));
+        // Saatiyle gelen 23.12 01:00 (TR) hareketi kendi saatiyle yazılır.
+        Assert.Equal(new DateTime(2026, 12, 22, 22, 0, 0, DateTimeKind.Utc),
             Letter.CarrierMovementHistoryTime(new DateTime(2026, 12, 22, 22, 0, 0, DateTimeKind.Utc), now));
     }
 
