@@ -33,6 +33,24 @@ body.admin { background: var(--admin-bg); }
 }
 .admin-link:hover { background: rgba(255,255,255,.08); color: #fff !important; }
 .admin-link.active { background: var(--brand); color: #fff !important; }
+/* Menü grupları (Finans, Ürün ve Fiyat, Pazarlama, Ayarlar): ▶ ile açılıp kapanır. */
+.admin-group { margin-top: .35rem; }
+.admin-group-title {
+    cursor: pointer; list-style: none; user-select: none;
+    padding: .45rem .75rem; border-radius: .4rem; margin-bottom: .15rem;
+    font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    color: rgba(255,255,255,.55);
+}
+.admin-group-title::-webkit-details-marker { display: none; }
+/* Emoji olarak çizilmesin diye ▶ karakteri yerine CSS üçgeni. */
+.admin-group-title::before {
+    content: ""; display: inline-block; vertical-align: middle; margin: 0 .55rem .15rem .1rem;
+    border-style: solid; border-width: .3rem 0 .3rem .42rem; border-color: transparent transparent transparent currentColor;
+    transition: transform .15s;
+}
+.admin-group[open] > .admin-group-title::before { transform: rotate(90deg); }
+.admin-group-title:hover { color: #fff; background: rgba(255,255,255,.06); }
+.admin-group > .admin-link { padding-left: 1.4rem; }
 .admin-main { flex: 1; min-width: 0; padding: 1.5rem 2rem 3rem; }
 
 @media (max-width: 767.98px) {
