@@ -43,7 +43,7 @@ public sealed class RegistrationService(
     {
         if (string.IsNullOrEmpty(cmd.Password) || cmd.Password.Length < AccountService.MinPasswordLength)
             throw new AppException($"Şifre en az {AccountService.MinPasswordLength} karakter olmalıdır.");
-        if (cmd.Channel is null) throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
+        await accounts.EnsureChannelSelectableAsync(cmd.Channel, ct);
 
         var address = new Email(cmd.Email);
         var phone = new PhoneNumber(cmd.Phone);
@@ -64,7 +64,7 @@ public sealed class RegistrationService(
     /// <summary>Google hesabının e-postası Google tarafından doğrulanmamışsa: önce onay kodu istenir.</summary>
     public async Task<PendingRegistrationDto> StartWithGoogleAsync(GoogleRegisterCommand cmd, CancellationToken ct = default)
     {
-        if (cmd.Channel is null) throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
+        await accounts.EnsureChannelSelectableAsync(cmd.Channel, ct);
 
         var address = new Email(cmd.Identity.Email);
         var phone = new PhoneNumber(cmd.Phone);
@@ -163,7 +163,7 @@ public sealed class RegistrationService(
 
     // ---------------- yardımcılar ----------------
 
-    private async Task ValidateAsync(Func<Customer> build, AcquisitionChannel? channel, string? referralCode, DateOnly? birthDate, CancellationToken ct)
+    private async Task ValidateAsync(Func<Customer> build, string? channel, string? referralCode, DateOnly? birthDate, CancellationToken ct)
     {
         var customer = build();
         if (birthDate is { } birth) customer.SetBirthDate(birth);
@@ -258,7 +258,7 @@ public sealed class RegistrationService(
     /// Kod gönderildi: kişi onaysız üye olarak kaydedilir (yönetimde görünür) ya da önceki onaysız kaydı güncellenir.
     /// Kayıt başarısız olursa (ör. aynı anda iki form) kod yine geçerlidir; üyelik kod girilince oluşturulur.
     /// </summary>
-    private async Task SaveUnconfirmedAsync(Customer? existing, AcquisitionChannel? channel, string? referralCode, DateOnly? birthDate,
+    private async Task SaveUnconfirmedAsync(Customer? existing, string? channel, string? referralCode, DateOnly? birthDate,
         Func<Customer?, Customer> create, Action<Customer, Customer?> update, CancellationToken ct)
     {
         try

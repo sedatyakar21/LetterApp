@@ -1,4 +1,4 @@
-using MektupApp.Domain.Customers;
+﻿using MektupApp.Domain.Customers;
 using MektupApp.Domain.Letters;
 using MektupApp.Domain.Postcards;
 using Microsoft.EntityFrameworkCore;
@@ -182,6 +182,22 @@ internal sealed class ScentOptionConfiguration : IEntityTypeConfiguration<Mektup
     }
 }
 
+internal sealed class AcquisitionChannelOptionConfiguration : IEntityTypeConfiguration<AcquisitionChannelOption>
+{
+    public void Configure(EntityTypeBuilder<AcquisitionChannelOption> b)
+    {
+        b.ToTable("AcquisitionChannels");
+        b.HasKey(o => o.Id);
+        b.Property(o => o.Id).ValueGeneratedNever();
+        b.Ignore(o => o.DomainEvents);
+        b.Ignore(o => o.IsFriend);
+        b.Property(o => o.Key).HasMaxLength(AcquisitionChannelOption.KeyMax).IsUnicode(false).IsRequired();
+        b.HasIndex(o => o.Key).IsUnique();
+        b.Property(o => o.Name).HasMaxLength(AcquisitionChannelOption.NameMax).IsRequired();
+        b.HasIndex(o => o.Name).IsUnique();
+    }
+}
+
 internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<MektupApp.Domain.Expenses.Expense>
 {
     public void Configure(EntityTypeBuilder<MektupApp.Domain.Expenses.Expense> b)
@@ -321,7 +337,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         b.Property(c => c.IsActive);
         b.HasIndex(c => c.CreatedAt);
 
-        b.Property(c => c.AcquisitionChannel).HasConversion<string>().HasMaxLength(20);
+        b.Property(c => c.AcquisitionChannel).HasMaxLength(AcquisitionChannelOption.KeyMax);
         b.Property(c => c.ReferralCode).HasMaxLength(ReferralCode.Length).IsRequired();
         b.HasIndex(c => c.ReferralCode).IsUnique();
         b.Property(c => c.AdminNote).HasMaxLength(Customer.AdminNoteMaxLength);
@@ -379,7 +395,7 @@ internal sealed class PendingRegistrationConfiguration : IEntityTypeConfiguratio
         b.Property(r => r.Phone).HasMaxLength(10).IsUnicode(false).IsRequired();
         b.Property(r => r.PasswordHash).HasMaxLength(500);
         b.Property(r => r.GoogleSubject).HasMaxLength(100);
-        b.Property(r => r.Channel).HasConversion<string>().HasMaxLength(20);
+        b.Property(r => r.Channel).HasMaxLength(AcquisitionChannelOption.KeyMax);
         b.Property(r => r.ReferralCode).HasMaxLength(20);
         b.Property(r => r.CodeHash).HasMaxLength(64).IsUnicode(false).IsRequired();
         b.HasIndex(r => new { r.Email, r.CreatedAt });

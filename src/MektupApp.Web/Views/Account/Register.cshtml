@@ -1,4 +1,5 @@
-@model RegisterViewModel
+﻿@model RegisterViewModel
+@inject MektupApp.Application.Customers.AcquisitionChannelService AcquisitionChannels
 @{
     ViewData["Title"] = "Kayıt Ol";
 }
@@ -46,7 +47,7 @@
         </div>
         <div class="mb-3">
             <label asp-for="Channel" class="form-label"></label>
-            <select asp-for="Channel" asp-items="Html.GetEnumSelectList<MektupApp.Domain.Customers.AcquisitionChannel>()"
+            <select asp-for="Channel" asp-items="@(new SelectList(await AcquisitionChannels.ListActiveAsync(), "Key", "Name"))"
                     class="form-select" required>
                 <option value="">Seçiniz…</option>
             </select>
@@ -84,7 +85,7 @@
         (function () {
             const select = document.getElementById("Channel");
             const group = document.getElementById("referralGroup");
-            const friend = "@((int)MektupApp.Domain.Customers.AcquisitionChannel.Friend)";
+            const friend = "@MektupApp.Domain.Customers.AcquisitionChannel.Friend";
             const toggle = () => group.hidden = select.value !== friend;
             select.addEventListener("change", toggle);
             toggle();

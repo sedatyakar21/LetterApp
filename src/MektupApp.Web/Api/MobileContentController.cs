@@ -114,6 +114,7 @@ public sealed class MobileContentController(
     LetterColorService colors,
     OrderConfirmationService confirmations,
     MektupApp.Application.Seo.SeoService seo,
+    AcquisitionChannelService channels,
     IOptions<SupportOptions> support) : MobileApiController
 {
     /// <summary>Formdaki seçenekler, fiyatlar ve sınırlar. Uygulama açılışta bir kez okur.</summary>
@@ -138,7 +139,8 @@ public sealed class MobileContentController(
             // Yönetim panelinden eklenen aktif kartpostallar (sırasıyla); uygulama kategoriye göre gruplar.
             (await postcards.ListActiveAsync(ct)).Select(p => new PostcardApiDto(p.Id, p.Title, p.Category,
                 MektupApp.Web.Controllers.PostcardsController.ImageUrl(Url, p.Id, p.UpdatedAt))).ToList(),
-            Options<AcquisitionChannel>(),
+            // Yönetim → Bizi Nereden Duydunuz'daki aktif seçenekler (sırasıyla); "Friend" referans no alanını açar.
+            (await channels.ListActiveAsync(ct)).Select(c => new OptionDto(c.Key, c.Name)).ToList(),
             Letter.MaxPostcards, Letter.MaxPhotos, LetterService.MaxPhotoBytes,
             Letter.MaxDocuments, LetterService.MaxDocumentBytes, Letter.MaxContentLength,
             LetterPages.CharsPerPage, LetterPages.CharsPerLineBreak, AccountService.MinPasswordLength,

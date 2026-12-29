@@ -244,6 +244,45 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.ToTable("LoveCounters", (string)null);
                 });
 
+            modelBuilder.Entity("MektupApp.Domain.Customers.AcquisitionChannelOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("AcquisitionChannels", (string)null);
+                });
+
             modelBuilder.Entity("MektupApp.Domain.Customers.ContactChangeRequest", b =>
                 {
                     b.Property<Guid>("Id")

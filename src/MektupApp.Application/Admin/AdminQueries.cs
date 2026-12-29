@@ -1,4 +1,4 @@
-using MektupApp.Domain.Customers;
+﻿using MektupApp.Domain.Customers;
 using MektupApp.Domain.Letters;
 
 namespace MektupApp.Application.Admin;
@@ -57,7 +57,12 @@ public sealed record DashboardDto(
     IReadOnlyList<ChannelCountDto> Acquisition);
 
 /// <summary>"Bizi nereden duydunuz?" dağılımı. Channel null: bilgi yok (eski / sistem hesapları).</summary>
-public sealed record ChannelCountDto(AcquisitionChannel? Channel, int Count, int WithReferral);
+/// <param name="Channel">Seçeneğin kodu.</param>
+/// <param name="Name">Seçeneğin yönetimdeki adı (listeden silinmiş eski kodlarda kodun kendisi).</param>
+public sealed record ChannelCountDto(string? Channel, string Name, int Count, int WithReferral)
+{
+    public bool IsFriend => Channel == AcquisitionChannel.Friend;
+}
 
 /// <summary>Müşteri listesindeki sekmeler.</summary>
 public enum CustomerListTab
@@ -75,7 +80,7 @@ public enum CustomerListTab
 
 public sealed record CustomerSearchCriteria(
     string? Query = null,
-    AcquisitionChannel? Channel = null,
+    string? Channel = null,
     Guid? ReferredBy = null,
     int Page = 1,
     int PageSize = 20,
@@ -92,7 +97,7 @@ public sealed record CustomerRowDto(
     decimal TotalSpent,
     decimal PointsBalance,
     DateTime CreatedAt,
-    AcquisitionChannel? AcquisitionChannel,
+    string? AcquisitionChannel,
     string ReferralCode,
     Guid? ReferredById,
     string? ReferredByName,
@@ -101,7 +106,9 @@ public sealed record CustomerRowDto(
     bool IsEmailConfirmed = true,
     Guid? PreviousCustomerId = null,
     /// <summary>Yönetimin özel açıklaması.</summary>
-    string? AdminNote = null)
+    string? AdminNote = null,
+    /// <summary>"Bizi nereden duydu" seçeneğinin adı.</summary>
+    string? AcquisitionChannelName = null)
 {
     /// <summary>E-posta / telefon / Google hesabı daha önce silinmiş bir hesapla eşleşti (yeni üye kampanyaları uygulanmaz).</summary>
     public bool IsReturningMember => PreviousCustomerId is not null;

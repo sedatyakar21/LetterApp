@@ -1,4 +1,4 @@
-using MektupApp.Application.Abstractions;
+﻿using MektupApp.Application.Abstractions;
 using MektupApp.Domain.Customers;
 
 namespace MektupApp.Application.Customers;
@@ -9,7 +9,7 @@ public sealed record RegisterCommand(
     string Email,
     string Phone,
     string Password,
-    AcquisitionChannel? Channel = null,
+    string? Channel = null,
     string? ReferralCode = null,
     DateOnly? BirthDate = null);
 
@@ -28,7 +28,7 @@ public sealed record GoogleRegisterCommand(
     GoogleIdentity Identity,
     string FullName,
     string Phone,
-    AcquisitionChannel? Channel,
+    string? Channel,
     string? ReferralCode = null,
     DateOnly? BirthDate = null);
 
@@ -53,7 +53,8 @@ public sealed class EmailNotConfirmedException(Guid customerId)
     public Guid CustomerId { get; } = customerId;
 }
 
-public sealed class AccountService(ICustomerRepository customers, IPasswordHasher hasher, IUnitOfWork unitOfWork)
+public sealed class AccountService(ICustomerRepository customers, IPasswordHasher hasher, IUnitOfWork unitOfWork,
+    IAcquisitionChannelRepository? channels = null)
 {
     public const int MinPasswordLength = 8;
     public const string PhoneTaken = "Bu cep telefonu numarası başka bir üyelikte kayıtlı.";
@@ -202,8 +203,7 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
     public async Task<AuthenticatedCustomer> RegisterWithGoogleAsync(GoogleRegisterCommand cmd, CancellationToken ct = default)
     {
         if (!cmd.Identity.EmailVerified) throw new AppException("E-posta adresinizin onaylanması gerekiyor.");
-        if (cmd.Channel is null)
-            throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
+        await EnsureChannelSelectableAsync(cmd.Channel, ct);
         var email = new Email(cmd.Identity.Email);
         var existing = await FindUnconfirmedOrThrowAsync(email, cmd.Identity.Subject,
             "Bu e-posta adresi ile kayıtlı bir üyelik zaten var. Şifrenizle giriş yapıp Hesabım sayfasından Google'ı bağlayabilirsiniz.", ct);
@@ -264,8 +264,17 @@ public sealed class AccountService(ICustomerRepository customers, IPasswordHashe
         await unitOfWork.SaveChangesAsync(ct);
     }
 
+    /// <summary>Kayıt formunda "Bizi nereden duydunuz?" seçimi zorunlu ve listedeki aktif bir seçenek olmalı.</summary>
+    internal async Task EnsureChannelSelectableAsync(string? channel, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(channel)) throw new AppException("Lütfen bizi nereden duyduğunuzu seçin.");
+        if (channels is null) return;
+        if (await channels.GetByKeyAsync(channel, ct) is not { IsActive: true })
+            throw new AppException("Geçersiz seçim: bizi nereden duydunuz? Lütfen listeden seçin.");
+    }
+
     /// <summary>Referans no sadece "Arkadaş" seçiliyken okunur; diğer seçeneklerde gizli alanda kalan değer yok sayılır.</summary>
-    internal async Task<Customer?> FindReferrerAsync(AcquisitionChannel? channel, string? referralCode, CancellationToken ct)
+    internal async Task<Customer?> FindReferrerAsync(string? channel, string? referralCode, CancellationToken ct)
     {
         var code = ReferralCode.Normalize(referralCode);
         if (channel != AcquisitionChannel.Friend || code.Length == 0) return null;

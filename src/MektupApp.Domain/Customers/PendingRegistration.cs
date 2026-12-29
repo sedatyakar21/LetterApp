@@ -24,7 +24,8 @@ public sealed class PendingRegistration : AggregateRoot
     /// <summary>Şifreli üyelikte dolu; Google ile üyelikte boş.</summary>
     public string? PasswordHash { get; private set; }
     public string? GoogleSubject { get; private set; }
-    public AcquisitionChannel? Channel { get; private set; }
+    /// <summary>"Bizi nereden duydunuz?" seçeneğinin kodu.</summary>
+    public string? Channel { get; private set; }
     public string? ReferralCode { get; private set; }
     public DateOnly? BirthDate { get; private set; }
 
@@ -40,7 +41,7 @@ public sealed class PendingRegistration : AggregateRoot
     public int FailedAttempts { get; private set; }
 
     public static PendingRegistration Create(string fullName, Email email, PhoneNumber phone, string? passwordHash, string? googleSubject,
-        AcquisitionChannel? channel, string? referralCode, DateOnly? birthDate, string codeHash, DateTime now,
+        string? channel, string? referralCode, DateOnly? birthDate, string codeHash, DateTime now,
         PasswordResetMethod codeMethod = PasswordResetMethod.Email)
     {
         if (string.IsNullOrEmpty(passwordHash) && string.IsNullOrEmpty(googleSubject))

@@ -1,4 +1,4 @@
-@model CustomerDetailsViewModel
+﻿@model CustomerDetailsViewModel
 @inject MektupApp.Application.Campaigns.CampaignService CampaignsForCustomer
 @{
     var c = Model.Customer;
@@ -74,7 +74,7 @@
             }
             <hr class="my-2" />
             <div class="small">
-                Bizi nereden duydu: <strong>@(c.AcquisitionChannel?.DisplayName() ?? "—")</strong><br />
+                Bizi nereden duydu: <strong>@(c.AcquisitionChannelName ?? "—")</strong><br />
                 @if (c.ReferredById is { } refId)
                 {
                     @:Davet eden: <a asp-action="Details" asp-route-id="@refId">@c.ReferredByName</a><br />

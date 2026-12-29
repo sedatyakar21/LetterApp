@@ -56,8 +56,8 @@ public sealed class Customer : AggregateRoot
         ReferredByCustomerId = null;
     }
 
-    /// <summary>Üyenin bizi nereden duyduğu (eski / sistem hesaplarında boş olabilir).</summary>
-    public AcquisitionChannel? AcquisitionChannel { get; private set; }
+    /// <summary>Üyenin bizi nereden duyduğu: seçeneğin kodu (<see cref="AcquisitionChannelOption.Key"/>); eski / sistem hesaplarında boş olabilir.</summary>
+    public string? AcquisitionChannel { get; private set; }
 
     /// <summary>Bu üyenin arkadaşlarıyla paylaştığı benzersiz referans numarası.</summary>
     public string ReferralCode { get; private set; } = string.Empty;
@@ -67,7 +67,7 @@ public sealed class Customer : AggregateRoot
 
     /// <param name="referrer">"Arkadaş" seçilip geçerli bir referans no girildiyse, davet eden üye.</param>
     public static Customer Register(string fullName, Email email, PhoneNumber phone, string passwordHash,
-        bool isAdmin = false, AcquisitionChannel? channel = null, Customer? referrer = null)
+        bool isAdmin = false, string? channel = null, Customer? referrer = null)
     {
         var c = Create(fullName, email, phone, isAdmin, channel, referrer);
         c.PasswordHash = Guard.Required(passwordHash, "Şifre", 500);
@@ -76,7 +76,7 @@ public sealed class Customer : AggregateRoot
 
     /// <summary>Google hesabıyla üyelik: şifre yoktur, giriş Google ile yapılır.</summary>
     public static Customer RegisterWithGoogle(string fullName, Email email, PhoneNumber phone, string googleSubject,
-        AcquisitionChannel? channel = null, Customer? referrer = null)
+        string? channel = null, Customer? referrer = null)
     {
         var c = Create(fullName, email, phone, isAdmin: false, channel, referrer);
         c.GoogleSubject = Guard.Required(googleSubject, "Google hesabı", 100);
@@ -84,7 +84,7 @@ public sealed class Customer : AggregateRoot
     }
 
     private static Customer Create(string fullName, Email email, PhoneNumber phone, bool isAdmin,
-        AcquisitionChannel? channel, Customer? referrer)
+        string? channel, Customer? referrer)
     {
         ValidateChannel(channel, referrer);
         var name = Guard.Required(fullName, "Ad soyad", 100);
@@ -104,9 +104,10 @@ public sealed class Customer : AggregateRoot
         };
     }
 
-    private static void ValidateChannel(AcquisitionChannel? channel, Customer? referrer)
+    /// <summary>Kodun biçimi burada; listede (aktif) olup olmadığı kayıt servisinde denetlenir.</summary>
+    private static void ValidateChannel(string? channel, Customer? referrer)
     {
-        if (channel is { } c && !Enum.IsDefined(c))
+        if (channel is not null && !AcquisitionChannelOption.IsValidKey(channel))
             throw new DomainException("Geçersiz seçim: bizi nereden duydunuz?");
         if (referrer is not null)
         {
@@ -137,7 +138,7 @@ public sealed class Customer : AggregateRoot
     /// <param name="passwordHash">Şifreyle kayıtta dolu; Google ile kayıtta boş.</param>
     /// <param name="googleSubject">Google ile kayıtta dolu; şifreyle kayıtta boş.</param>
     public void UpdateUnconfirmedRegistration(string fullName, PhoneNumber phone, string? passwordHash, string? googleSubject,
-        AcquisitionChannel? channel, Customer? referrer, DateOnly? birthDate)
+        string? channel, Customer? referrer, DateOnly? birthDate)
     {
         if (IsEmailConfirmed) throw new DomainException("Onaylanmış üyeliğin kayıt bilgileri bu yolla değiştirilemez.");
         if (string.IsNullOrEmpty(passwordHash) && string.IsNullOrEmpty(googleSubject))

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Customers;
@@ -22,7 +22,7 @@ public sealed class GoogleRegisterViewModel
     public string Phone { get; set; } = string.Empty;
 
     [Display(Name = "Bizi nereden duydunuz?")]
-    public AcquisitionChannel? Channel { get; set; }
+    public string? Channel { get; set; }
 
     [StringLength(20), Display(Name = "Arkadaşınızın referans no'su")]
     public string? ReferralCode { get; set; }

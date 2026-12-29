@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using MektupApp.Application.Admin;
 using MektupApp.Application.Letters;
 using MektupApp.Domain.Letters;
@@ -29,7 +29,7 @@ public sealed class CustomersIndexViewModel
 {
     public required PagedResult<CustomerRowDto> Result { get; init; }
     public string? Query { get; init; }
-    public MektupApp.Domain.Customers.AcquisitionChannel? Channel { get; init; }
+    public string? Channel { get; init; }
     public Guid? ReferredBy { get; init; }
     public string? ReferredByName { get; init; }
     public MektupApp.Application.Admin.CustomerListTab Tab { get; init; }

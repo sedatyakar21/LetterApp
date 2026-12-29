@@ -4,13 +4,88 @@ using System.Text;
 
 namespace MektupApp.Domain.Customers;
 
-/// <summary>"Bizi nereden duydunuz?" seçenekleri.</summary>
-public enum AcquisitionChannel
+/// <summary>
+/// "Bizi nereden duydunuz?" seçeneklerinin kodları. Liste yönetim panelinden düzenlenir (<see cref="AcquisitionChannelOption"/>);
+/// buradakiler ilk kurulumda gelen seçeneklerdir. Üyede seçeneğin kodu saklanır.
+/// </summary>
+public static class AcquisitionChannel
 {
-    [Display(Name = "Sosyal medya")] SocialMedia = 1,
-    [Display(Name = "Radyo")] Radio = 2,
-    [Display(Name = "Arkadaş")] Friend = 3,
-    [Display(Name = "Diğer")] Other = 4
+    public const string SocialMedia = "SocialMedia";
+    public const string Radio = "Radio";
+    /// <summary>Referans no ile kayıt bu seçeneğe bağlıdır: silinemez, pasife alınamaz.</summary>
+    public const string Friend = "Friend";
+    public const string Other = "Other";
+}
+
+/// <summary>"Bizi nereden duydunuz?" listesindeki bir seçenek (yönetim panelinden eklenir, adı / sırası değiştirilir).</summary>
+public sealed class AcquisitionChannelOption : MektupApp.Domain.Common.AggregateRoot
+{
+    public const int KeyMax = 20;
+    public const int NameMax = 50;
+
+    private AcquisitionChannelOption() { } // EF Core
+
+    /// <summary>Üyelerde saklanan değişmez kod (ör. "Friend", "Instagram").</summary>
+    public string Key { get; private set; } = string.Empty;
+    public string Name { get; private set; } = string.Empty;
+    /// <summary>Pasif seçenek kayıt formunda gösterilmez; onu seçmiş üyeler etkilenmez.</summary>
+    public bool IsActive { get; private set; }
+    public int SortOrder { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
+
+    /// <summary>"Arkadaş": referans no akışı buna bağlı.</summary>
+    public bool IsFriend => Key == AcquisitionChannel.Friend;
+
+    public static AcquisitionChannelOption Create(string key, string name, int sortOrder = 0, bool isActive = true)
+    {
+        if (!IsValidKey(key)) throw new MektupApp.Domain.Common.DomainException("Geçersiz seçenek kodu.");
+        var o = new AcquisitionChannelOption { Key = key, CreatedAt = DateTime.UtcNow };
+        o.Update(name, sortOrder, isActive);
+        return o;
+    }
+
+    public void Update(string name, int sortOrder, bool isActive)
+    {
+        Name = MektupApp.Domain.Common.Guard.Required(name, "Seçenek adı", NameMax);
+        if (sortOrder is < 0 or > 9999) throw new MektupApp.Domain.Common.DomainException("Sıra 0 ile 9999 arasında olmalıdır.");
+        if (!isActive && IsFriend)
+            throw new MektupApp.Domain.Common.DomainException("\"Arkadaş\" seçeneği referans no için gereklidir; pasife alınamaz.");
+        SortOrder = sortOrder;
+        IsActive = isActive;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public static bool IsValidKey(string? key) =>
+        !string.IsNullOrEmpty(key) && key.Length <= KeyMax && key.All(char.IsAsciiLetterOrDigit);
+
+    /// <summary>
+    /// Addan kod üretir: Türkçe harfler sadeleşir, harf/rakam dışı atılır ("TV / Gazete" → "TVGazete").
+    /// Çakışma kontrolünü çağıran yapar.
+    /// </summary>
+    public static string KeyFromName(string name)
+    {
+        var map = new Dictionary<char, char> { ['ç'] = 'c', ['Ç'] = 'C', ['ğ'] = 'g', ['Ğ'] = 'G', ['ı'] = 'i', ['İ'] = 'I',
+            ['ö'] = 'o', ['Ö'] = 'O', ['ş'] = 's', ['Ş'] = 'S', ['ü'] = 'u', ['Ü'] = 'U' };
+        var chars = (name ?? "").Select(ch => map.TryGetValue(ch, out var m) ? m : ch).Where(char.IsAsciiLetterOrDigit).ToArray();
+        var key = new string(chars);
+        if (key.Length == 0) key = "Secenek";
+        if (char.IsAsciiDigit(key[0])) key = "S" + key;
+        return key.Length > KeyMax - 2 ? key[..(KeyMax - 2)] : key; // sona çakışma numarası eklenebilsin
+    }
+}
+
+public interface IAcquisitionChannelRepository
+{
+    /// <summary>Sıraya, sonra ada göre.</summary>
+    Task<IReadOnlyList<AcquisitionChannelOption>> ListAsync(bool activeOnly, CancellationToken ct = default);
+    Task<AcquisitionChannelOption?> GetAsync(Guid id, CancellationToken ct = default);
+    Task<AcquisitionChannelOption?> GetByKeyAsync(string key, CancellationToken ct = default);
+    /// <summary>Bu seçeneği seçmiş üye ya da onay bekleyen kayıt var mı.</summary>
+    Task<bool> IsUsedAsync(string key, CancellationToken ct = default);
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+    void Add(AcquisitionChannelOption option);
+    void Remove(AcquisitionChannelOption option);
 }
 
 /// <summary>

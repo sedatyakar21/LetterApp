@@ -98,14 +98,21 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             })
             .ToListAsync(ct);
 
-        // Tüm seçenekler sabit sırada görünsün (0 olsa bile); bilgi olmayanlar en sonda.
-        var result = Enum.GetValues<AcquisitionChannel>()
-            .Select(ch => rows.FirstOrDefault(r => r.Channel == ch) is { } r
-                ? new ChannelCountDto(ch, r.Count, r.WithReferral)
-                : new ChannelCountDto(ch, 0, 0))
-            .ToList();
+        // Aktif seçenekler listedeki sırayla görünsün (0 olsa bile); pasif seçenekler yalnızca üyesi varsa,
+        // listeden silinmiş eski kodlar ve bilgi olmayanlar en sonda.
+        var options = await db.Set<AcquisitionChannelOption>().AsNoTracking()
+            .OrderBy(o => o.SortOrder).ThenBy(o => o.Name).ToListAsync(ct);
+        var result = new List<ChannelCountDto>();
+        foreach (var o in options)
+        {
+            var r = rows.FirstOrDefault(x => x.Channel == o.Key);
+            if (r is null && !o.IsActive) continue;
+            result.Add(new ChannelCountDto(o.Key, o.Name, r?.Count ?? 0, r?.WithReferral ?? 0));
+        }
+        foreach (var r in rows.Where(r => r.Channel != null && options.All(o => o.Key != r.Channel)))
+            result.Add(new ChannelCountDto(r.Channel, r.Channel!, r.Count, r.WithReferral));
         if (rows.FirstOrDefault(r => r.Channel == null) is { Count: > 0 } unknown)
-            result.Add(new ChannelCountDto(null, unknown.Count, 0));
+            result.Add(new ChannelCountDto(null, "Belirtilmemiş", unknown.Count, 0));
         return result;
     }
 
@@ -310,11 +317,13 @@ internal sealed class AdminQueries(AppDbContext db) : IAdminQueries
             ReferredCount = db.Customers.Count(r => r.ReferredByCustomerId == c.Id)
         }).ToListAsync(ct);
 
+        var names = await db.Set<AcquisitionChannelOption>().AsNoTracking().ToDictionaryAsync(o => o.Key, o => o.Name, ct);
         return rows.Select(r => new CustomerRowDto(
                 r.Id, r.FullName, r.Email.Value, r.Phone.ToString(), r.IsAdmin, r.IsActive,
                 r.OrderCount, r.TotalSpent, r.Points, r.CreatedAt,
                 r.AcquisitionChannel, r.ReferralCode, r.ReferredByCustomerId, r.ReferredByName, r.ReferredCount, r.DeletedAt is not null,
-                r.EmailConfirmedAt is not null, r.PreviousCustomerId, r.AdminNote))
+                r.EmailConfirmedAt is not null, r.PreviousCustomerId, r.AdminNote,
+                r.AcquisitionChannel is { } key ? names.GetValueOrDefault(key, key) : null))
             .ToList();
     }
 

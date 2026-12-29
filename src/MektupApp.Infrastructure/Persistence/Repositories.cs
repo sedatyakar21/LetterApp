@@ -141,6 +141,31 @@ internal sealed class ScentRepository(AppDbContext db) : MektupApp.Domain.Scents
     public void Remove(MektupApp.Domain.Scents.ScentOption scent) => Set.Remove(scent);
 }
 
+internal sealed class AcquisitionChannelRepository(AppDbContext db) : IAcquisitionChannelRepository
+{
+    private DbSet<AcquisitionChannelOption> Set => db.Set<AcquisitionChannelOption>();
+
+    public async Task<IReadOnlyList<AcquisitionChannelOption>> ListAsync(bool activeOnly, CancellationToken ct = default) =>
+        await Set.Where(o => !activeOnly || o.IsActive).OrderBy(o => o.SortOrder).ThenBy(o => o.Name).ToListAsync(ct);
+
+    public Task<AcquisitionChannelOption?> GetAsync(Guid id, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(o => o.Id == id, ct);
+
+    public Task<AcquisitionChannelOption?> GetByKeyAsync(string key, CancellationToken ct = default) =>
+        Set.FirstOrDefaultAsync(o => o.Key == key, ct);
+
+    public async Task<bool> IsUsedAsync(string key, CancellationToken ct = default) =>
+        await db.Customers.AnyAsync(c => c.AcquisitionChannel == key, ct)
+        || await db.Set<PendingRegistration>().AnyAsync(p => p.Channel == key, ct);
+
+    // SQL Server varsayılan harmanlaması büyük/küçük harf duyarsızdır.
+    public Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default) =>
+        Set.AnyAsync(o => o.Name == name && o.Id != exceptId, ct);
+
+    public void Add(AcquisitionChannelOption option) => Set.Add(option);
+    public void Remove(AcquisitionChannelOption option) => Set.Remove(option);
+}
+
 internal sealed class ExpenseRepository(AppDbContext db) : MektupApp.Domain.Expenses.IExpenseRepository
 {
     private DbSet<MektupApp.Domain.Expenses.Expense> Set => db.Set<MektupApp.Domain.Expenses.Expense>();

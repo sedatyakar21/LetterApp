@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using MektupApp.Application.Letters;
 using MektupApp.Domain.Common;
 using MektupApp.Domain.Letters;
@@ -91,7 +91,7 @@ public sealed class RegisterViewModel
     public bool AcceptPrivacyPolicy { get; set; }
 
     [Display(Name = "Bizi nereden duydunuz?")]
-    public MektupApp.Domain.Customers.AcquisitionChannel? Channel { get; set; }
+    public string? Channel { get; set; }
 
     [StringLength(20), Display(Name = "Arkadaşınızın referans no'su")]
     public string? ReferralCode { get; set; }

@@ -18,10 +18,12 @@ public class RegistrationServiceTests
     private readonly WhatsApp _whatsApp = new();
     private readonly ResetSettings _settings = new();
 
+    private IAcquisitionChannelRepository? _channels;
+
     private RegistrationService Service()
     {
         var uow = new UnitOfWork();
-        var accounts = new AccountService(_customers, new Hasher(), uow);
+        var accounts = new AccountService(_customers, new Hasher(), uow, _channels);
         return new(_pending, _customers, accounts, new Hasher(), _mail, _sms, _whatsApp, _settings,
             new NotificationTemplates(new NotificationOptions { SiteUrl = "https://bimektubum.com" }), uow, NullLogger<RegistrationService>.Instance);
     }
@@ -140,6 +142,25 @@ public class RegistrationServiceTests
         await Service().ConfirmAsync((await Service().StartAsync(Form("iki@example.com"))).Id, LastCode);
         await Assert.ThrowsAsync<AppException>(() => Service().ConfirmAsync(first.Id, firstCode));
         Assert.Equal("iki@example.com", Assert.Single(_customers.Items, c => c.IsEmailConfirmed).Email.Value);
+    }
+
+    [Fact]
+    public async Task Channel_must_be_an_active_option_from_the_admin_list()
+    {
+        var repo = new AcquisitionChannelServiceTests.FakeChannels();
+        repo.Add(AcquisitionChannelOption.Create(AcquisitionChannel.Friend, "Arkadaş", 10));
+        repo.Add(AcquisitionChannelOption.Create("Instagram", "Instagram", 20));
+        repo.Add(AcquisitionChannelOption.Create(AcquisitionChannel.Radio, "Radyo", 30, isActive: false));
+        _channels = repo;
+
+        RegisterCommand With(string channel) => new("Ali Veli", "ali@example.com", "0555 123 45 67", "sifre1234", channel, null, null);
+        await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(With(AcquisitionChannel.Radio)));   // pasif
+        await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(With("Yok")));                       // listede yok
+        await Assert.ThrowsAsync<AppException>(() => Service().StartAsync(With("")));                          // seçilmedi
+
+        // Yönetimden eklenen seçenek kaydedilir.
+        await Service().ConfirmAsync((await Service().StartAsync(With("Instagram"))).Id, LastCode);
+        Assert.Equal("Instagram", Assert.Single(_customers.Items).AcquisitionChannel);
     }
 
     [Fact]

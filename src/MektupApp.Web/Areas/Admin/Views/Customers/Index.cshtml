@@ -1,6 +1,7 @@
-@model CustomersIndexViewModel
+﻿@model CustomersIndexViewModel
 @using MektupApp.Domain.Customers
 @using MektupApp.Application.Admin
+@inject MektupApp.Application.Customers.AcquisitionChannelService AcquisitionChannels
 @{
     ViewData["Title"] = "Müşteriler";
     var tabValue = Model.Tab == CustomerListTab.Active ? (CustomerListTab?)null : Model.Tab;
@@ -20,9 +21,9 @@
         @if (tabValue is not null) { <input type="hidden" name="tab" value="@tabValue" /> }
         <select name="channel" class="form-select form-select-sm" style="width:auto" aria-label="Bizi nereden duydu">
             <option value="">Tüm kaynaklar</option>
-            @foreach (var ch in Enum.GetValues<AcquisitionChannel>())
+            @foreach (var ch in await AcquisitionChannels.ListAllAsync())
             {
-                <option value="@ch" selected="@(Model.Channel == ch)">@ch.DisplayName()</option>
+                <option value="@ch.Key" selected="@(Model.Channel == ch.Key)">@ch.Name@(ch.IsActive ? "" : " (pasif)")</option>
             }
         </select>
         <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" style="min-width:240px"
@@ -83,7 +84,7 @@
                         <td class="small">@c.Email</td>
                         <td class="small">@c.Phone</td>
                         <td class="small">
-                            @(c.AcquisitionChannel?.DisplayName() ?? "—")
+                            @(c.AcquisitionChannelName ?? "—")
                             @if (c.ReferredById is { } refId)
                             {
                                 <div class="text-muted">↳ <a asp-action="Details" asp-route-id="@refId" class="text-reset">@c.ReferredByName</a></div>

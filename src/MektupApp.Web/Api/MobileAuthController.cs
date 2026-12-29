@@ -18,7 +18,8 @@ public sealed record RegisterRequest(
     string? Email,
     string? Phone,
     string? Password,
-    AcquisitionChannel? Channel,
+    /// <summary>"Bizi nereden duydunuz?" seçeneğinin kodu (config'teki acquisitionChannels[].value).</summary>
+    string? Channel,
     string? ReferralCode,
     DateOnly? BirthDate,
     bool AcceptTerms,

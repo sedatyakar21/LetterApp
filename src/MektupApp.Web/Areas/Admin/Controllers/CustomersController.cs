@@ -1,4 +1,4 @@
-using MektupApp.Application.Abstractions;
+﻿using MektupApp.Application.Abstractions;
 using MektupApp.Application.Admin;
 using MektupApp.Application.Customers;
 using MektupApp.Application.Loyalty;
@@ -14,7 +14,7 @@ public class CustomersController(IAdminQueries queries, CustomerAdminService cus
 {
     /// <param name="tab">Sekme: Aktif, Onaylanmadı, Tümü, Engellenmiş, Silinmiş, Yöneticiler.</param>
     /// <param name="onaysiz">Eski bağlantılar (ör. günlük onaysız kayıt e-postası): "Üyelik onaylanmadı" sekmesi.</param>
-    public async Task<IActionResult> Index(string? q, AcquisitionChannel? channel, Guid? referredBy, CustomerListTab? tab = null,
+    public async Task<IActionResult> Index(string? q, string? channel, Guid? referredBy, CustomerListTab? tab = null,
         bool onaysiz = false, int page = 1, CancellationToken ct = default)
     {
         // Sekme verilmezse "Aktif" açılır; "Tümü" sekmesi bağlantılarda açıkça tab=All ile gelir.

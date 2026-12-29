@@ -7,7 +7,7 @@ namespace MektupApp.Domain.Tests;
 
 public class ReferralTests
 {
-    private static Customer NewCustomer(string email, AcquisitionChannel? channel = null, Customer? referrer = null) =>
+    private static Customer NewCustomer(string email, string? channel = null, Customer? referrer = null) =>
         Customer.Register("Ali Veli", new Email(email), new PhoneNumber("05551234567"), "hash", false, channel, referrer);
 
     [Fact]
