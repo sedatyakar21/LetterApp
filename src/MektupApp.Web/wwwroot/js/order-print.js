@@ -26,13 +26,29 @@
         if (first) first.classList.add("first-visible");
     }
 
+    // Basılan bölüme göre belgenin genel sayfa boyutu: zarf → seçili zarf boyutu, mektup ve belgeler → A4.
+    // Yazdırma penceresi kâğıt boyutunu buradan önerir; yazıcıda o boyut tanımlı değilse pencereden bir kez seçilir.
+    const envelopePageSizes = { z1318: "180mm 130mm", dl: "220mm 110mm", c5: "229mm 162mm", c4: "324mm 229mm" };
+    let pageSizeStyle = null;
+    function setPageSize(part) {
+        pageSizeStyle?.remove();
+        pageSizeStyle = null;
+        const size = part === "label" ? envelopePageSizes[document.getElementById("envelopeSize")?.value ?? "z1318"]
+            : part === "letter" || part === "documents" ? "A4 portrait" : null;
+        if (!size) return;
+        pageSizeStyle = document.createElement("style");
+        pageSizeStyle.textContent = part === "label" ? `@page { size: ${size}; margin: 0; }` : `@page { size: ${size}; margin: 12mm; }`;
+        document.head.appendChild(pageSizeStyle);
+    }
+
     function printPart(part) {
         showOnly(part === "all" ? parts : [part]);
+        setPageSize(part);
         window.print();
     }
 
-    // Yazdırma penceresi kapanınca tüm bölümler yeniden görünür.
-    window.addEventListener("afterprint", () => showOnly(parts));
+    // Yazdırma penceresi kapanınca tüm bölümler yeniden görünür ve sayfa boyutu varsayılana (A4) döner.
+    window.addEventListener("afterprint", () => { showOnly(parts); setPageSize(null); });
     printButtons.forEach(b => b.addEventListener("click", () => printPart(b.dataset.print)));
 
     // ---------------- Uzun mektubu sayfalara bölme ----------------
