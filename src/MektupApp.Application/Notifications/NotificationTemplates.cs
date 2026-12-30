@@ -60,10 +60,10 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
 
     public NotificationContent LetterDelivered(string name, string recipientName, Guid letterId) => Email(NotificationType.LetterDelivered, EmailTemplateKey.LetterDelivered,
         new() { ["Ad"] = FirstName(name), ["Alici"] = recipientName },
-        $"{Site}/mektup/{letterId}#review",
-        sms: $"{Brand}: Mektubunuz {recipientName} adlı alıcıya teslim edildi. Deneyiminizi değerlendirin: {Site}/mektup/{letterId}#review")
+        $"{Site}/mektup/{letterId}/yorum",
+        sms: $"{Brand}: Mektubunuz {recipientName} adlı alıcıya teslim edildi. Yorum yazın: {Site}/mektup/{letterId}/yorum")
         with { Push = Push(NotificationType.LetterDelivered, "Mektubunuz teslim edildi 💌",
-            $"{recipientName} adlı alıcıya mektubunuz teslim edildi. Deneyiminizi değerlendirmek ister misiniz?", "letter", letterId) };
+            $"{recipientName} adlı alıcıya mektubunuz teslim edildi. Dokunun, yorumunuzu yazın ⭐", "letter", letterId) };
 
     public NotificationContent OrderCancelled(string name, string recipientName, decimal refundAmount, Guid? letterId = null) => (refundAmount > 0
         ? Email(NotificationType.OrderCancelled, EmailTemplateKey.OrderCancelledWithRefund,

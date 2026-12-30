@@ -47,6 +47,9 @@ internal sealed class CustomerReviewRepository(AppDbContext db) : ICustomerRevie
     public Task<CustomerReview?> GetByLetterAsync(Guid letterId, CancellationToken ct = default) =>
         Set.FirstOrDefaultAsync(r => r.LetterId == letterId, ct);
 
+    public async Task<IReadOnlyList<Guid>> ListLetterIdsByCustomerAsync(Guid customerId, CancellationToken ct = default) =>
+        await Set.AsNoTracking().Where(r => r.CustomerId == customerId).Select(r => r.LetterId).ToListAsync(ct);
+
     public Task<(IReadOnlyList<CustomerReview> Items, int Total)> ListApprovedAsync(int page, int pageSize, CancellationToken ct = default) =>
         ListByStatusAsync(ModerationStatus.Approved, page, pageSize, ct);
 

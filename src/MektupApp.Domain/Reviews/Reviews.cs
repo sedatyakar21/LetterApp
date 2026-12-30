@@ -142,6 +142,8 @@ public interface ICustomerReviewRepository
 {
     Task<CustomerReview?> GetAsync(Guid id, CancellationToken ct = default);
     Task<CustomerReview?> GetByLetterAsync(Guid letterId, CancellationToken ct = default);
+    /// <summary>Üyenin yorum yazdığı mektupların kimlikleri (durumdan bağımsız).</summary>
+    Task<IReadOnlyList<Guid>> ListLetterIdsByCustomerAsync(Guid customerId, CancellationToken ct = default);
     Task<(IReadOnlyList<CustomerReview> Items, int Total)> ListApprovedAsync(int page, int pageSize, CancellationToken ct = default);
     Task<RatingSummary> GetApprovedSummaryAsync(CancellationToken ct = default);
     Task<(IReadOnlyList<CustomerReview> Items, int Total)> ListByStatusAsync(ModerationStatus? status, int page, int pageSize, CancellationToken ct = default);

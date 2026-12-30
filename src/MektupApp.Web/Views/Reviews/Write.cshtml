@@ -1,0 +1,45 @@
+@model ReviewWriteViewModel
+@{
+    ViewData["Title"] = "Yorum Yaz";
+    var l = Model.Letter;
+}
+<div class="container py-4" style="max-width: 640px">
+    <a asp-controller="Letters" asp-action="Details" asp-route-id="@l.Id" class="small">← Mektubun detayı</a>
+    <h1 class="h3 mt-1 mb-3">⭐ Yorum Yaz</h1>
+
+    <div class="card mb-3">
+        <div class="card-body small">
+            <div><strong>Alıcı:</strong> @l.RecipientName</div>
+            <div class="text-muted">@l.RecipientAddress.District / @l.RecipientAddress.City</div>
+            <div class="mt-1"><partial name="_StatusBadge" model="l.Status" /></div>
+        </div>
+    </div>
+
+    <div class="card mb-3 @(Model.Review is null ? "border-warning shadow-sm" : "")" id="review">
+        <div class="card-body">
+            @if (Model.Review is null)
+            {
+                <p class="mb-2">Mektubunuz yerine ulaştı 💌 Deneyiminizi birkaç cümleyle paylaşır mısınız?</p>
+                <p class="small text-muted">Yorumunuz onaylandıktan sonra <a asp-controller="Reviews" asp-action="Index">Yorumlar</a> sayfasında adınız ve soyadınızın baş harfiyle görünür.</p>
+                <partial name="_ReviewForm" model="(l.Id, Model.Reward)" />
+            }
+            else
+            {
+                <div class="fw-semibold mb-2">Yorumunuz</div>
+                <partial name="_MyReview" model="Model.Review" />
+                @if (Model.Review.Status == MektupApp.Domain.Reviews.ModerationStatus.Pending && Model.Reward > 0)
+                {
+                    <div class="small text-muted mt-2">🎁 Yorumunuz onaylanınca @Model.Reward.ToString("N2") MektupPuan hesabınıza eklenir.</div>
+                }
+            }
+        </div>
+    </div>
+
+    @if (Model.OtherAwaiting > 0)
+    {
+        <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Yorum bekleyen @Model.OtherAwaiting mektubunuz daha var.</span>
+            <a class="btn btn-sm btn-primary" asp-action="Pending">Onlara da yorum yaz</a>
+        </div>
+    }
+</div>

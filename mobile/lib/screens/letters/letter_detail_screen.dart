@@ -476,6 +476,11 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
         const SizedBox(height: 12),
         _pendingPayment(l),
       ],
+      // Teslim edilip yorum yazılmamışsa yorum kartı en üstte: "teslim edildi" bildirimine dokunan müşteri aramadan bulsun.
+      if (l.canReview) ...[
+        const SizedBox(height: 12),
+        _ReviewCard(letter: l, onSubmitted: _show),
+      ],
       const SizedBox(height: 12),
       // Mektup önizlemesi
       _LetterPreview(letter: l, settings: settings),
@@ -527,7 +532,7 @@ class _LetterDetailScreenState extends State<LetterDetailScreen> {
         const SizedBox(height: 12),
         _invoices(l),
       ],
-      if (l.canReview || l.review != null) ...[
+      if (l.review != null) ...[
         const SizedBox(height: 12),
         _ReviewCard(letter: l, onSubmitted: _show),
       ],

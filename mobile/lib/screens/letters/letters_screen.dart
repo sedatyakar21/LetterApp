@@ -367,6 +367,16 @@ class _LetterTile extends StatelessWidget {
                         ? '(Mektup metni henüz yazılmadı)'
                         : letter.preview.replaceAll(RegExp(r'\s+'), ' '),
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Brand.muted)),
+                if (letter.canReview) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xFFFFF3CD), borderRadius: BorderRadius.circular(12)),
+                    child: Text(
+                        (AppScope.of(context).settings?.reviewReward ?? 0) > 0 ? '⭐ Yorum yaz, MektupPuan kazan' : '⭐ Yorum yaz',
+                        style: const TextStyle(color: Color(0xFF7A5A00), fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Row(children: [
                   Text(dateText(letter.updatedAt), style: TextStyle(color: Brand.muted, fontSize: 12)),

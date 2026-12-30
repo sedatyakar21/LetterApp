@@ -1,0 +1,12 @@
+@model MektupApp.Application.Reviews.ReviewDto
+@* Üyenin yazdığı yorum ve onay durumu. *@
+<partial name="_Stars" model="(double)Model.Rating" />
+<p class="mt-2 mb-2">“@Model.Comment”</p>
+<span class="badge @(Model.Status switch {
+    MektupApp.Domain.Reviews.ModerationStatus.Approved => "bg-success",
+    MektupApp.Domain.Reviews.ModerationStatus.Rejected => "bg-secondary",
+    _ => "bg-warning text-dark" })">@Model.Status.DisplayName()</span>
+@if (Model.Status == MektupApp.Domain.Reviews.ModerationStatus.Rejected && Model.RejectionReason is not null)
+{
+    <div class="small text-muted mt-1">Neden: @Model.RejectionReason</div>
+}

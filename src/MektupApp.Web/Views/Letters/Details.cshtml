@@ -28,6 +28,19 @@
         </div>
     </div>
 
+    @* Teslim edilmiş, yorum yazılmamış mektupta yorum formu sayfanın en üstünde (bildirimlerden gelen müşteri aramadan bulsun). *@
+    @if (Model.Status == LetterStatus.Delivered && ViewBag.Review is null)
+    {
+        var reward = ViewBag.ReviewReward is decimal rr ? rr : 0m;
+        <div class="card mb-3 border-warning shadow-sm" id="review">
+            <div class="card-header fw-semibold bg-warning-subtle">⭐ Mektubunuz yerine ulaştı, deneyiminizi puanlayın</div>
+            <div class="card-body">
+                <p class="small text-muted">Yorumunuz onaylandıktan sonra <a asp-controller="Reviews" asp-action="Index">Yorumlar</a> sayfasında adınız ve soyadınızın baş harfiyle görünür.</p>
+                <partial name="_ReviewForm" model="(Model.Id, reward)" />
+            </div>
+        </div>
+    }
+
     @* Telefonda sıra: özet, mektup (uzunsa kısaltılmış), diğer bölümler. Geniş ekranda solda mektup, sağda özet ve diğerleri. *@
     <div class="letter-detail">
         <div class="letter-detail-summary">
@@ -195,48 +208,11 @@
                 </div>
             </div>
 
-            @if (Model.Status == LetterStatus.Delivered)
+            @if (Model.Status == LetterStatus.Delivered && ViewBag.Review is MektupApp.Application.Reviews.ReviewDto myReview)
             {
-                var review = ViewBag.Review as MektupApp.Application.Reviews.ReviewDto;
                 <div class="card mb-3" id="review">
                     <div class="card-header fw-semibold">⭐ Değerlendirmeniz</div>
-                    <div class="card-body">
-                        @if (review is null)
-                        {
-                            <p class="small text-muted">Mektubunuz yerine ulaştı. Deneyiminizi paylaşır mısınız? Yorumunuz onaylandıktan sonra <a asp-controller="Reviews" asp-action="Index">Yorumlar</a> sayfasında adınız ve soyadınızın baş harfiyle görünür.</p>
-                            @if (ViewBag.ReviewReward is decimal reviewReward && reviewReward > 0)
-                            {
-                                <div class="alert alert-success small py-2">🎁 Yorumunuz onaylanınca <strong>@reviewReward.ToString("N2") MektupPuan</strong> kazanırsınız.</div>
-                            }
-                            <form asp-controller="Reviews" asp-action="Submit" asp-route-id="@Model.Id" method="post">
-                                <fieldset class="star-input mb-2">
-                                    <legend class="visually-hidden">Puanınız</legend>
-                                    @for (var s = 5; s >= 1; s--)
-                                    {
-                                        <input type="radio" id="star@(s)" name="rating" value="@s" required @(s == 5 ? "checked" : "") />
-                                        <label for="star@(s)" title="@s yıldız">★</label>
-                                    }
-                                </fieldset>
-                                <textarea name="comment" class="form-control" rows="3" required
-                                          minlength="@MektupApp.Domain.Reviews.CustomerReview.CommentMin" maxlength="@MektupApp.Domain.Reviews.CustomerReview.CommentMax"
-                                          placeholder="Mektubunuz nasıl ulaştı, alıcı ne hissetti?"></textarea>
-                                <button type="submit" class="btn btn-primary btn-sm mt-2">Yorumu Gönder</button>
-                            </form>
-                        }
-                        else
-                        {
-                            <partial name="_Stars" model="(double)review.Rating" />
-                            <p class="mt-2 mb-2">“@review.Comment”</p>
-                            <span class="badge @(review.Status switch {
-                                MektupApp.Domain.Reviews.ModerationStatus.Approved => "bg-success",
-                                MektupApp.Domain.Reviews.ModerationStatus.Rejected => "bg-secondary",
-                                _ => "bg-warning text-dark" })">@review.Status.DisplayName()</span>
-                            @if (review.Status == MektupApp.Domain.Reviews.ModerationStatus.Rejected && review.RejectionReason is not null)
-                            {
-                                <div class="small text-muted mt-1">Neden: @review.RejectionReason</div>
-                            }
-                        }
-                    </div>
+                    <div class="card-body"><partial name="_MyReview" model="myReview" /></div>
                 </div>
             }
 

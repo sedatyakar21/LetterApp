@@ -5,6 +5,10 @@ using MektupApp.Domain.Letters;
 
 namespace MektupApp.Web.Models;
 
+/// <summary>Tek mektubun yorum sayfası: mektup, varsa yorumu, yorum puanı ve yorum bekleyen diğer mektup sayısı.</summary>
+public sealed record ReviewWriteViewModel(LetterDetailsDto Letter, MektupApp.Application.Reviews.ReviewDto? Review,
+    decimal Reward, int OtherAwaiting);
+
 /// <summary>Şifremi unuttum: e-posta adresi ve gönderim yöntemi.</summary>
 public sealed class ForgotPasswordViewModel
 {

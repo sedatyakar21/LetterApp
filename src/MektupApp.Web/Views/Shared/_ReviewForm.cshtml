@@ -1,0 +1,23 @@
+@model (Guid LetterId, decimal Reward)
+@* Teslim edilen mektuba yorum formu: mektup detayı ve "Yorum yaz" sayfası ortak kullanır. *@
+@if (Model.Reward > 0)
+{
+    <div class="alert alert-success small py-2">🎁 Yorumunuz onaylanınca <strong>@Model.Reward.ToString("N2") MektupPuan</strong> kazanırsınız.</div>
+}
+<form asp-controller="Reviews" asp-action="Submit" asp-route-id="@Model.LetterId" method="post">
+    <div class="small fw-semibold mb-1">1. Puanınız</div>
+    <fieldset class="star-input mb-2">
+        <legend class="visually-hidden">Puanınız</legend>
+        @for (var s = 5; s >= 1; s--)
+        {
+            <input type="radio" id="star@(s)-@Model.LetterId" name="rating" value="@s" required @(s == 5 ? "checked" : "") />
+            <label for="star@(s)-@Model.LetterId" title="@s yıldız">★</label>
+        }
+    </fieldset>
+    <label class="small fw-semibold mb-1 d-block" for="comment-@Model.LetterId">2. Yorumunuz</label>
+    <textarea id="comment-@Model.LetterId" name="comment" class="form-control" rows="3" required
+              minlength="@MektupApp.Domain.Reviews.CustomerReview.CommentMin" maxlength="@MektupApp.Domain.Reviews.CustomerReview.CommentMax"
+              placeholder="Mektubunuz nasıl ulaştı, alıcı ne hissetti?"></textarea>
+    <div class="form-text">En az @MektupApp.Domain.Reviews.CustomerReview.CommentMin karakter.</div>
+    <button type="submit" class="btn btn-primary mt-2">Yorumu Gönder</button>
+</form>

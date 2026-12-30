@@ -1,0 +1,39 @@
+@model IReadOnlyList<MektupApp.Application.Reviews.AwaitingReviewDto>
+@{
+    ViewData["Title"] = "Yorum Yaz";
+    var reward = ViewBag.ReviewReward is decimal r ? r : 0m;
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+<div class="container py-4" style="max-width: 640px">
+    <h1 class="h3 mb-3">⭐ Yorum Yaz</h1>
+
+    @if (Model.Count == 0)
+    {
+        <div class="text-center text-muted py-5 border rounded">
+            <div class="display-6">💌</div>
+            <p class="mt-2 mb-1">Yorum bekleyen mektubunuz yok.</p>
+            <p class="small">Mektubunuz teslim edildiğinde buradan yorum yazabilirsiniz@(reward > 0 ? $" ve {reward:N2} MektupPuan kazanabilirsiniz" : "").</p>
+            <a class="btn btn-outline-primary" asp-controller="Letters" asp-action="Index">Mektuplarım</a>
+        </div>
+    }
+    else
+    {
+        <p class="text-muted">Teslim edilen mektuplarınızdan birini seçip yorumunuzu yazın.
+            @if (reward > 0) { <strong class="text-success">Onaylanan her yorum için @reward.ToString("N2") MektupPuan kazanırsınız. 🎁</strong> }
+        </p>
+        <div class="list-group">
+            @foreach (var a in Model)
+            {
+                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2"
+                   asp-action="Write" asp-route-id="@a.LetterId">
+                    <span>
+                        <span class="fw-semibold">@a.RecipientName</span>
+                        @if (a.RecipientCity is not null) { <span class="text-muted"> · @a.RecipientCity</span> }
+                        <br /><span class="small text-muted">Teslim: @a.DeliveredAt.ToTurkeyTime().ToString("d MMMM yyyy", tr)</span>
+                    </span>
+                    <span class="btn btn-sm btn-primary">Yorum yaz</span>
+                </a>
+            }
+        </div>
+    }
+</div>

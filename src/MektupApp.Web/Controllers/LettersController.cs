@@ -24,8 +24,14 @@ public class LettersController(LetterService letters, AccountService accounts, P
     private Guid CustomerId => User.GetCustomerId();
 
     [HttpGet("mektuplarim")]
-    public async Task<IActionResult> Index(CancellationToken ct) =>
-        View(await letters.ListMineAsync(CustomerId, ct));
+    public async Task<IActionResult> Index([FromServices] MektupApp.Application.Reviews.ReviewService reviews,
+        [FromServices] MektupApp.Application.Loyalty.LoyaltyService loyalty, CancellationToken ct)
+    {
+        // Teslim edilip yorum yazılmamış mektuplar: üstte hatırlatma, satırda "Yorum yaz" düğmesi.
+        ViewBag.AwaitingReview = (await reviews.ListAwaitingAsync(CustomerId, ct)).Select(a => a.LetterId).ToHashSet();
+        ViewBag.ReviewReward = (await loyalty.GetSettingsAsync(ct)).ReviewReward;
+        return View(await letters.ListMineAsync(CustomerId, ct));
+    }
 
     /// <param name="yeni">Taslak uyarısı gösterilmesin (Mektuplarım'dan "Yeni Mektup": taslaklar zaten orada görünüyor).</param>
     [HttpGet("mektup-yaz")]

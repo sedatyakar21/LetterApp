@@ -10,6 +10,8 @@
     var showUnsent = unsent.Count > 0;
 
     var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var awaitingReview = ViewBag.AwaitingReview as HashSet<Guid> ?? [];
+    var reviewReward = ViewBag.ReviewReward is decimal rr ? rr : 0m;
     // Taslak düzenlemeye, ödemesi bekleyen ödemeye, diğerleri mektubun kendisine açılır.
     static (string Action, string Label) OpenAction(LetterStatus s) => s switch
     {
@@ -32,7 +34,12 @@
                                 <div class="fw-semibold text-truncate letters-preview">@(string.IsNullOrWhiteSpace(l.Preview) ? "(boş)" : l.Preview)</div>
                                 <div class="text-muted small">» @l.RecipientName · @l.RecipientType.DisplayName()</div>
                                 <div class="small">@l.UpdatedAt.ToTurkeyTime().ToString("d MMMM yyyy, dddd - HH:mm", tr)</div>
-                                <div class="mt-1"><partial name="_StatusBadge" model="l.Status" /></div>
+                                <div class="mt-1"><partial name="_StatusBadge" model="l.Status" />
+                                    @if (awaitingReview.Contains(l.Id))
+                                    {
+                                        <a class="btn btn-sm btn-warning py-0 ms-1" asp-controller="Reviews" asp-action="Write" asp-route-id="@l.Id">⭐ Yorum yaz</a>
+                                    }
+                                </div>
                             </td>
                             <td class="text-center letters-btn">
                                 <a class="btn btn-sm btn-primary px-3" href="@Url.Action(open.Action, new { id = l.Id })">@open.Label</a>
@@ -83,6 +90,15 @@
     }
     else
     {
+        if (awaitingReview.Count > 0)
+        {
+            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span>⭐ <strong>@(awaitingReview.Count == 1 ? "Teslim edilen mektubunuz" : $"Teslim edilen {awaitingReview.Count} mektubunuz")</strong> yorumunuzu bekliyor.
+                    @if (reviewReward > 0) { <span>Onaylanan her yorum için <strong>@reviewReward.ToString("N2") MektupPuan</strong> kazanırsınız. 🎁</span> }
+                </span>
+                <a class="btn btn-sm btn-primary" asp-controller="Reviews" asp-action="Pending">Yorum yaz</a>
+            </div>
+        }
         <ul class="nav nav-tabs mb-3" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link @(showUnsent ? "active" : "")" id="tab-unsent" data-bs-toggle="tab" data-bs-target="#pane-unsent"

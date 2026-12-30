@@ -48,8 +48,9 @@ public sealed record LetterPrefillApiDto(
     string RecipientType, string RecipientName, string? RecipientDetail, string? RecipientFatherName, string? RecipientWard,
     AddressDto RecipientAddress, string SenderName, AddressDto SenderAddress);
 
+/// <param name="CanReview">Teslim edildi ve henüz yorum yazılmadı: listede "Yorum yaz" işareti.</param>
 public sealed record LetterSummaryApiDto(Guid Id, string RecipientName, string RecipientType, string Status, string StatusLabel,
-    string Preview, DateTime UpdatedAt, string? TrackingCode);
+    string Preview, DateTime UpdatedAt, string? TrackingCode, bool CanReview = false);
 
 /// <param name="Id">Yönetim panelindeki koku (koku listeden silinmişse boş olabilir).</param>
 public sealed record ScentApiDto(Guid? Id, string Name);
@@ -235,10 +236,13 @@ public sealed class MobileLettersController(
     }
 
     [HttpGet]
-    public async Task<IReadOnlyList<LetterSummaryApiDto>> List(CancellationToken ct) =>
-        (await letters.ListMineAsync(CustomerId, ct)).Select(l => new LetterSummaryApiDto(
+    public async Task<IReadOnlyList<LetterSummaryApiDto>> List(CancellationToken ct)
+    {
+        var awaiting = (await reviews.ListAwaitingAsync(CustomerId, ct)).Select(a => a.LetterId).ToHashSet();
+        return (await letters.ListMineAsync(CustomerId, ct)).Select(l => new LetterSummaryApiDto(
             l.Id, l.RecipientName, l.RecipientType.ToString(), l.Status.ToString(), l.Status.DisplayName(),
-            l.Preview, l.UpdatedAt, l.TrackingCode)).ToList();
+            l.Preview, l.UpdatedAt, l.TrackingCode, awaiting.Contains(l.Id))).ToList();
+    }
 
     [HttpGet("{id:guid}")]
     public Task<LetterApiDto> Get(Guid id, CancellationToken ct) => DetailsAsync(id, ct);

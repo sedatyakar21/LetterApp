@@ -19,6 +19,9 @@ public sealed record ReviewDto(
     string? RejectionReason,
     DateTime CreatedAt);
 
+/// <summary>Yorum bekleyen (teslim edilmiş) mektup.</summary>
+public sealed record AwaitingReviewDto(Guid LetterId, string RecipientName, string? RecipientCity, DateTime DeliveredAt);
+
 public sealed record BlogCommentDto(
     Guid Id,
     Guid BlogPostId,
@@ -55,6 +58,17 @@ public sealed class ReviewService(
     {
         var r = await reviews.GetByLetterAsync(letterId, ct);
         return r is null || r.CustomerId != customerId ? null : ToDto(r);
+    }
+
+    /// <summary>Teslim edilmiş ama henüz yorum yazılmamış mektuplar (en yeni önce): "Yorum yaz" bağlantıları ve hatırlatmalar.</summary>
+    public async Task<IReadOnlyList<AwaitingReviewDto>> ListAwaitingAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var reviewed = (await reviews.ListLetterIdsByCustomerAsync(customerId, ct)).ToHashSet();
+        return (await letters.ListByCustomerAsync(customerId, ct))
+            .Where(l => l.Status == LetterStatus.Delivered && !reviewed.Contains(l.Id))
+            .OrderByDescending(l => l.UpdatedAt)
+            .Select(l => new AwaitingReviewDto(l.Id, l.Recipient.FullName, l.Recipient.Address.City, l.UpdatedAt))
+            .ToList();
     }
 
     public async Task SubmitAsync(Guid customerId, Guid letterId, int rating, string comment, CancellationToken ct = default)

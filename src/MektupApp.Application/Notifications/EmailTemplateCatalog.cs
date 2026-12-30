@@ -89,7 +89,7 @@ public static class EmailTemplateCatalog
             new("Mektubunuz teslim edildi – {Alici}", "Mektubunuz teslim edildi 💌",
                 "Merhaba {Ad}, **{Alici}** adlı alıcıya gönderdiğiniz mektup yerine ulaştı.\n\n" +
                 "Deneyiminizi paylaşırsanız çok seviniriz; yorumunuz diğer müşterilerimize yol gösterir.",
-                "Değerlendir")),
+                "Yorum Yaz")),
 
         new(EmailTemplateKey.OrderCancelledWithRefund, CustomerGroup, "Sipariş iptal (iadeli)",
             "Ödenmiş sipariş iptal edilip para iadesi başlatıldığında.",

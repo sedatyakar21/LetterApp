@@ -489,10 +489,14 @@ class LetterSummary {
         statusLabel = j['statusLabel'] as String,
         preview = j['preview'] as String,
         updatedAt = _dt(j['updatedAt']),
-        trackingCode = j['trackingCode'] as String?;
+        trackingCode = j['trackingCode'] as String?,
+        canReview = j['canReview'] as bool? ?? false;
   final String id, recipientName, recipientType, status, statusLabel, preview;
   final DateTime updatedAt;
   final String? trackingCode;
+
+  /// Teslim edildi, henüz yorum yazılmadı (eski sunucuda alan yoksa false).
+  final bool canReview;
 }
 
 class Photo {
