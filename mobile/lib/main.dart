@@ -9,6 +9,7 @@ import 'api/models.dart' show UpdateNeed;
 import 'screens/app_update.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home_shell.dart';
+import 'state/app_links.dart';
 import 'state/push.dart';
 import 'state/session.dart';
 import 'ui/common.dart';
@@ -23,6 +24,8 @@ Future<void> main() async {
   final session = Session();
   final navigatorKey = GlobalKey<NavigatorState>();
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
+  // Site bağlantıları (bimektubum.com/mektup/...): runApp'tan önce kaydolur ki varsayılan yönlendirmeden önce yakalasın.
+  AppLinks(session, navigatorKey: navigatorKey).init();
   runApp(BiMektupApp(session: session, navigatorKey: navigatorKey, messengerKey: messengerKey));
   session.start();
   // Anlık bildirimler: giriş yapılınca cihaz kaydı, bildirime dokununca ilgili ekran.
@@ -103,6 +106,11 @@ class _BiMektupAppState extends State<BiMektupApp> with WidgetsBindingObserver {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => KeyboardDoneBar(child: child ?? const SizedBox.shrink()),
         home: const RootGate(),
+        // Bağlantıyla açılışta ilk rota site adresi olur (/mektup/...); uygulama her zaman ana ekrandan başlar,
+        // mektubu AppLinks açar.
+        onGenerateInitialRoutes: (_) => [
+          MaterialPageRoute<void>(builder: (_) => const RootGate(), settings: const RouteSettings(name: '/')),
+        ],
       ),
     );
   }

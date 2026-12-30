@@ -28,6 +28,19 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Gelen bağlantı Flutter'a iletilir (lib/state/app_links.dart). -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
+            <!-- App Links: bildirimlerdeki https://bimektubum.com/mektup/... bağlantıları uygulamada açılır.
+                 Doğrulama için site /.well-known/assetlinks.json dosyasını sunar (AppLinks ayarı). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="bimektubum.com"/>
+                <data android:host="www.bimektubum.com"/>
+                <data android:pathPrefix="/mektup/"/>
+            </intent-filter>
         </activity>
         <!-- Web sitesiyle ilişki (bkz. res/values/strings.xml → asset_statements). -->
         <!-- Anlık bildirimler: kanal MainActivity'de oluşturulur (sunucu da bu kanalı kullanır). -->

@@ -36,6 +36,9 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>BiMektubum</string>
+	<!-- Universal Links (bimektubum.com/mektup/...) Flutter'a iletilir: lib/state/app_links.dart -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -73,6 +73,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<SecurityCodeService>();
 builder.Services.AddSingleton(TurkeyLocations.Load(builder.Environment.WebRootPath));
 builder.Services.Configure<SupportOptions>(builder.Configuration.GetSection(SupportOptions.Section));
+builder.Services.Configure<AppLinksOptions>(builder.Configuration.GetSection(AppLinksOptions.Section));
 
 // PayTR ödemede müşterinin gerçek IP'sini (user_ip) ister. Uygulama Nginx / yük dengeleyici arkasındaysa
 // X-Forwarded-For okunur; proxy adresini ForwardedHeadersOptions.KnownProxies'e ekleyin.
