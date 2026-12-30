@@ -71,6 +71,14 @@ public class CustomersController(IAdminQueries queries, CustomerAdminService cus
             DetailsUrl(id));
     }
 
+    /// <summary>Üyeye yeni şifre belirler; eski şifre sorulmaz, üyenin açık oturumları kapanır.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Password(Guid id, string? newPassword, string? confirmPassword, CancellationToken ct)
+    {
+        await customers.SetPasswordAsync(id, newPassword, confirmPassword, ct);
+        return BackWith("Şifre değiştirildi. Üyenin açık oturumları kapandı; yeni şifreyle giriş yapabilir.", DetailsUrl(id));
+    }
+
     [HttpPost]
     public async Task<IActionResult> BirthDate(Guid id, DateOnly? birthDate, CancellationToken ct)
     {

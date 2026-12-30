@@ -6,8 +6,24 @@ using MektupApp.Domain.Customers;
 namespace MektupApp.Application.Admin;
 
 /// <summary>Yöneticinin müşteri hesapları üzerindeki işlemleri.</summary>
-public sealed class CustomerAdminService(ICustomerRepository customers, IPendingRegistrationRepository pending, IUnitOfWork unitOfWork)
+public sealed class CustomerAdminService(ICustomerRepository customers, IPendingRegistrationRepository pending, IUnitOfWork unitOfWork,
+    IPasswordHasher hasher)
 {
+    /// <summary>
+    /// Yönetici üyeye yeni şifre belirler (ör. telefonla arayıp şifresini unutan üye). Eski şifre sorulmaz;
+    /// üyenin açık oturumları kapanır ve yeni şifreyle giriş yapar.
+    /// </summary>
+    public async Task SetPasswordAsync(Guid customerId, string? newPassword, string? confirmPassword, CancellationToken ct = default)
+    {
+        var customer = await customers.GetAsync(customerId, ct) ?? throw new AppException("Müşteri bulunamadı.");
+        if (customer.IsDeleted) throw new AppException("Silinmiş hesabın şifresi değiştirilemez.");
+        if (string.IsNullOrEmpty(newPassword) || newPassword.Length < AccountService.MinPasswordLength)
+            throw new AppException($"Şifre en az {AccountService.MinPasswordLength} karakter olmalıdır.");
+        if (newPassword != confirmPassword) throw new AppException("Şifreler birbiriyle aynı değil.");
+        customer.ChangePasswordHash(hasher.Hash(newPassword));
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
     /// <summary>
     /// Onay kodunu girmemiş üyeliği yönetici onaylar: üye kayıt formundaki şifresiyle (ya da Google ile) giriş yapabilir,
     /// hoş geldin bildirimi gider, bekleyen onay kodları geçersizleşir.

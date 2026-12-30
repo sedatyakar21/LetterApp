@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using MektupApp.Application.Abstractions;
 using MektupApp.Application.Customers;
 using MektupApp.Application.Notifications;
@@ -62,7 +62,7 @@ public class RegistrationServiceTests
         var p = await Service().StartAsync(Form());
         var code = LastCode;
         var c = Assert.Single(_customers.Items);
-        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork(), new Hasher());
 
         await admin.ConfirmMembershipAsync(c.Id);
         Assert.True(c.IsEmailConfirmed);
@@ -82,9 +82,26 @@ public class RegistrationServiceTests
         var waiting = Assert.Single(_customers.Items);
         await Service().ConfirmAsync((await Service().StartAsync(Form("iki@example.com"))).Id, LastCode);
 
-        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork(), new Hasher());
         await Assert.ThrowsAsync<AppException>(() => admin.ConfirmMembershipAsync(waiting.Id));
         Assert.False(waiting.IsEmailConfirmed);
+    }
+
+    [Fact]
+    public async Task Admin_sets_new_password_without_old_one()
+    {
+        await Service().ConfirmAsync((await Service().StartAsync(Form("bir@example.com"))).Id, LastCode);
+        var c = Assert.Single(_customers.Items);
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork(), new Hasher());
+
+        await Assert.ThrowsAsync<AppException>(() => admin.SetPasswordAsync(c.Id, "kisa", "kisa"));
+        await Assert.ThrowsAsync<AppException>(() => admin.SetPasswordAsync(c.Id, "yenisifre99", "yenisifre98"));
+        await admin.SetPasswordAsync(c.Id, "yenisifre99", "yenisifre99");
+
+        var accounts = new AccountService(_customers, new Hasher(), new UnitOfWork());
+        Assert.Null(await accounts.AuthenticateAsync("bir@example.com", "sifre1234"));
+        Assert.Equal(c.Id, (await accounts.AuthenticateAsync("bir@example.com", "yenisifre99"))!.Id);
+        Assert.NotNull(c.PasswordChangedAt); // açık oturumlar geçersiz sayılır
     }
 
     [Fact]
@@ -92,7 +109,7 @@ public class RegistrationServiceTests
     {
         await Service().ConfirmAsync((await Service().StartAsync(Form("bir@example.com"))).Id, LastCode);
         var c = Assert.Single(_customers.Items);
-        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork(), new Hasher());
 
         Assert.Empty(await admin.UpdateContactAsync(c.Id, "Ali Veli", "bir@example.com", "0555 123 45 67"));
         var changed = await admin.UpdateContactAsync(c.Id, " Ayşe Yılmaz ", "Yeni@Example.com", "0532 111 22 33");
@@ -119,7 +136,7 @@ public class RegistrationServiceTests
     {
         await Service().StartAsync(Form("bir@example.com"));
         var c = Assert.Single(_customers.Items);
-        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork());
+        var admin = new MektupApp.Application.Admin.CustomerAdminService(_customers, _pending, new UnitOfWork(), new Hasher());
 
         await Assert.ThrowsAsync<AppException>(() => admin.UpdateContactAsync(c.Id, "Ali Veli", "baska@example.com", "0555 123 45 67"));
         Assert.Equal(["ad soyad"], await admin.UpdateContactAsync(c.Id, "Ali Can", "bir@example.com", "0555 123 45 67"));

@@ -67,6 +67,23 @@
                         </div>
                     </form>
                 </details>
+                <details class="small mt-1" id="sifre">
+                    <summary class="text-primary" style="cursor:pointer">🔑 Şifre belirle</summary>
+                    <form asp-action="Password" asp-route-id="@c.Id" method="post" class="mt-2" autocomplete="off"
+                          onsubmit="if (this.newPassword.value !== this.confirmPassword.value) { alert('Şifreler birbiriyle aynı değil.'); return false; } return confirm('Üyenin şifresi değiştirilecek ve açık oturumları kapanacak. Emin misiniz?');">
+                        <label for="newPassword" class="form-label mb-0">Yeni şifre</label>
+                        <input id="newPassword" name="newPassword" type="password" class="form-control form-control-sm mb-1"
+                               minlength="@MektupApp.Application.Customers.AccountService.MinPasswordLength" maxlength="100" required autocomplete="new-password" />
+                        <label for="confirmPassword" class="form-label mb-0">Yeni şifre (tekrar)</label>
+                        <input id="confirmPassword" name="confirmPassword" type="password" class="form-control form-control-sm mb-2"
+                               minlength="@MektupApp.Application.Customers.AccountService.MinPasswordLength" maxlength="100" required autocomplete="new-password" />
+                        <button class="btn btn-sm btn-outline-primary">Şifreyi kaydet</button>
+                        <div class="form-text">
+                            En az @MektupApp.Application.Customers.AccountService.MinPasswordLength karakter. Eski şifre sorulmaz; yalnızca üyenin kimliğinden
+                            eminseniz değiştirin ve yeni şifreyi üyeye güvenli bir yoldan iletin. Üyenin açık oturumları kapanır.
+                        </div>
+                    </form>
+                </details>
             }
             @if (!c.IsDeleted && c.IsActive)
             {
