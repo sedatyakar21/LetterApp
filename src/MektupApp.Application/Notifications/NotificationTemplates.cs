@@ -18,7 +18,15 @@ public sealed record NotificationContent(NotificationType Type, string SmsText, 
 {
     /// <summary>Mobil uygulamaya anlık bildirim içeriği; null ise bu olay için anlık bildirim gönderilmez.</summary>
     public PushContent? Push { get; init; }
+    /// <summary>WhatsApp şablon mesajı; null ise bu olay WhatsApp'tan gönderilemez.</summary>
+    public WhatsAppContent? WhatsApp { get; init; }
 }
+
+/// <summary>
+/// WhatsApp şablon mesajı: <see cref="Template"/> mantıksal addır (ör. "LetterDelivered"); Meta'daki şablon adı ayardan
+/// gelir. Gövde değişkenleri sırasıyla {{1}}, {{2}}…; <see cref="ButtonParam"/> web sitesi düğmesinin adresindeki {{1}}.
+/// </summary>
+public sealed record WhatsAppContent(string Template, IReadOnlyList<string> BodyParams, string? ButtonParam = null);
 
 /// <summary>
 /// Anlık bildirim: başlık, kısa metin ve uygulamaya giden veri. Veride "screen" dokununca açılacak ekranı söyler
@@ -63,7 +71,10 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
         $"{Site}/mektup/{letterId}/yorum",
         sms: $"{Brand}: Mektubunuz {recipientName} adlı alıcıya teslim edildi. Yorum yazın: {Site}/mektup/{letterId}/yorum")
         with { Push = Push(NotificationType.LetterDelivered, "Mektubunuz teslim edildi 💌",
-            $"{recipientName} adlı alıcıya mektubunuz teslim edildi. Dokunun, yorumunuzu yazın ⭐", "letter", letterId) };
+            $"{recipientName} adlı alıcıya mektubunuz teslim edildi. Dokunun, yorumunuzu yazın ⭐", "letter", letterId),
+            // Meta şablonu: {{1}} ad, {{2}} alıcı; dinamik düğme adresi https://…/mektup/{{1}} (Meta değişkeni yalnızca
+            // adresin sonunda kabul eder), değişken "mektup-no/yorum".
+            WhatsApp = new WhatsAppContent(nameof(NotificationType.LetterDelivered), [FirstName(name), recipientName], $"{letterId}/yorum") };
 
     public NotificationContent OrderCancelled(string name, string recipientName, decimal refundAmount, Guid? letterId = null) => (refundAmount > 0
         ? Email(NotificationType.OrderCancelled, EmailTemplateKey.OrderCancelledWithRefund,

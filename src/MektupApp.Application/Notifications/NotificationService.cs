@@ -30,18 +30,25 @@ public sealed record NotificationSettingsDto(NotificationType SmsTypes, Notifica
     public NotificationType AdminTypes { get; init; }
     public int BirthdayReminderHour { get; init; } = NotificationSettings.DefaultBirthdayReminderHour;
     public NotificationType PushTypes { get; init; }
+    /// <summary>"Önce anlık bildirim, yoksa WhatsApp" açık olaylar.</summary>
+    public NotificationType WhatsAppTypes { get; init; }
     public bool PushSimulation { get; init; } = true;
     public string PushProvider { get; init; } = "";
     /// <summary>Anlık bildirim için kayıtlı cihaz sayısı (tüm üyeler).</summary>
     public int PushDeviceCount { get; init; }
 }
 
-/// <summary>Bildirimleri kuyruğa ekler: ayarlarda açık olan her kanal için bir kayıt oluşturur.</summary>
+/// <summary>
+/// Bildirimleri kuyruğa ekler: ayarlarda açık olan her kanal için bir kayıt oluşturur. "Önce anlık, yoksa WhatsApp"
+/// açık olaylarda (<see cref="NotificationSettings.WhatsAppTypes"/>) telefon kanalı tektir: anlık bildirim alan cihaz
+/// varsa yalnızca anlık bildirim, yoksa WhatsApp (şablon tanımlıysa), o da yoksa SMS.
+/// </summary>
 public sealed class NotificationService(
     INotificationRepository notifications,
     ICustomerRepository customers,
     IPushDeviceRepository devices,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IWhatsAppSender? whatsApp = null)
 {
     public async Task EnqueueAsync(Guid customerId, NotificationContent content, CancellationToken ct = default)
     {
@@ -49,16 +56,37 @@ public sealed class NotificationService(
         if (customer is null || !customer.IsActive) return;
 
         var settings = await GetSettingsAsync(ct);
-        if (settings.IsEnabled(NotificationChannel.Sms, content.Type))
-            notifications.Add(Notification.Sms(customerId, content.Type, customer.Phone.Value, content.SmsText));
+        var pushTargets = content.Push is not null && settings.IsEnabled(NotificationChannel.Push, content.Type)
+            ? await devices.ListByCustomerAsync(customerId, ct)
+            : [];
+        var smsEnabled = settings.IsEnabled(NotificationChannel.Sms, content.Type);
+
+        if (!settings.IsEnabled(NotificationChannel.WhatsApp, content.Type))
+        {
+            if (smsEnabled) notifications.Add(Notification.Sms(customerId, content.Type, customer.Phone.Value, content.SmsText));
+        }
+        else if (pushTargets.Count == 0)
+        {
+            // Anlık bildirim alamıyor: WhatsApp (gönderilemezse kuyruk SMS'e düşer), şablon tanımlı değilse doğrudan SMS.
+            if (content.WhatsApp is { } wa && whatsApp?.CanSendTemplate(wa.Template) == true)
+                notifications.Add(Notification.WhatsApp(customerId, content.Type, customer.Phone.Value, content.SmsText,
+                    WhatsAppData(wa, smsFallback: smsEnabled)));
+            else if (smsEnabled)
+                notifications.Add(Notification.Sms(customerId, content.Type, customer.Phone.Value, content.SmsText));
+        }
+
         if (settings.IsEnabled(NotificationChannel.Email, content.Type))
             notifications.Add(Notification.Email(customerId, content.Type, customer.Email.Value,
                 content.EmailSubject, content.EmailText, content.EmailHtml));
         // Anlık bildirim: üyenin kayıtlı her cihazına ayrı kayıt (biri geçersizse diğerleri etkilenmez).
-        if (content.Push is { } push && settings.IsEnabled(NotificationChannel.Push, content.Type))
-            AddPush(customerId, content.Type, push, await devices.ListByCustomerAsync(customerId, ct));
+        if (content.Push is { } push && pushTargets.Count > 0)
+            AddPush(customerId, content.Type, push, pushTargets);
         await unitOfWork.SaveChangesAsync(ct);
     }
+
+    /// <summary>WhatsApp kaydının şablon verisi; <paramref name="smsFallback"/>: kesin hatada aynı metinle SMS gönderilsin mi.</summary>
+    public static string WhatsAppData(WhatsAppContent wa, bool smsFallback) =>
+        JsonSerializer.Serialize(new WhatsAppPayload(wa.Template, wa.BodyParams, wa.ButtonParam, smsFallback));
 
     internal void AddPush(Guid? customerId, NotificationType type, PushContent push, IEnumerable<PushDevice> targets)
     {
@@ -77,7 +105,13 @@ public sealed class NotificationService(
     }
 }
 
-/// <summary>Kuyruktaki bildirimleri gönderir (arka plan servisi çağırır). Hata olursa kayıt üzerinde yeniden deneme planlanır.</summary>
+/// <summary>WhatsApp bildirim kaydında (<see cref="Notification.PushData"/>) tutulan şablon verisi.</summary>
+public sealed record WhatsAppPayload(string Template, IReadOnlyList<string> Params, string? Button, bool SmsFallback);
+
+/// <summary>
+/// Kuyruktaki bildirimleri gönderir (arka plan servisi çağırır). Hata olursa kayıt üzerinde yeniden deneme planlanır.
+/// WhatsApp mesajı kesin olarak gönderilemezse (deneme hakkı bitti / numara WhatsApp kullanmıyor) aynı metinle SMS kuyruğa eklenir.
+/// </summary>
 public sealed class NotificationDispatcher(
     INotificationRepository notifications,
     ISmsSender sms,
@@ -85,7 +119,8 @@ public sealed class NotificationDispatcher(
     IPushSender push,
     IPushDeviceRepository devices,
     IUnitOfWork unitOfWork,
-    ILogger<NotificationDispatcher> logger)
+    ILogger<NotificationDispatcher> logger,
+    IWhatsAppSender? whatsApp = null)
 {
     public async Task<int> SendDueAsync(int maxCount, CancellationToken ct = default)
     {
@@ -93,12 +128,16 @@ public sealed class NotificationDispatcher(
         foreach (var n in due)
         {
             SendResult result;
+            var payload = n.Channel == NotificationChannel.WhatsApp ? ParseWhatsApp(n.PushData) : null;
             try
             {
                 result = n.Channel switch
                 {
                     NotificationChannel.Sms => await sms.SendAsync(n.Recipient, n.Body, ct),
                     NotificationChannel.Email => await email.SendAsync(n.Recipient, n.Subject ?? "", n.Body, n.HtmlBody ?? n.Body, ct),
+                    NotificationChannel.WhatsApp => payload is null || whatsApp is null
+                        ? SendResult.Fail("WhatsApp şablon verisi okunamadı.", permanent: true)
+                        : await whatsApp.SendTemplateAsync(n.Recipient, payload.Template, payload.Params, payload.Button, ct),
                     _ => await push.SendAsync(n.Recipient, n.Subject ?? "", n.Body, PushData(n.PushData), ct)
                 };
             }
@@ -110,6 +149,9 @@ public sealed class NotificationDispatcher(
 
             if (result.Success) n.MarkSent(result.MessageId);
             else n.MarkFailed(result.Error ?? "Bilinmeyen hata", result.Permanent);
+            // WhatsApp artık denenmeyecek: müşteri bildirimsiz kalmasın, aynı metin SMS ile gider.
+            if (n.Channel == NotificationChannel.WhatsApp && n.Status == NotificationStatus.Failed && payload?.SmsFallback != false)
+                notifications.Add(Notification.Sms(n.CustomerId, n.Type, n.Recipient, n.Body));
             // Firebase cihaz kimliğini tanımıyor (uygulama silinmiş / kimlik yenilenmiş): cihaz kaydı silinir.
             if (n.Channel == NotificationChannel.Push && !result.Success && result.Permanent &&
                 await devices.GetByTokenAsync(n.Recipient, ct) is { } device)
@@ -117,6 +159,13 @@ public sealed class NotificationDispatcher(
             await unitOfWork.SaveChangesAsync(ct);
         }
         return due.Count;
+    }
+
+    private static WhatsAppPayload? ParseWhatsApp(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<WhatsAppPayload>(json); }
+        catch (JsonException) { return null; }
     }
 
     private static IReadOnlyDictionary<string, string> PushData(string? json)
@@ -148,6 +197,7 @@ public sealed class NotificationAdminService(
             AdminTypes = s.AdminTypes,
             BirthdayReminderHour = s.BirthdayReminderHour,
             PushTypes = s.PushTypes,
+            WhatsAppTypes = s.WhatsAppTypes,
             PushSimulation = push.IsSimulation,
             PushProvider = push.ProviderName,
             PushDeviceCount = await devices.CountAsync(ct)
@@ -165,10 +215,11 @@ public sealed class NotificationAdminService(
     }
 
     /// <param name="pushTypes">null: anlık bildirim ayarı değişmez.</param>
+    /// <param name="whatsAppTypes">null: "önce anlık, yoksa WhatsApp" ayarı değişmez.</param>
     public async Task UpdateSettingsAsync(NotificationType smsTypes, NotificationType emailTypes, CancellationToken ct = default,
-        NotificationType? pushTypes = null)
+        NotificationType? pushTypes = null, NotificationType? whatsAppTypes = null)
     {
-        (await service.GetSettingsAsync(ct)).Update(smsTypes, emailTypes, pushTypes);
+        (await service.GetSettingsAsync(ct)).Update(smsTypes, emailTypes, pushTypes, whatsAppTypes);
         await unitOfWork.SaveChangesAsync(ct);
     }
 

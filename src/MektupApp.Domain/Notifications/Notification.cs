@@ -8,7 +8,12 @@ public enum NotificationChannel
     [Display(Name = "SMS")] Sms = 0,
     [Display(Name = "E-posta")] Email = 1,
     /// <summary>Mobil uygulamaya anlık bildirim (Firebase Cloud Messaging). Alıcı: cihaz kimliği.</summary>
-    [Display(Name = "Anlık bildirim")] Push = 2
+    [Display(Name = "Anlık bildirim")] Push = 2,
+    /// <summary>
+    /// Müşteriye onaylı Meta şablonuyla WhatsApp mesajı. Alıcı: telefon; <see cref="Notification.Body"/> SMS metnidir
+    /// (WhatsApp gönderilemezse SMS'e düşmek için), şablon değişkenleri <see cref="Notification.PushData"/>'da JSON olarak tutulur.
+    /// </summary>
+    [Display(Name = "WhatsApp")] WhatsApp = 3
 }
 
 /// <summary>Bildirim türleri (bayrak: ayarlarda kanal başına hangi türlerin açık olduğu tek sayıda tutulur).</summary>
@@ -98,6 +103,12 @@ public sealed class Notification : AggregateRoot
         Create(customerId, NotificationChannel.Push, type, deviceToken, Guard.Required(title, "Başlık", 200), text, null,
             Guard.Optional(data, "Bildirim verisi", PushDataMax));
 
+    /// <param name="smsText">Kayıtta görünen metin; WhatsApp kesin olarak gönderilemezse aynı metinle SMS gider.</param>
+    /// <param name="templateData">Şablon adı ve değişkenleri (JSON nesnesi).</param>
+    public static Notification WhatsApp(Guid? customerId, NotificationType type, string phone, string smsText, string templateData) =>
+        Create(customerId, NotificationChannel.WhatsApp, type, phone, null, smsText, null,
+            Guard.Required(templateData, "Şablon verisi", PushDataMax));
+
     private static Notification Create(Guid? customerId, NotificationChannel channel, NotificationType type,
         string recipient, string? subject, string body, string? html, string? pushData = null)
     {
@@ -170,6 +181,12 @@ public sealed class NotificationSettings : AggregateRoot
         NotificationType.OrderCancelled | NotificationType.PointsEarned | NotificationType.ReferralPointsEarned |
         NotificationType.InvoiceAdded | NotificationType.BankTransferInstructions;
 
+    /// <summary>WhatsApp şablonu olan türler (Meta'da her tür için ayrı onaylı şablon gerekir).</summary>
+    public const NotificationType WhatsAppCapableTypes = NotificationType.LetterDelivered;
+
+    /// <summary>Varsayılan: teslim bildirimi anlık bildirim yoksa WhatsApp'tan gider.</summary>
+    public const NotificationType DefaultWhatsApp = NotificationType.LetterDelivered;
+
     /// <summary>Yalnızca anlık bildirimle gönderilen türler (SMS / e-posta metni yok).</summary>
     public const NotificationType PushOnlyTypes = NotificationType.InvoiceAdded;
 
@@ -194,6 +211,12 @@ public sealed class NotificationSettings : AggregateRoot
     public NotificationType EmailTypes { get; private set; }
     /// <summary>Mobil uygulamaya anlık bildirim gönderilecek olaylar.</summary>
     public NotificationType PushTypes { get; private set; }
+    /// <summary>
+    /// "Önce anlık bildirim, yoksa WhatsApp" kuralı uygulanan olaylar: üyenin anlık bildirim alan cihazı varsa SMS ve
+    /// WhatsApp gönderilmez; yoksa WhatsApp şablonuyla gider, WhatsApp gönderilemezse (şablon yok / numara WhatsApp
+    /// kullanmıyor) SMS ayarı açıksa SMS'e düşer. E-posta bu kuraldan etkilenmez.
+    /// </summary>
+    public NotificationType WhatsAppTypes { get; private set; }
     /// <summary>Yönetici bildirimlerinin gideceği e-posta adresleri (virgülle ayrılmış; boşsa gönderilmez).</summary>
     public string? AdminEmails { get; private set; }
     /// <summary>Yöneticiye e-posta gönderilecek olaylar (yeni üyelik / yeni sipariş / onaylanmamış üyelik).</summary>
@@ -206,12 +229,13 @@ public sealed class NotificationSettings : AggregateRoot
         new()
         {
             Id = SingletonId, SmsTypes = DefaultSms, EmailTypes = DefaultEmail, PushTypes = DefaultPush,
-            AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask, BirthdayReminderHour = DefaultBirthdayReminderHour,
+            WhatsAppTypes = DefaultWhatsApp, AdminEmails = DefaultAdminEmails, AdminTypes = AdminTypeMask, BirthdayReminderHour = DefaultBirthdayReminderHour,
             UpdatedAt = DateTime.UtcNow
         };
 
-    public bool IsEnabled(NotificationChannel channel, NotificationType type) =>
-        (channel == NotificationChannel.Push || (PushOnlyTypes & type) == 0) &&
+    public bool IsEnabled(NotificationChannel channel, NotificationType type) => channel == NotificationChannel.WhatsApp
+        ? type != NotificationType.None && (WhatsAppTypes & WhatsAppCapableTypes).HasFlag(type)
+        : (channel == NotificationChannel.Push || (PushOnlyTypes & type) == 0) &&
         (channel != NotificationChannel.Sms || (NoSmsTypes & type) == 0) &&
         (channel switch
         {
@@ -244,11 +268,14 @@ public sealed class NotificationSettings : AggregateRoot
             .ToList();
 
     /// <param name="pushTypes">null: anlık bildirim ayarı değişmez.</param>
-    public void Update(NotificationType smsTypes, NotificationType emailTypes, NotificationType? pushTypes = null)
+    /// <param name="whatsAppTypes">null: WhatsApp ayarı değişmez (yalnızca şablonu olan türler kabul edilir).</param>
+    public void Update(NotificationType smsTypes, NotificationType emailTypes, NotificationType? pushTypes = null,
+        NotificationType? whatsAppTypes = null)
     {
         SmsTypes = smsTypes;
         EmailTypes = emailTypes;
         PushTypes = pushTypes ?? PushTypes;
+        WhatsAppTypes = whatsAppTypes is { } w ? w & WhatsAppCapableTypes : WhatsAppTypes;
         UpdatedAt = DateTime.UtcNow;
     }
 }

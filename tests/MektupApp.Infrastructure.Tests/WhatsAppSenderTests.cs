@@ -14,6 +14,25 @@ public class WhatsAppSenderTests
     };
 
     [Fact]
+    public void Customer_template_has_ordered_body_params_and_url_button_param()
+    {
+        var o = new WhatsAppOptions { AccessToken = "t", PhoneNumberId = "1", TemplateName = "k", LetterDeliveredTemplateName = "mektup_teslim_edildi" };
+        Assert.Equal("mektup_teslim_edildi", o.CustomerTemplateName("LetterDelivered"));
+        Assert.Null(o.CustomerTemplateName("OrderPaid"));
+
+        var json = JsonNode.Parse(CloudApiWhatsAppSender.BuildTemplate(o, "mektup_teslim_edildi", "5551234567",
+            ["Ayşe", "Mehmet\nKaya"], "abc-123"))!;
+        Assert.Equal("+905551234567", json["to"]!.GetValue<string>());
+        var template = json["template"]!;
+        Assert.Equal("mektup_teslim_edildi", template["name"]!.GetValue<string>());
+        var body = template["components"]![0]!["parameters"]!;
+        Assert.Equal(["Ayşe", "Mehmet Kaya"], body.AsArray().Select(p => p!["text"]!.GetValue<string>())); // satır sonu yasak
+        var button = template["components"]![1]!;
+        Assert.Equal(("button", "url", "0", "abc-123"), (button["type"]!.GetValue<string>(), button["sub_type"]!.GetValue<string>(),
+            button["index"]!.GetValue<string>(), button["parameters"]![0]!["text"]!.GetValue<string>()));
+    }
+
+    [Fact]
     public void Request_is_an_authentication_template_with_code_in_body_and_copy_button()
     {
         var json = JsonNode.Parse(CloudApiWhatsAppSender.BuildRequest(Options, "5551234567", "042913"))!;

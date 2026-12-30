@@ -160,6 +160,9 @@ public class NotificationsController(NotificationAdminService notifications, Pas
     /// <summary>Anlık bildirim gönderilebilen türler (hoş geldiniz yok: cihaz kaydı girişten sonra yapılır).</summary>
     public static readonly NotificationType[] PushTypes = Types.Where(t => t != NotificationType.Welcome).ToArray();
 
+    /// <summary>WhatsApp şablonu olan türler ("önce anlık bildirim, yoksa WhatsApp").</summary>
+    public static readonly NotificationType[] WhatsAppTypes = Types.Where(t => NotificationSettings.WhatsAppCapableTypes.HasFlag(t)).ToArray();
+
     public async Task<IActionResult> Index(NotificationChannel? kanal, NotificationStatus? durum, int page = 1, CancellationToken ct = default) =>
         View(new NotificationsIndexViewModel
         {
@@ -173,10 +176,11 @@ public class NotificationsController(NotificationAdminService notifications, Pas
     /// <param name="sms">İşaretli SMS türleri (bayrak değerleri).</param>
     /// <param name="email">İşaretli e-posta türleri.</param>
     /// <param name="push">İşaretli anlık bildirim türleri.</param>
+    /// <param name="whatsApp">"Önce anlık bildirim, yoksa WhatsApp" işaretli türler.</param>
     [HttpPost]
-    public async Task<IActionResult> Settings(int[]? sms, int[]? email, int[]? push, CancellationToken ct)
+    public async Task<IActionResult> Settings(int[]? sms, int[]? email, int[]? push, int[]? whatsApp, CancellationToken ct)
     {
-        await notifications.UpdateSettingsAsync(Combine(sms), Combine(email), ct, Combine(push, PushTypes));
+        await notifications.UpdateSettingsAsync(Combine(sms), Combine(email), ct, Combine(push, PushTypes), Combine(whatsApp, WhatsAppTypes));
         return BackWith("Bildirim ayarları kaydedildi.", Url.Action(nameof(Index))!);
     }
 

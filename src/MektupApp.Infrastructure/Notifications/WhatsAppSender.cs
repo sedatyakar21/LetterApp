@@ -27,6 +27,19 @@ public sealed class WhatsAppOptions
     /// Gövdede sırasıyla 5 değişken: {{1}} şarkı, {{2}} kimden, {{3}} kime, {{4}} mesaj, {{5}} yayın saati.
     /// </summary>
     public string? SongRequestTemplateName { get; set; }
+    /// <summary>
+    /// Müşteriye "mektup teslim edildi" şablonu ("Utility"; boşsa teslim bildirimi SMS ile gider). Gövdede {{1}} ad,
+    /// {{2}} alıcı; dinamik web sitesi düğmesinin adresi https://bimektubum.com/mektup/{{1}} ({{1}}: "mektup-no/yorum").
+    /// </summary>
+    public string? LetterDeliveredTemplateName { get; set; }
+
+    /// <summary>Mantıksal şablon adı (bildirim türü) → Meta'daki onaylı şablon adı.</summary>
+    public string? CustomerTemplateName(string template) => template switch
+    {
+        "LetterDelivered" => LetterDeliveredTemplateName,
+        _ => null
+    };
+
     public string Language { get; set; } = "tr";
     public string ApiVersion { get; set; } = "v23.0";
     public string BaseUrl { get; set; } = "https://graph.facebook.com";
@@ -110,6 +123,58 @@ internal sealed class CloudApiWhatsAppSender(HttpClient http, IOptions<WhatsAppO
         var result = ParseResponse((int)response.StatusCode, body);
         if (!result.Success) logger.LogWarning("WhatsApp istek parça reddedildi: {Error}", result.Error);
         return result;
+    }
+
+    public bool CanSendTemplate(string template) => !string.IsNullOrWhiteSpace(options.Value.CustomerTemplateName(template));
+
+    public async Task<SendResult> SendTemplateAsync(string phoneNumber, string template, IReadOnlyList<string> bodyParams, string? buttonParam,
+        CancellationToken ct = default)
+    {
+        var o = options.Value;
+        var name = o.CustomerTemplateName(template);
+        if (string.IsNullOrWhiteSpace(name))
+            return SendResult.Fail($"WhatsApp \"{template}\" şablonu tanımlı değil.", permanent: true);
+        var url = $"{o.BaseUrl.TrimEnd('/')}/{o.ApiVersion}/{Uri.EscapeDataString(o.PhoneNumberId!)}/messages";
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(BuildTemplate(o, name, phoneNumber, bodyParams, buttonParam), Encoding.UTF8, "application/json")
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.AccessToken);
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        var result = ParseResponse((int)response.StatusCode, body);
+        if (!result.Success) logger.LogWarning("WhatsApp bildirimi ({Template}) reddedildi: {Error}", template, result.Error);
+        return result;
+    }
+
+    internal static string BuildTemplate(WhatsAppOptions o, string templateName, string phoneNumber, IReadOnlyList<string> bodyParams,
+        string? buttonParam)
+    {
+        static JsonObject Text(string value) => new() { ["type"] = "text", ["text"] = TemplateParam(value) };
+        var components = new JsonArray
+        {
+            new JsonObject { ["type"] = "body", ["parameters"] = new JsonArray(bodyParams.Select(p => (JsonNode)Text(p)).ToArray()) }
+        };
+        if (!string.IsNullOrWhiteSpace(buttonParam))
+            components.Add(new JsonObject
+            {
+                ["type"] = "button", ["sub_type"] = "url", ["index"] = "0",
+                ["parameters"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = buttonParam } }
+            });
+        var body = new JsonObject
+        {
+            ["messaging_product"] = "whatsapp",
+            ["recipient_type"] = "individual",
+            ["to"] = ToInternational(phoneNumber),
+            ["type"] = "template",
+            ["template"] = new JsonObject
+            {
+                ["name"] = templateName,
+                ["language"] = new JsonObject { ["code"] = o.Language },
+                ["components"] = components
+            }
+        };
+        return body.ToJsonString();
     }
 
     internal static string BuildSongRequest(WhatsAppOptions o, string phoneNumber, SongRequestMessage m)

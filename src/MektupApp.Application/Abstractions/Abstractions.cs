@@ -48,6 +48,14 @@ public interface IWhatsAppSender
     /// <param name="phoneNumber">Radyonun WhatsApp numarası (5XXXXXXXXX).</param>
     Task<SendResult> SendSongRequestAsync(string phoneNumber, SongRequestMessage message, CancellationToken ct = default) =>
         Task.FromResult(SendResult.Fail("WhatsApp istek parça şablonu tanımlı değil.", permanent: true));
+
+    /// <summary>Müşteri bildirimi şablonu (ör. "LetterDelivered") için Meta'da onaylı şablon adı tanımlı mı.</summary>
+    bool CanSendTemplate(string template) => false;
+
+    /// <summary>Müşteriye onaylı şablonla bildirim (gövde değişkenleri sırayla; düğme adresi değişkeni isteğe bağlı).</summary>
+    Task<SendResult> SendTemplateAsync(string phoneNumber, string template, IReadOnlyList<string> bodyParams, string? buttonParam,
+        CancellationToken ct = default) =>
+        Task.FromResult(SendResult.Fail($"WhatsApp \"{template}\" şablonu tanımlı değil.", permanent: true));
 }
 
 /// <summary>Radyoya iletilen istek parça: şarkı, kimden / kime, ithaf mesajı ve yayın saati.</summary>

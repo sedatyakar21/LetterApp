@@ -38,6 +38,8 @@ internal sealed class NotificationSettingsConfiguration : IEntityTypeConfigurati
         b.Property(s => s.EmailTypes).HasConversion<int>();
         // Var olan kayıtta anlık bildirimler varsayılan olaylarla açık başlar (PushNotifications migration'ı doldurur).
         b.Property(s => s.PushTypes).HasConversion<int>();
+        // Var olan kayıtta teslim bildirimi "önce anlık, yoksa WhatsApp" ile başlar (WhatsAppNotifications migration'ı).
+        b.Property(s => s.WhatsAppTypes).HasConversion<int>();
         // Var olan kayıtta da yönetici bildirimleri açık başlar (AdminNotifications migration'ı doldurur).
         b.Property(s => s.AdminTypes).HasConversion<int>();
         b.Property(s => s.AdminEmails).HasMaxLength(500);

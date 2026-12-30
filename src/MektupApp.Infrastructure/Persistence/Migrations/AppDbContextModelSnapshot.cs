@@ -1970,6 +1970,9 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("WhatsAppTypes")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.ToTable("NotificationSettings", (string)null);

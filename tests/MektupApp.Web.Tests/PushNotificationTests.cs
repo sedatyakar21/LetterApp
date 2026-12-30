@@ -293,6 +293,114 @@ public class PushNotificationTests
         Assert.NotEqual(NotificationStatus.Sent, store.Added[0].Status);
     }
 
+    // ---------------- teslim: önce anlık bildirim, yoksa WhatsApp, o da olmazsa SMS ----------------
+
+    private static (NotificationService Service, Store Store, Customer Customer, FakePushDevices Devices) DeliveredSetup(bool whatsAppTemplate)
+    {
+        var customer = Customer.Register("Ayşe Yılmaz", new Email("ayse@example.test"), new PhoneNumber("05551234567"), "hash");
+        var store = new Store();
+        var devices = new FakePushDevices();
+        return (new NotificationService(store, new OneCustomer(customer), devices, new Uow(), new FakeWhatsApp(whatsAppTemplate)),
+            store, customer, devices);
+    }
+
+    private static NotificationContent Delivered(Guid letterId) => Templates.LetterDelivered("Ayşe Yılmaz", "Mehmet Kaya", letterId);
+
+    [Fact]
+    public async Task Delivered_goes_only_by_push_when_member_has_a_device()
+    {
+        var (service, store, customer, devices) = DeliveredSetup(whatsAppTemplate: true);
+        devices.Add(PushDevice.Register(customer.Id, "tok", PushPlatform.Android, null));
+
+        await service.EnqueueAsync(customer.Id, Delivered(Guid.NewGuid()));
+
+        Assert.Equal([NotificationChannel.Email, NotificationChannel.Push], store.Added.Select(n => n.Channel));
+    }
+
+    [Fact]
+    public async Task Delivered_goes_by_whatsapp_template_when_member_has_no_device()
+    {
+        var (service, store, customer, _) = DeliveredSetup(whatsAppTemplate: true);
+        var letterId = Guid.NewGuid();
+
+        await service.EnqueueAsync(customer.Id, Delivered(letterId));
+
+        Assert.Equal([NotificationChannel.WhatsApp, NotificationChannel.Email], store.Added.Select(n => n.Channel));
+        var wa = store.Added[0];
+        Assert.Equal(("5551234567", NotificationType.LetterDelivered), (wa.Recipient, wa.Type));
+        Assert.Contains("teslim edildi", wa.Body); // SMS'e düşerse kullanılacak metin
+        using var data = JsonDocument.Parse(wa.PushData!);
+        Assert.Equal("LetterDelivered", data.RootElement.GetProperty("Template").GetString());
+        Assert.Equal(["Ayşe", "Mehmet Kaya"], data.RootElement.GetProperty("Params").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal($"{letterId}/yorum", data.RootElement.GetProperty("Button").GetString());
+    }
+
+    [Fact]
+    public async Task Delivered_falls_back_to_sms_without_whatsapp_template_or_when_rule_is_off()
+    {
+        var (service, store, customer, _) = DeliveredSetup(whatsAppTemplate: false);
+        await service.EnqueueAsync(customer.Id, Delivered(Guid.NewGuid()));
+        Assert.Equal([NotificationChannel.Sms, NotificationChannel.Email], store.Added.Select(n => n.Channel));
+
+        // Kural kapalı: eski davranış (cihazı olsa da SMS + anlık).
+        var (service2, store2, customer2, devices2) = DeliveredSetup(whatsAppTemplate: true);
+        store2.Settings.Update(NotificationSettings.DefaultSms, NotificationSettings.DefaultEmail, whatsAppTypes: NotificationType.None);
+        devices2.Add(PushDevice.Register(customer2.Id, "tok", PushPlatform.Android, null));
+        await service2.EnqueueAsync(customer2.Id, Delivered(Guid.NewGuid()));
+        Assert.Equal([NotificationChannel.Sms, NotificationChannel.Email, NotificationChannel.Push], store2.Added.Select(n => n.Channel));
+    }
+
+    [Fact]
+    public void Whatsapp_setting_accepts_only_types_with_a_template()
+    {
+        var s = NotificationSettings.CreateDefault();
+        Assert.True(s.IsEnabled(NotificationChannel.WhatsApp, NotificationType.LetterDelivered));
+        s.Update(s.SmsTypes, s.EmailTypes, whatsAppTypes: NotificationType.OrderPaid | NotificationType.LetterDelivered);
+        Assert.Equal(NotificationType.LetterDelivered, s.WhatsAppTypes);
+        Assert.False(s.IsEnabled(NotificationChannel.WhatsApp, NotificationType.OrderPaid));
+    }
+
+    [Fact]
+    public async Task Dispatcher_sends_whatsapp_and_falls_back_to_sms_when_it_permanently_fails()
+    {
+        var store = new Store();
+        var customerId = Guid.NewGuid();
+        var ok = Notification.WhatsApp(customerId, NotificationType.LetterDelivered, "5551112233", "SMS metni 1",
+            NotificationService.WhatsAppData(new WhatsAppContent("LetterDelivered", ["Ayşe", "Mehmet"], "id-1"), smsFallback: true));
+        var bad = Notification.WhatsApp(customerId, NotificationType.LetterDelivered, "5554445566", "SMS metni 2",
+            NotificationService.WhatsAppData(new WhatsAppContent("LetterDelivered", ["Ali", "Veli"], "id-2"), smsFallback: true));
+        store.Add(ok);
+        store.Add(bad);
+        var wa = new FakeWhatsApp(true, phone => phone == "5554445566"
+            ? SendResult.Fail("WhatsApp 131026: numara WhatsApp kullanmıyor", permanent: true) : SendResult.Ok("wamid"));
+        var dispatcher = new NotificationDispatcher(store, new NoSms(), new NoEmail(), new Pusher(_ => SendResult.Ok()),
+            new FakePushDevices(), new Uow(), NullLogger<NotificationDispatcher>.Instance, wa);
+
+        await dispatcher.SendDueAsync(10);
+
+        Assert.Equal(("5551112233", "LetterDelivered", "Ayşe,Mehmet", "id-1"),
+            (wa.Sent[0].Phone, wa.Sent[0].Template, string.Join(",", wa.Sent[0].Params), wa.Sent[0].Button));
+        Assert.Equal(NotificationStatus.Sent, ok.Status);
+        Assert.Equal(NotificationStatus.Failed, bad.Status);
+        var sms = store.Added.Single(n => n.Channel == NotificationChannel.Sms);
+        Assert.Equal(("5554445566", "SMS metni 2", customerId, NotificationType.LetterDelivered), (sms.Recipient, sms.Body, sms.CustomerId, sms.Type));
+    }
+
+    private sealed class FakeWhatsApp(bool hasTemplate, Func<string, SendResult>? result = null) : IWhatsAppSender
+    {
+        public List<(string Phone, string Template, IReadOnlyList<string> Params, string? Button)> Sent { get; } = [];
+        public bool IsSimulation => false;
+        public string ProviderName => "test";
+        public Task<SendResult> SendCodeAsync(string phoneNumber, string code, CancellationToken ct = default) => throw new InvalidOperationException();
+        public bool CanSendTemplate(string template) => hasTemplate;
+        public Task<SendResult> SendTemplateAsync(string phoneNumber, string template, IReadOnlyList<string> bodyParams, string? buttonParam,
+            CancellationToken ct = default)
+        {
+            Sent.Add((phoneNumber, template, bodyParams, buttonParam));
+            return Task.FromResult(result?.Invoke(phoneNumber) ?? SendResult.Ok());
+        }
+    }
+
     // ---------------- duyuru (yönetimden elle) ----------------
 
     private static (PushBroadcastService Service, Store Store, FakePushDevices Devices, List<Customer> People) Broadcast()
