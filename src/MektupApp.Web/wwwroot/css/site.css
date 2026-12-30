@@ -1065,3 +1065,7 @@ body.app-prompt-open { overflow: hidden; }
 .delivery-estimate-in { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--bs-body-color); }
 .delivery-estimate-note { color: #b26a00; font-weight: 600; }
 [data-bs-theme=dark] .delivery-estimate-note { color: #ffb74d; }
+
+/* Yana kaydırılan tablolar: içteki konumlu öğeler (ör. ekran okuyucu için gizli "visually-hidden" başlıklar)
+   kaydırma kutusundan taşıp telefonda tüm sayfayı yana kaydırmasın. */
+.table-responsive { position: relative; }
