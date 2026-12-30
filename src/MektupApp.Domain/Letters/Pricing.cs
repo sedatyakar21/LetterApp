@@ -22,6 +22,10 @@ public sealed record PriceList
     /// Mektupta en az bu kadar ek (fotoğraf + belge + kartpostal) varsa takvim ücretsizdir. 0: kural kapalı.
     /// </summary>
     public int CalendarFreeMinExtras { get; init; }
+    /// <summary>Radyo istek parça Ekstralar adımında sunuluyor mu (yönetim → Radyolar).</summary>
+    public bool SongRequestEnabled { get; init; }
+    /// <summary>İstek parça ücreti (KDV hariç; yönetim → Fiyatlar).</summary>
+    public decimal SongRequest { get; init; }
 
     /// <summary>Verilen sayıda ekle takvim ücretsiz mi (ücret 0 ya da "en az N ek" kuralı sağlanıyor).</summary>
     public bool CalendarIsFree(int extras) => Calendar <= 0 || (CalendarFreeMinExtras > 0 && extras >= CalendarFreeMinExtras);
@@ -40,7 +44,7 @@ public sealed record PriceList
     public void Validate()
     {
         if (BasePrice <= 0) throw new DomainException("Temel fiyat sıfırdan büyük olmalıdır.");
-        if (new[] { ExtraPage, Photo, Document, Postcard, ColoredPaper, ColoredEnvelope, Scent, Calendar }.Any(p => p < 0))
+        if (new[] { ExtraPage, Photo, Document, Postcard, ColoredPaper, ColoredEnvelope, Scent, Calendar, SongRequest }.Any(p => p < 0))
             throw new DomainException("Ek ücretler negatif olamaz.");
         if (CalendarFreeMinExtras is < 0 or > 100)
             throw new DomainException("Takvim için ücretsiz ek sayısı 0 ile 100 arasında olmalıdır.");
@@ -114,6 +118,14 @@ public sealed class PricingSettings : AggregateRoot
         Prices = prices;
         CalendarTitle = title;
         CalendarDescription = description;
+        UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Radyo istek parça özelliğini açar / kapatır (yönetim → Radyolar).</summary>
+    public void SetSongRequestEnabled(bool enabled, string updatedBy)
+    {
+        Prices = Prices with { SongRequestEnabled = enabled };
         UpdatedBy = Guard.Required(updatedBy, "Güncelleyen", 200);
         UpdatedAt = DateTime.UtcNow;
     }
@@ -193,6 +205,9 @@ public sealed class LetterPricingPolicy
             lines.Add(prices.CalendarIsFree(letter.ExtraItemCount)
                 ? new("Takvim (hediye)", Money.Zero)
                 : new("Takvim", new Money(prices.Calendar)));
+
+        if (letter.SongRequest is not null)
+            lines.Add(new("Radyo istek parça", new Money(prices.SongRequest)));
 
         var subtotal = lines.Aggregate(Money.Zero, (sum, l) => sum + l.Amount);
 

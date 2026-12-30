@@ -22,6 +22,11 @@ public sealed class WhatsAppOptions
     public string? PhoneNumberId { get; set; }
     /// <summary>Onaylı doğrulama şablonunun adı.</summary>
     public string? TemplateName { get; set; }
+    /// <summary>
+    /// Radyo istek parça şablonu ("Utility" kategorisi; boşsa istekler yalnızca yöneticilere e-postayla gider).
+    /// Gövdede sırasıyla 5 değişken: {{1}} şarkı, {{2}} kimden, {{3}} kime, {{4}} mesaj, {{5}} yayın saati.
+    /// </summary>
+    public string? SongRequestTemplateName { get; set; }
     public string Language { get; set; } = "tr";
     public string ApiVersion { get; set; } = "v23.0";
     public string BaseUrl { get; set; } = "https://graph.facebook.com";
@@ -85,6 +90,63 @@ internal sealed class CloudApiWhatsAppSender(HttpClient http, IOptions<WhatsAppO
         var result = ParseResponse((int)response.StatusCode, body);
         if (!result.Success) logger.LogWarning("WhatsApp doğrulama kodu reddedildi: {Error}", result.Error);
         return result;
+    }
+
+    public bool CanSendSongRequests => !string.IsNullOrWhiteSpace(options.Value.SongRequestTemplateName);
+
+    public async Task<SendResult> SendSongRequestAsync(string phoneNumber, SongRequestMessage message, CancellationToken ct = default)
+    {
+        var o = options.Value;
+        if (string.IsNullOrWhiteSpace(o.SongRequestTemplateName))
+            return SendResult.Fail("WhatsApp istek parça şablonu tanımlı değil.", permanent: true);
+        var url = $"{o.BaseUrl.TrimEnd('/')}/{o.ApiVersion}/{Uri.EscapeDataString(o.PhoneNumberId!)}/messages";
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(BuildSongRequest(o, phoneNumber, message), Encoding.UTF8, "application/json")
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.AccessToken);
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        var result = ParseResponse((int)response.StatusCode, body);
+        if (!result.Success) logger.LogWarning("WhatsApp istek parça reddedildi: {Error}", result.Error);
+        return result;
+    }
+
+    internal static string BuildSongRequest(WhatsAppOptions o, string phoneNumber, SongRequestMessage m)
+    {
+        static JsonObject Text(string value) => new() { ["type"] = "text", ["text"] = TemplateParam(value) };
+        var air = MektupApp.Domain.Common.TurkeyTime.FromUtc(m.AirAtUtc)
+            .ToString("dd.MM.yyyy dddd HH:mm", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+        // Yayın parametresinde program adı da yazılır: "01.01.2027 Cuma 14:30 – Gece Kuşu".
+        if (m.ProgramName is not null) air += " – " + m.ProgramName;
+        var body = new JsonObject
+        {
+            ["messaging_product"] = "whatsapp",
+            ["recipient_type"] = "individual",
+            ["to"] = ToInternational(phoneNumber),
+            ["type"] = "template",
+            ["template"] = new JsonObject
+            {
+                ["name"] = o.SongRequestTemplateName,
+                ["language"] = new JsonObject { ["code"] = o.Language },
+                ["components"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["type"] = "body",
+                        ["parameters"] = new JsonArray { Text(m.SongText), Text(m.From), Text(m.To), Text(m.Message ?? "—"), Text(air) }
+                    }
+                }
+            }
+        };
+        return body.ToJsonString();
+    }
+
+    /// <summary>Şablon değişkeni satır sonu, sekme ve 4'ten fazla art arda boşluk içeremez (Meta kuralı); boş olamaz.</summary>
+    internal static string TemplateParam(string value)
+    {
+        var s = string.Join(' ', (value ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return s.Length == 0 ? "—" : s;
     }
 
     /// <summary>5551234567 → +905551234567</summary>

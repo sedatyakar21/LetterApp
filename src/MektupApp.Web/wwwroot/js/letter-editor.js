@@ -280,7 +280,75 @@
         if (field("ScentId").value) lines.push(["Koku", p.scent]);
         if (field("WithCalendar")?.value === "true" && p.calendarEnabled)
             lines.push(calendarIsFree() ? ["Takvim (hediye)", 0] : ["Takvim", p.calendar]);
+        if (field("WithSongRequest")?.value === "true") lines.push(["Radyo istek parça", p.songRequest]);
         return lines;
+    }
+
+    // ---- Radyo istek parça: radyo → yayın saatleri; şarkı adı yazılırken önceki isteklerden öneri ----
+    const songRadios = (() => { try { return JSON.parse($("songRadios")?.textContent || "[]"); } catch { return []; } })();
+    function fillSongRadios() {
+        const radio = field("SongRadioId"), air = field("SongAirAt");
+        if (!radio || !air) return;
+        if (!radio.options.length) {
+            radio.innerHTML = songRadios.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
+            if (radio.dataset.current && songRadios.some((r) => r.id === radio.dataset.current)) radio.value = radio.dataset.current;
+        }
+        const selected = songRadios.find((r) => r.id === radio.value) || songRadios[0];
+        const keep = air.value || air.dataset.current;
+        air.innerHTML = (selected?.times || []).map((t) => `<option value="${t.v}">${escapeHtml(t.t)}</option>`).join("");
+        if (keep && [...air.options].some((o) => o.value === keep)) air.value = keep;
+    }
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    if ($("songOffer")) {
+        fillSongRadios();
+        field("SongRadioId").addEventListener("change", () => { field("SongAirAt").value = ""; field("SongAirAt").dataset.current = ""; fillSongRadios(); });
+        field("WithSongRequest").addEventListener("change", () => {
+            $("songFields").classList.toggle("d-none", field("WithSongRequest").value !== "true");
+            $("songError").classList.add("d-none");
+        });
+        let songTimer = 0, lastQuery = "";
+        const title = field("SongTitle"), artist = field("SongArtist"), list = $("songSuggestions");
+        let suggestions = [];
+        title.addEventListener("input", () => {
+            // Listeden seçilen öneri "Şarkı – Sanatçı" biçimindeyse iki alana ayrılır.
+            const picked = suggestions.find((s) => s.artist && title.value === `${s.song} – ${s.artist}`);
+            if (picked) { title.value = picked.song; if (!artist.value) artist.value = picked.artist; return; }
+            clearTimeout(songTimer);
+            const q = title.value.trim();
+            if (q.length < 2 || q === lastQuery) return;
+            songTimer = setTimeout(async () => {
+                lastQuery = q;
+                try {
+                    const res = await fetch(`${cfg.songSuggestUrl}?q=${encodeURIComponent(q)}`, { headers: { Accept: "application/json" } });
+                    if (!res.ok) return;
+                    suggestions = await res.json();
+                    list.innerHTML = suggestions.map((s) =>
+                        `<option value="${escapeHtml(s.artist ? `${s.song} – ${s.artist}` : s.song)}"></option>`).join("");
+                } catch { /* öneri olmadan da yazılabilir */ }
+            }, 250);
+        });
+    }
+
+    /** İstek parça eklenecekse radyo, saat ve şarkı dolu olmalı; hata varsa mesaj gösterilir ve false döner. */
+    function validateSongRequest() {
+        if (field("WithSongRequest")?.value !== "true") return true;
+        const err = $("songError");
+        const msg = !field("SongRadioId").value ? "Lütfen bir radyo seçin."
+            : !field("SongAirAt").value ? "Bu radyo için seçilebilecek yayın saati yok; başka bir radyo seçin."
+            : !field("SongTitle").value.trim() ? "Lütfen istediğiniz şarkının adını yazın."
+            : !$("SongTermsAccepted").checked ? "İstek parça eklemek için uyarı metnini onaylayın." : "";
+        err.textContent = msg;
+        err.classList.toggle("d-none", !msg);
+        return !msg;
+    }
+
+    function songReviewText() {
+        if (field("WithSongRequest")?.value !== "true") return "Eklenmesin";
+        const radio = field("SongRadioId"), air = field("SongAirAt");
+        const song = [field("SongTitle").value.trim(), field("SongArtist").value.trim()].filter(Boolean).join(" – ");
+        return `${song || "—"} · ${radio.selectedOptions[0]?.textContent || ""} · ${air.selectedOptions[0]?.textContent || ""}`;
     }
 
     // Takvim ücretsiz mi: ücret 0 ya da mektupta en az N ek (fotoğraf + belge + kartpostal) var (domain'deki PriceList.CalendarIsFree).
@@ -482,6 +550,7 @@
         if ($("rvDate")) $("rvDate").textContent = dateOn ? `Eklensin (${$("writtenOn")?.textContent ?? ""})` : "Eklenmesin";
 
         $("rvScent").textContent = field("ScentId").value ? selectedText("ScentId") : "Kokusuz";
+        if ($("rvSong")) $("rvSong").textContent = songReviewText();
 
         const cards = selectedPostcards().map(input => {
             const tile = input.closest(".postcard-option");
@@ -533,6 +602,7 @@
             if (empty || tooLong) editor.focus();
             return !empty && !tooLong;
         }
+        if (n === 2 && !validateSongRequest()) { $("songOffer")?.scrollIntoView({ block: "center" }); return false; }
         const fields = [...stepEls[n - 1].querySelectorAll("input, select, textarea")]
             .filter(el => el.type !== "hidden" && !el.disabled && el.offsetParent !== null);
         // Alanı olmayan adım (Kontrol) her zaman geçerlidir; jQuery doğrulama boş listede hata verir.

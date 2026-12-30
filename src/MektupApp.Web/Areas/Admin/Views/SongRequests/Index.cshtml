@@ -1,0 +1,69 @@
+@model MektupApp.Web.Areas.Admin.Controllers.SongRequestsIndexViewModel
+@using MektupApp.Application.Radio
+@using MektupApp.Domain.Letters
+@{
+    ViewData["Title"] = "İstek Parçalar";
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var tabs = new (SongRequestQueue Queue, string Label)[]
+    {
+        (SongRequestQueue.AwaitingApproval, $"Onay bekleyen ({Model.AwaitingCount})"),
+        (SongRequestQueue.Approved, "Onaylanan"),
+        (SongRequestQueue.Processed, "İletilen / reddedilen")
+    };
+    var returnUrl = Url.Action("Index", new { queue = Model.Queue });
+}
+
+<div class="mb-3">
+    <h1 class="h4 mb-0">📻 İstek Parçalar</h1>
+    <div class="small text-muted">
+        Ödemesi alınan istekler burada onaylanır. Yalnızca onaylananlar iletim saatinde radyoya gönderilir; yayın saatine kadar
+        onaylanmayan istek iletilmez. Reddedilen istek iletilmez, ücret iadesi yapılmaz ve müşteri sebebi sipariş geçmişinde görür.
+        Radyolar ve programlar: <a asp-controller="Radios" asp-action="Index">Radyolar</a>.
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    @foreach (var t in tabs)
+    {
+        <li class="nav-item"><a class="nav-link @(t.Queue == Model.Queue ? "active" : "")" asp-action="Index" asp-route-queue="@t.Queue">@t.Label</a></li>
+    }
+</ul>
+
+<div class="admin-card">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Yayın</th><th>Radyo / program</th><th>Şarkı ve mesaj</th><th>Sipariş</th><th>Durum</th><th class="text-end">İşlem</th></tr></thead>
+        <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="6" class="text-muted small p-3">Bu listede istek yok.</td></tr>
+            }
+            @foreach (var row in Model.Items)
+            {
+                var s = row.Request;
+                <tr>
+                    <td class="small text-nowrap">
+                        @TurkeyTime.FromUtc(s.AirAtUtc).ToString("dd.MM.yyyy ddd HH:mm", tr)
+                        <div class="text-muted">iletim @TurkeyTime.FromUtc(s.ForwardAtUtc).ToString("dd.MM HH:mm", tr)</div>
+                    </td>
+                    <td class="small">@s.RadioName @if (s.ProgramName is not null) { <div class="text-muted">@s.ProgramName</div> }</td>
+                    <td class="small">
+                        <strong>@s.SongText</strong>
+                        @if (s.Message is not null) { <div>“@s.Message”</div> }
+                        <div class="text-muted">@row.SenderName → @row.RecipientName</div>
+                    </td>
+                    <td class="small"><a asp-controller="Orders" asp-action="Details" asp-route-id="@row.LetterId">@row.OrderNo</a></td>
+                    <td class="small">
+                        <span class="badge @(s.Status switch { SongRequestStatus.Forwarded => "bg-success", SongRequestStatus.Approved => "bg-primary", SongRequestStatus.Failed or SongRequestStatus.Rejected => "bg-danger", _ => "bg-warning text-dark" })">@s.Status.DisplayName()</span>
+                        @if (s.Note is not null) { <div class="text-muted">@s.Note</div> }
+                    </td>
+                    <td class="text-end">
+                        @if (s.Status is SongRequestStatus.Pending or SongRequestStatus.Approved && s.AirAtUtc > DateTime.UtcNow)
+                        {
+                            <partial name="_ReviewButtons" model="(row.LetterId, s.Status, returnUrl!)" />
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

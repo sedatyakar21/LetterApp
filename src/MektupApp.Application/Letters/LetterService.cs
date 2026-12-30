@@ -19,7 +19,8 @@ public sealed class LetterService(
     ILetterColorRepository colors,
     MektupApp.Domain.Customers.ICustomerRepository customers,
     IPricingSettingsRepository pricing,
-    MektupApp.Domain.Prisons.IPrisonRepository prisons)
+    MektupApp.Domain.Prisons.IPrisonRepository prisons,
+    MektupApp.Domain.Radio.IRadioStationRepository radios)
 {
     private static readonly HashSet<string> AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     /// <summary>Telefonun tam çözünürlüklü fotoğrafı (12–24 MP, yüksek kalite JPEG) sığsın diye 15 MB.</summary>
@@ -98,9 +99,62 @@ public sealed class LetterService(
             letter.AddCalendar(withCalendar && (await pricing.GetAsync(ct))?.Prices.CalendarEnabled == true);
         else if (letter.WithCalendar && (await pricing.GetAsync(ct))?.Prices.CalendarEnabled != true)
             letter.AddCalendar(false);
+        await ApplySongRequestAsync(letter, cmd.SongRequest, ct);
 
         await unitOfWork.SaveChangesAsync(ct);
         return letter.Id;
+    }
+
+    /// <summary>
+    /// İstek parça: özellik açık, radyo açık ve yayın saati radyonun yaklaşan saatlerinden biri olmalı. Aynı radyo ve saat
+    /// yeniden gönderilirse (ör. taslak tekrar kaydedilirken) saat geçmiş olsa bile seçim korunur; ödemeye geçerken
+    /// <see cref="EnsureSongRequestStillValid"/> yeniden bakar. Özellik yönetimde kapatıldıysa istek kaldırılır.
+    /// </summary>
+    private async Task ApplySongRequestAsync(Letter letter, SongRequestInput? input, CancellationToken ct)
+    {
+        var enabled = (await pricing.GetAsync(ct))?.Prices.SongRequestEnabled == true;
+        if (input is null)
+        {
+            if (letter.SongRequest is not null && !enabled) letter.SetSongRequest(null);
+            return;
+        }
+        if (!input.Enabled || !enabled)
+        {
+            if (letter.SongRequest is not null) letter.SetSongRequest(null);
+            return;
+        }
+        if (input.RadioId is not { } radioId || radioId == Guid.Empty)
+            throw new AppException("İstek parça için radyo seçin.");
+        if (input.AirAtUtc is not { } airAt)
+            throw new AppException("İstek parça için yayın saatini seçin.");
+        if (string.IsNullOrWhiteSpace(input.Song))
+            throw new AppException("İstek parça için şarkı adını yazın.");
+        if (input.TermsAccepted == false)
+            throw new AppException("İstek parça eklemek için uyarı metnini onaylayın.");
+
+        var radio = await radios.GetAsync(radioId, ct);
+        if (radio is not { IsActive: true })
+            throw new AppException("Seçtiğiniz radyo artık istek almıyor. Lütfen başka bir radyo seçin.");
+        airAt = DateTime.SpecifyKind(airAt, DateTimeKind.Utc);
+        var current = letter.SongRequest;
+        var keepSlot = current is not null && current.SameSlot(radioId, airAt);
+        var slot = keepSlot ? null : radio.FindSelectableAirTime(airAt, DateTime.UtcNow);
+        if (!keepSlot && slot is null)
+            throw new AppException("Seçtiğiniz yayın saati artık seçilemiyor. Lütfen listeden yeni bir saat seçin.");
+
+        var request = new LetterSongRequest(radio.Id, radio.Name, input.Song, input.Artist, input.Message, airAt,
+            keepSlot ? current!.ForwardAt : radio.ForwardAtFor(airAt), keepSlot ? current!.ProgramName : slot!.Program);
+        if (request != current) letter.SetSongRequest(request);
+    }
+
+    /// <summary>
+    /// Ödemeye geçerken: istek parçanın iletim anı geçmişse (taslak uzun süre bekledi) müşteri yeni saat seçmeli.
+    /// </summary>
+    public static void EnsureSongRequestStillValid(Letter letter, DateTime nowUtc)
+    {
+        if (letter.SongRequest is { } r && r.ForwardAt < nowUtc)
+            throw new AppException($"İstek parça için seçtiğiniz yayın saati ({TurkeyTime.FromUtc(r.AirAt):dd.MM.yyyy HH:mm}) için süre doldu. " +
+                "Lütfen Ekstralar adımından yeni bir yayın saati seçin.");
     }
 
     /// <summary>Müşterinin ad soyad baş harfleri + 6 rastgele rakam; kullanılmış bir numara denk gelirse yenisi çekilir.</summary>
@@ -269,6 +323,7 @@ public sealed class LetterService(
     {
         var letter = await LoadOwnedAsync(letterId, customerId, ct);
         letter.EnsureReadyForCheckout();
+        EnsureSongRequestStillValid(letter, DateTime.UtcNow);
         return (await checkout.CalculateAsync(letter, method, usePoints, ct, couponCode, channel)).Quote;
     }
 

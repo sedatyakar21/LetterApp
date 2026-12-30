@@ -1,0 +1,97 @@
+@model MektupApp.Web.Areas.Admin.Controllers.RadioForm
+@using MektupApp.Application.Radio
+@using MektupApp.Domain.Radio
+@{
+    var isNew = Model.Id is null;
+    ViewData["Title"] = isNew ? "Radyo Ekle" : "Radyoyu Düzenle";
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+
+<div class="mb-3">
+    <a asp-action="Index" class="small">← Radyolar</a>
+    <h1 class="h4 mt-1 mb-0">@ViewData["Title"]</h1>
+</div>
+
+<div class="row">
+    <div class="col-lg-7">
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post" class="admin-card p-3">
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+            <div class="row g-3 mb-3">
+                <div class="col-sm-7">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="ör. Radyo Umut" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+                <div class="col-sm-5">
+                    <label asp-for="WhatsAppPhone" class="form-label"></label>
+                    <input asp-for="WhatsAppPhone" class="form-control" placeholder="05XX XXX XX XX" inputmode="tel" />
+                    <span asp-validation-for="WhatsAppPhone" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <label class="form-label mb-1">Programlar</label>
+            <div class="form-text mt-0 mb-2">Radyonun programlarını ve yayın saatlerini girin; yalnızca <strong>istek alan</strong> programların saatleri
+                müşteriye sunulur (program adıyla). Saatleri Türkiye saatiyle, virgülle ayırarak yazın (ör. <code>21:00, 23:30</code>); boş gün: o gün yayın yok.
+                Müşteriye önümüzdeki @RadioStation.OfferDays gündeki yayınlar sunulur.</div>
+            <div id="programList">
+                @for (var p = 0; p < Model.Programs.Count; p++)
+                {
+                    @await Html.PartialAsync("_ProgramRow", (p.ToString(), Model.Programs[p]))
+                }
+            </div>
+            <template id="programTemplate">@await Html.PartialAsync("_ProgramRow", ("__i__", new MektupApp.Web.Areas.Admin.Controllers.RadioProgramForm()))</template>
+            <button type="button" class="btn btn-sm btn-outline-primary mb-3" id="addProgram">+ Program ekle</button>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-7">
+                    <label asp-for="ForwardLeadMinutes" class="form-label"></label>
+                    <div class="input-group">
+                        <input asp-for="ForwardLeadMinutes" type="number" min="0" max="@RadioStation.MaxLeadMinutes" class="form-control" />
+                        <span class="input-group-text">dakika</span>
+                    </div>
+                    <div class="form-text">İstek bu kadar önce radyonun WhatsApp hattına iletilir (ör. 60 = yayından 1 saat önce).</div>
+                    <span asp-validation-for="ForwardLeadMinutes" class="text-danger small"></span>
+                </div>
+                <div class="col-sm-5">
+                    <label asp-for="SortOrder" class="form-label"></label>
+                    <input asp-for="SortOrder" type="number" min="0" max="9999" class="form-control" />
+                    <span asp-validation-for="SortOrder" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="form-check form-switch mb-3">
+                <input asp-for="IsActive" class="form-check-input" role="switch" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+            </div>
+            <button class="btn btn-primary">Kaydet</button>
+        </form>
+        @if (Model.IsUsed)
+        {
+            <div class="small text-muted mt-2">🎵 Bu radyo siparişlerde seçildiği için silinemez; müşterilere gösterilmesin istiyorsanız kapatın.
+                Saat veya süre değişikliği, önceden seçilmiş isteklerin iletim zamanını değiştirmez.</div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const list = document.getElementById("programList");
+            const template = document.getElementById("programTemplate");
+            // Satırlar eklenip silindikçe alan adları sırayla yeniden numaralanır (Programs[0], Programs[1] …).
+            const renumber = () => list.querySelectorAll("[data-program]").forEach((row, n) =>
+                row.querySelectorAll("[name^='Programs[']").forEach((el) => el.name = el.name.replace(/^Programs\[[^\]]+\]/, `Programs[${n}]`)));
+            document.getElementById("addProgram").addEventListener("click", () => {
+                list.insertAdjacentHTML("beforeend", template.innerHTML);
+                renumber();
+                list.lastElementChild.querySelector("input")?.focus();
+            });
+            list.addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-remove-program]");
+                if (!btn) return;
+                btn.closest("[data-program]").remove();
+                renumber();
+            });
+        })();
+    </script>
+}

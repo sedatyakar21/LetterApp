@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<MektupApp.Domain.Legal.ILegalDocumentRepository, LegalDocumentRepository>();
         services.AddScoped<MektupApp.Domain.Postcards.IPostcardRepository, PostcardRepository>();
         services.AddScoped<MektupApp.Domain.Scents.IScentRepository, ScentRepository>();
+        services.AddScoped<MektupApp.Domain.Radio.IRadioStationRepository, RadioStationRepository>();
         services.AddScoped<MektupApp.Domain.Customers.IAcquisitionChannelRepository, AcquisitionChannelRepository>();
         services.AddScoped<MektupApp.Domain.Expenses.IExpenseRepository, ExpenseRepository>();
         services.AddScoped<MektupApp.Domain.Expenses.IExpenseCategoryRepository, ExpenseCategoryRepository>();
@@ -134,6 +135,9 @@ public static class DependencyInjection
         services.AddHostedService<Notifications.UnconfirmedRegistrationAlertService>();
         services.AddScoped<MektupApp.Application.Notifications.IBirthdayReminderStore, BirthdayReminderStore>();
         services.AddHostedService<Notifications.BirthdayReminderService>();
+        // Radyo istek parça: zamanı gelen istekler radyonun WhatsApp hattına (şablon yoksa yöneticilere e-postayla) iletilir.
+        services.AddScoped<MektupApp.Application.Radio.ISongRequestStore, SongRequestStore>();
+        services.AddHostedService<Notifications.SongRequestForwardService>();
     }
 
     /// <summary>

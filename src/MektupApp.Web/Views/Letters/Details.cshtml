@@ -1,4 +1,4 @@
-@model LetterDetailsDto
+﻿@model LetterDetailsDto
 @inject MektupApp.Application.Letters.LetterColorService LetterColors
 @{
     var palette = await LetterColors.CatalogAsync();
@@ -47,6 +47,15 @@
                         <strong>Kartpostal@(Model.Postcards.Count > 1 ? $" ({Model.Postcards.Count})" : ""):</strong>
                         <partial name="_PostcardList" model="Model.Postcards" />
                     </li>
+                    @if (Model.SongRequest is { } song)
+                    {
+                        <li class="list-group-item"><strong>📻 İstek parça:</strong> @song.SongText · @song.RadioText ·
+                            @TurkeyTime.FromUtc(song.AirAtUtc).ToString("dd MMMM dddd, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))
+                            @if (song.Status == SongRequestStatus.Forwarded) { <span class="badge bg-success ms-1">Radyoya iletildi</span> }
+                            else if (song.Status is SongRequestStatus.Failed or SongRequestStatus.Rejected) { <span class="badge bg-secondary ms-1">İletilmedi</span> }
+                            @if (song.Message is not null) { <br /><span class="text-muted">“@song.Message”</span> }
+                        </li>
+                    }
                     @if (Model.PaidAmount is not null)
                     {
                         <li class="list-group-item"><strong>Ödenen:</strong>

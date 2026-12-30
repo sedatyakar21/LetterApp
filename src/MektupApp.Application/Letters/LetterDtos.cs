@@ -39,7 +39,32 @@ public sealed record SaveLetterCommand(
     // Zarfa yazılış tarihi basılsın mı; null: değiştirme (seçeneği göndermeyen istemciler, ör. eski mobil sürüm).
     bool? DateOnEnvelope = null,
     // Takvim eklensin mi; null: değiştirme (seçeneği göndermeyen istemciler, ör. eski mobil sürüm).
-    bool? WithCalendar = null);
+    bool? WithCalendar = null,
+    // Radyo istek parça; null: değiştirme (seçeneği göndermeyen istemciler, ör. eski mobil sürüm).
+    SongRequestInput? SongRequest = null);
+
+/// <summary>
+/// Ekstralar adımındaki istek parça seçimi. <see cref="Enabled"/> false: istek parça kaldırılır.
+/// <see cref="TermsAccepted"/>: <see cref="TermsText"/> onaylandı mı (null: onay kutusunu göstermeyen istemci, denetlenmez).
+/// </summary>
+public sealed record SongRequestInput(bool Enabled, Guid? RadioId, DateTime? AirAtUtc, string? Song, string? Artist, string? Message,
+    bool? TermsAccepted = null)
+{
+    public const string TermsText = "Yasalara aykırı, hakaret veya propaganda içeren istekler gönderenin sorumluluğundadır; " +
+        "bu tür istekler radyoya iletilmez ve ücret iadesi olmaz. Şarkının çalınması radyonun takdirindedir.";
+}
+
+/// <summary>Mektuptaki istek parça ve iletim durumu (müşteri ve yönetim ekranları).</summary>
+public sealed record SongRequestDto(Guid RadioId, string RadioName, string Song, string? Artist, string? Message,
+    DateTime AirAtUtc, DateTime ForwardAtUtc, SongRequestStatus Status, DateTime? ProcessedAt, string? Note, string? ProgramName = null)
+{
+    public string SongText => Artist is null ? Song : $"{Song} – {Artist}";
+    public string RadioText => ProgramName is null ? RadioName : $"{RadioName} – {ProgramName}";
+
+    public static SongRequestDto? From(Letter l) => l.SongRequest is not { } r ? null
+        : new(r.RadioId, r.RadioName, r.Song, r.Artist, r.Message, r.AirAt, r.ForwardAt, l.SongRequestStatus,
+            l.SongRequestProcessedAt, l.SongRequestNote, r.ProgramName);
+}
 
 /// <summary>
 /// Aynı türdeki (cezaevi / asker) son mektubun alıcı ve gönderen bilgileri: yeni mektup formunu doldurmak için.
@@ -141,6 +166,8 @@ public sealed record LetterDetailsDto(
     public bool IsDeleted { get; init; }
     /// <summary>Müşteri kendisi iptal edebilir mi (ödemesi alınmış siparişi yalnızca yönetici iptal eder).</summary>
     public bool CanCustomerCancel { get; init; }
+    /// <summary>Radyo istek parça (yoksa null).</summary>
+    public SongRequestDto? SongRequest { get; init; }
 
     public static LetterDetailsDto From(Letter l) => new(
         l.Id, l.CustomerId, l.SenderName, AddressDto.From(l.SenderAddress),
@@ -168,7 +195,8 @@ public sealed record LetterDetailsDto(
         AcceptedConfirmations = l.AcceptedConfirmations?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? [],
         ConfirmationsAcceptedAt = l.ConfirmationsAcceptedAt,
         IsDeleted = l.IsDeleted,
-        CanCustomerCancel = l.CanCustomerCancel
+        CanCustomerCancel = l.CanCustomerCancel,
+        SongRequest = SongRequestDto.From(l)
     };
 }
 

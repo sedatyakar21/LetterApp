@@ -24,7 +24,9 @@ public enum EmailTemplateKey
     // 17: kaldırılan günlük onaysız üyelik raporu (değer tekrar kullanılmasın).
     BankTransferInstructions = 18,
     AdminUnconfirmedRegistration = 19,
-    AdminBirthdayReminder = 20
+    AdminBirthdayReminder = 20,
+    AdminSongRequestForwarded = 21,
+    AdminSongRequestFailed = 22
 }
 
 /// <summary>

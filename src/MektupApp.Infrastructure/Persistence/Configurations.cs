@@ -25,6 +25,23 @@ internal sealed class LetterConfiguration : IEntityTypeConfiguration<Letter>
             s.Property(x => x.ScentId).HasColumnName("ScentId");
             s.Property(x => x.Name).HasColumnName("ScentName").HasMaxLength(MektupApp.Domain.Scents.ScentOption.NameMax);
         });
+        // Radyo istek parça: radyonun kimliği + anlık kopya ad (FK yok; radyo silinse de sipariş bilgisi kalır).
+        b.ComplexProperty(l => l.SongRequest, s =>
+        {
+            s.Property(x => x.RadioId).HasColumnName("SongRadioId");
+            s.Property(x => x.RadioName).HasColumnName("SongRadioName").HasMaxLength(MektupApp.Domain.Radio.RadioStation.NameMax);
+            s.Property(x => x.ProgramName).HasColumnName("SongProgramName").HasMaxLength(MektupApp.Domain.Radio.RadioProgram.NameMax);
+            s.Ignore(x => x.RadioText);
+            s.Property(x => x.Song).HasColumnName("SongTitle").HasMaxLength(LetterSongRequest.SongMax);
+            s.Property(x => x.Artist).HasColumnName("SongArtist").HasMaxLength(LetterSongRequest.ArtistMax);
+            s.Property(x => x.Message).HasColumnName("SongMessage").HasMaxLength(LetterSongRequest.MessageMax);
+            s.Property(x => x.AirAt).HasColumnName("SongAirAt");
+            s.Property(x => x.ForwardAt).HasColumnName("SongForwardAt");
+            s.Ignore(x => x.SongText);
+        });
+        b.Property(l => l.SongRequestStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(l => l.SongRequestNote).HasMaxLength(Letter.SongRequestNoteMax);
+        b.HasIndex(l => l.SongRequestStatus);
         b.Property(l => l.PaymentMethod).HasConversion<string>().HasMaxLength(20);
         b.Property(l => l.PaidAmount).HasPrecision(10, 2);
         b.Property(l => l.OrderNo).HasMaxLength(OrderNumber.MaxLength).IsUnicode(false).IsRequired();
@@ -165,6 +182,26 @@ internal sealed class ContactMessageConfiguration : IEntityTypeConfiguration<Mek
         b.Property(m => m.Body).HasMaxLength(MektupApp.Domain.Support.ContactMessage.BodyMax).IsRequired();
         b.Property(m => m.Note).HasMaxLength(MektupApp.Domain.Support.ContactMessage.NoteMax);
         b.HasIndex(m => new { m.ResolvedAt, m.CreatedAt });
+    }
+}
+
+internal sealed class RadioStationConfiguration : IEntityTypeConfiguration<MektupApp.Domain.Radio.RadioStation>
+{
+    public void Configure(EntityTypeBuilder<MektupApp.Domain.Radio.RadioStation> b)
+    {
+        b.ToTable("RadioStations");
+        b.HasKey(r => r.Id);
+        b.Property(r => r.Id).ValueGeneratedNever();
+        b.Ignore(r => r.DomainEvents);
+        b.Ignore(r => r.Slots);
+        b.Ignore(r => r.Programs);
+        b.Ignore(r => r.ForwardLead);
+        b.Property(r => r.Name).HasMaxLength(MektupApp.Domain.Radio.RadioStation.NameMax).IsRequired();
+        b.Property(r => r.WhatsAppPhone).HasMaxLength(10).IsUnicode(false).IsRequired();
+        // Programlar JSON olarak (program adları Türkçe karakter içerebilir).
+        b.Property(r => r.Schedule).HasMaxLength(MektupApp.Domain.Radio.RadioStation.ScheduleMax).IsRequired();
+        b.HasIndex(r => r.Name).IsUnique();
+        b.HasIndex(r => new { r.IsActive, r.SortOrder });
     }
 }
 
@@ -459,6 +496,8 @@ internal sealed class PricingSettingsConfiguration : IEntityTypeConfiguration<Pr
             p.Property(x => x.CalendarEnabled).HasColumnName("CalendarEnabled");
             p.Property(x => x.Calendar).HasColumnName("Calendar").HasPrecision(10, 2);
             p.Property(x => x.CalendarFreeMinExtras).HasColumnName("CalendarFreeMinExtras");
+            p.Property(x => x.SongRequestEnabled).HasColumnName("SongRequestEnabled");
+            p.Property(x => x.SongRequest).HasColumnName("SongRequest").HasPrecision(10, 2);
         });
         b.Property(s => s.CalendarTitle).HasMaxLength(PricingSettings.CalendarTitleMax);
         b.Property(s => s.CalendarDescription).HasMaxLength(PricingSettings.CalendarDescriptionMax);

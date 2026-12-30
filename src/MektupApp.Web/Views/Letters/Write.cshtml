@@ -25,6 +25,27 @@
     var palette = await LetterColors.CatalogAsync();
     var paperColor = palette.Paper(Model.Paper);
     var envelopeColor = palette.Envelope(Model.Envelope);
+    // Radyo istek parça: açık radyolar ve yaklaşan yayın saatleri. Mektupta kayıtlı istek listede yoksa (saat geçti /
+    // radyo kapandı) yine gösterilir; ödemeye geçerken sunucu yeniden kontrol eder.
+    var trCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var radioOptions = ((IReadOnlyList<MektupApp.Application.Radio.RadioOptionDto>?)ViewBag.Radios ?? [])
+        .Select(r => new { id = r.Id, name = r.Name, times = r.AirTimes.ToList() }).ToList();
+    if (radioOptions.Count > 0 && Model.CurrentSongRequest is { } curSong)
+    {
+        var kept = new MektupApp.Domain.Radio.RadioAirTime(curSong.AirAtUtc, curSong.ProgramName ?? "");
+        var match = radioOptions.FirstOrDefault(r => r.id == curSong.RadioId);
+        if (match is null) radioOptions.Add(new { id = curSong.RadioId, name = curSong.RadioName, times = new List<MektupApp.Domain.Radio.RadioAirTime> { kept } });
+        else if (match.times.All(t => t.AirAtUtc != curSong.AirAtUtc)) { match.times.Add(kept); match.times.Sort((a, b) => a.AirAtUtc.CompareTo(b.AirAtUtc)); }
+    }
+    var radioJson = radioOptions.Select(r => new
+    {
+        r.id, r.name,
+        times = r.times.Select(t => new
+        {
+            v = t.AirAtUtc.ToString("o"),
+            t = TurkeyTime.FromUtc(t.AirAtUtc).ToString("dd MMMM dddd, HH:mm", trCulture) + (t.Program.Length > 0 ? $" – {t.Program}" : "")
+        })
+    });
 }
 
 <div class="container py-4">
@@ -336,6 +357,57 @@
                                     </div>
                                 </div>
                             }
+
+                            @* Radyo istek parça (Yönetim → Radyolar): radyo, yayın saati ve şarkı; istek ödeme alındıktan sonra radyoya iletilir. *@
+                            @if (radioOptions.Count > 0)
+                            {
+                                <input type="hidden" name="SongRequestOffered" value="true" />
+                                <div class="song-offer mt-3 pt-3 border-top" id="songOffer">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                        <span class="fw-semibold">📻 Radyodan istek parça</span>
+                                        <span class="small text-muted" id="songPrice">@(prices.SongRequest > 0 ? $"+{prices.SongRequest:N2} ₺{PriceText.Vat(prices)}" : "Ücretsiz")</span>
+                                    </div>
+                                    <div class="small text-muted mb-2">Sevdiğiniz için bir şarkı isteyin; isteğiniz yayından önce radyoya iletilir.</div>
+                                    <select class="form-select mb-2" id="WithSongRequest" name="WithSongRequest" aria-label="Radyo istek parça">
+                                        <option value="false" selected="@(!Model.WithSongRequest)">İstek parça eklenmesin.</option>
+                                        <option value="true" selected="@Model.WithSongRequest">İstek parça eklensin.</option>
+                                    </select>
+                                    <div id="songFields" class="@(Model.WithSongRequest ? "" : "d-none")">
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-sm-6">
+                                                <label for="SongRadioId" class="form-label small mb-1">Radyo</label>
+                                                <select class="form-select" id="SongRadioId" name="SongRadioId" data-current="@Model.SongRadioId"></select>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="SongAirAt" class="form-label small mb-1">Program ve yayın saati</label>
+                                                <select class="form-select" id="SongAirAt" name="SongAirAt" data-current="@Model.SongAirAt"></select>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label asp-for="SongTitle" class="form-label small mb-1"></label>
+                                                <input asp-for="SongTitle" class="form-control" list="songSuggestions" autocomplete="off" placeholder="Şarkı adını yazın" />
+                                                <datalist id="songSuggestions"></datalist>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label asp-for="SongArtist" class="form-label small mb-1"></label>
+                                                <input asp-for="SongArtist" class="form-control" autocomplete="off" placeholder="İsteğe bağlı" />
+                                            </div>
+                                            <div class="col-12">
+                                                <label asp-for="SongMessage" class="form-label small mb-1"></label>
+                                                <textarea asp-for="SongMessage" class="form-control" rows="2" maxlength="@LetterSongRequest.MessageMax"
+                                                          placeholder="İsteğe bağlı, ör. &quot;Ali'ye sevgilerle, Ayşe&quot;"></textarea>
+                                            </div>
+                                        </div>
+                                        <div class="form-check small mb-1">
+                                            <input class="form-check-input" type="checkbox" id="SongTermsAccepted" name="SongTermsAccepted" value="true"
+                                                   checked="@Model.SongTermsAccepted" />
+                                            <input type="hidden" name="SongTermsAccepted" value="false" />
+                                            <label class="form-check-label" for="SongTermsAccepted">@MektupApp.Application.Letters.SongRequestInput.TermsText</label>
+                                        </div>
+                                        <div class="small text-danger d-none" id="songError"></div>
+                                    </div>
+                                    <script type="application/json" id="songRadios">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(radioJson))</script>
+                                </div>
+                            }
                         </div>
                     </div>
                     <div class="wizard-nav">
@@ -464,6 +536,7 @@
                             <dl class="row small mb-0 review-extras">
                                 <dt class="col-sm-3">Koku</dt><dd class="col-sm-9" id="rvScent">—</dd>
                                 @if (calendar.Offered) { <dt class="col-sm-3">Takvim</dt><dd class="col-sm-9" id="rvCalendar">—</dd> }
+                                @if (radioOptions.Count > 0) { <dt class="col-sm-3">İstek parça</dt><dd class="col-sm-9" id="rvSong">—</dd> }
                                 <dt class="col-sm-3">Zarfa tarih</dt><dd class="col-sm-9" id="rvDate">—</dd>
                                 <dt class="col-sm-3">Kartpostal</dt><dd class="col-sm-9"><div class="d-flex flex-wrap gap-2" id="rvPostcards">—</div></dd>
                                 <dt class="col-sm-3">Fotoğraflar</dt><dd class="col-sm-9"><div class="attach-list review-photos" id="rvPhotos" data-gallery>—</div></dd>
@@ -765,6 +838,7 @@
     <script>
         window.letterEditor = {
             prices: @Json.Serialize(prices),
+            songSuggestUrl: "@Url.Action("SongSuggestions", "Letters")",
             // Sayfa sayısı kuralı (Domain'deki LetterPages ile aynı; baskı yerleşimine göre).
             pageLayout: {
                 firstPageLines: @LetterPages.FirstPageLines,

@@ -170,6 +170,23 @@ public sealed partial class NotificationTemplates(NotificationOptions options, I
             $"{Site}/yonetim/customers",
             footer: AdminFooter);
 
+    /// <summary>Radyo istek parça: iletildiğinde yöneticiye kopya (<paramref name="failReason"/> boş) ya da iletilemedi uyarısı.</summary>
+    public NotificationContent AdminSongRequest(MektupApp.Application.Abstractions.SongRequestMessage m, string radioPhone, string orderNo, Guid letterId,
+        string? status, string? failReason = null)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["Radyo"] = m.ProgramName is null ? m.RadioName : $"{m.RadioName} – {m.ProgramName}", ["RadyoTelefon"] = radioPhone.Length > 0 ? FormatPhone(radioPhone) : "numara yok",
+            ["Yayin"] = MektupApp.Domain.Common.TurkeyTime.FromUtc(m.AirAtUtc).ToString("dd.MM.yyyy dddd HH:mm", Tr),
+            ["Sarki"] = m.SongText, ["Kimden"] = m.From, ["Kime"] = m.To, ["Mesaj"] = m.Message ?? "—", ["SiparisNo"] = orderNo
+        };
+        if (failReason is null) values["Durum"] = status ?? "";
+        else values["Neden"] = failReason;
+        return Email(NotificationType.AdminSongRequest,
+            failReason is null ? EmailTemplateKey.AdminSongRequestForwarded : EmailTemplateKey.AdminSongRequestFailed,
+            values, $"{Site}/yonetim/orders/details/{letterId}", footer: AdminFooter);
+    }
+
     /// <summary>Yönetim panelinden "test bildirimi gönder" için.</summary>
     public NotificationContent Test() => Email(NotificationType.None, EmailTemplateKey.Test, [], Site,
         sms: $"{Brand} test SMS'i. Bu mesajı aldıysanız SMS ayarlarınız çalışıyor.")

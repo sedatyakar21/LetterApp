@@ -529,6 +529,16 @@ public class LettersController(LetterService letters, AccountService accounts, P
         ViewBag.Postcards = await postcards.ListActiveAsync(HttpContext.RequestAborted);
         ViewBag.Scents = await scents.ListActiveAsync(HttpContext.RequestAborted);
         ViewBag.Weights = await HttpContext.RequestServices.GetRequiredService<WeightService>().GetCurrentAsync(HttpContext.RequestAborted);
+        ViewBag.Radios = await HttpContext.RequestServices.GetRequiredService<MektupApp.Application.Radio.RadioService>()
+            .ListOptionsAsync(DateTime.UtcNow, HttpContext.RequestAborted);
         return View("Write", model);
+    }
+
+    /// <summary>İstek parça: yazılan şarkı / sanatçı adına göre daha önce istenen şarkılar.</summary>
+    [HttpGet]
+    public async Task<IActionResult> SongSuggestions(string? q, CancellationToken ct)
+    {
+        var list = await HttpContext.RequestServices.GetRequiredService<MektupApp.Application.Radio.RadioService>().SuggestSongsAsync(q, ct);
+        return Json(list.Select(s => new { song = s.Song, artist = s.Artist }));
     }
 }

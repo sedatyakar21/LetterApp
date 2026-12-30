@@ -108,6 +108,7 @@ public sealed class PaymentService(
     {
         var letter = await LoadOwnedLetterAsync(cmd.LetterId, cmd.CustomerId, ct);
         letter.EnsureReadyForCheckout();
+        Letters.LetterService.EnsureSongRequestStillValid(letter, DateTime.UtcNow);
         // Taslakta açık kalmış önceki kart denemesi (ödeme sekmesi yeniden açıldı, yöntem / kupon değişti) kapatılır;
         // ayırdığı puan iade edilir ki yeni tutar hesabında kullanılabilsin.
         await CloseOpenCardAttemptsAsync(letter, "Yeni ödeme denemesi başlatıldı.", ct);

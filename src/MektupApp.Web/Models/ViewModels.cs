@@ -206,6 +206,29 @@ public sealed class LetterFormViewModel
     /// <summary>Mektupla aynı zarfa takvim konsun mu (Yönetim → Takvim açıksa sunulur).</summary>
     [Display(Name = "Takvim")] public bool WithCalendar { get; set; }
 
+    /// <summary>İstek parça bölümü formda gösterildi mi (gösterilmediyse kayıtta istek değiştirilmez).</summary>
+    public bool SongRequestOffered { get; set; }
+    [Display(Name = "Radyo istek parça")] public bool WithSongRequest { get; set; }
+    public Guid? SongRadioId { get; set; }
+    /// <summary>Seçilen yayın saati (UTC, ISO 8601).</summary>
+    public string? SongAirAt { get; set; }
+    [StringLength(LetterSongRequest.SongMax), Display(Name = "Şarkı")] public string? SongTitle { get; set; }
+    [StringLength(LetterSongRequest.ArtistMax), Display(Name = "Sanatçı")] public string? SongArtist { get; set; }
+    [StringLength(LetterSongRequest.MessageMax), Display(Name = "Radyoda okunacak mesaj")] public string? SongMessage { get; set; }
+    /// <summary>İstek parça uyarısı onaylandı mı (kayıtlı istek önceden onaylanmıştır).</summary>
+    public bool SongTermsAccepted { get; set; }
+    /// <summary>Mektuptaki istek (radyo artık listede olmasa da formda gösterilir).</summary>
+    public SongRequestDto? CurrentSongRequest { get; set; }
+
+    public SongRequestInput? ToSongRequestInput()
+    {
+        if (!SongRequestOffered) return null;
+        DateTime? air = DateTime.TryParse(SongAirAt, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var a)
+            ? DateTime.SpecifyKind(a, DateTimeKind.Utc) : null;
+        return new SongRequestInput(WithSongRequest, SongRadioId, air, SongTitle, SongArtist, SongMessage, SongTermsAccepted);
+    }
+
     public int PhotoCount { get; set; }
 
     public int DocumentCount { get; set; }
@@ -218,7 +241,7 @@ public sealed class LetterFormViewModel
         Id, customerId, SenderName, SenderAddress.ToDto(),
         RecipientName, RecipientType, RecipientDetail, RecipientAddress.ToDto(),
         Content, Paper, Envelope, Font, Ink, ScentId, PostcardIds,
-        RecipientFatherName, RecipientWard, Size, ContentFormatted, DateOnEnvelope, WithCalendar);
+        RecipientFatherName, RecipientWard, Size, ContentFormatted, DateOnEnvelope, WithCalendar, ToSongRequestInput());
 
     /// <summary>Aynı türdeki son mektubun alıcı / gönderen bilgilerini forma yazar (yeni mektupta).</summary>
     public void ApplyPrefill(LetterPrefillDto p)
@@ -259,6 +282,14 @@ public sealed class LetterFormViewModel
         DateOnEnvelope = d.DateOnEnvelope,
         WrittenOn = d.WrittenOn,
         WithCalendar = d.WithCalendar,
+        WithSongRequest = d.SongRequest is not null,
+        SongRadioId = d.SongRequest?.RadioId,
+        SongAirAt = d.SongRequest?.AirAtUtc.ToString("o"),
+        SongTitle = d.SongRequest?.Song,
+        SongArtist = d.SongRequest?.Artist,
+        SongMessage = d.SongRequest?.Message,
+        CurrentSongRequest = d.SongRequest,
+        SongTermsAccepted = d.SongRequest is not null,
         PhotoCount = d.Photos.Count,
         DocumentCount = d.Documents.Count,
         Photos = d.Photos,

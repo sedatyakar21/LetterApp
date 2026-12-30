@@ -214,6 +214,103 @@ public sealed class Letter : AggregateRoot
         Touch();
     }
 
+    // ---------- Radyo istek parça ----------
+
+    /// <summary>Ekstralar adımında eklenen radyo istek parçası (yoksa null).</summary>
+    public LetterSongRequest? SongRequest { get; private set; }
+    public SongRequestStatus SongRequestStatus { get; private set; }
+    /// <summary>İsteğin radyoya iletildiği ya da iletilemediğinin anlaşıldığı an.</summary>
+    public DateTime? SongRequestProcessedAt { get; private set; }
+    /// <summary>İletim notu: nasıl iletildi ya da neden iletilemedi (yönetimde görünür).</summary>
+    public string? SongRequestNote { get; private set; }
+    public const int SongRequestNoteMax = 300;
+
+    /// <param name="request">Boş: istek parça yok.</param>
+    public void SetSongRequest(LetterSongRequest? request)
+    {
+        BeginChange();
+        SongRequest = request;
+        SongRequestStatus = request is null ? SongRequestStatus.None : SongRequestStatus.Pending;
+        SongRequestProcessedAt = null;
+        SongRequestNote = null;
+        Touch();
+    }
+
+    /// <summary>Ödemesi alınmış (iptal edilmemiş) sipariş.</summary>
+    public bool IsPaidOrder => Status is LetterStatus.Paid or LetterStatus.InProduction or LetterStatus.Shipped or LetterStatus.Delivered;
+
+    /// <summary>İstek parçanın radyoya iletilme zamanı geldi mi (ödenmiş sipariş, onaylanmış, henüz iletilmemiş).</summary>
+    /// <remarks>Müşteri siparişi listesinden silmiş olsa da ödenmiş sipariş işlenir.</remarks>
+    public bool IsSongRequestDue(DateTime nowUtc) =>
+        SongRequest is { } r && SongRequestStatus == SongRequestStatus.Approved && IsPaidOrder && r.ForwardAt <= nowUtc;
+
+    /// <summary>Yayın saatine kadar onaylanmamış istek (ödenmiş sipariş): artık iletilemez.</summary>
+    public bool IsSongRequestExpiredUnapproved(DateTime nowUtc) =>
+        SongRequest is { } r && SongRequestStatus == SongRequestStatus.Pending && IsPaidOrder && r.AirAt <= nowUtc;
+
+    /// <summary>Yönetimde onaylanabilir / reddedilebilir mi (ödenmiş sipariş, yayın saati geçmemiş).</summary>
+    public bool CanReviewSongRequest(DateTime nowUtc) =>
+        SongRequest is { } r && IsPaidOrder && r.AirAt > nowUtc
+        && SongRequestStatus is SongRequestStatus.Pending or SongRequestStatus.Approved;
+
+    public void ApproveSongRequest(string approvedBy, DateTime nowUtc)
+    {
+        if (!CanReviewSongRequest(nowUtc) || SongRequestStatus != SongRequestStatus.Pending)
+            throw new DomainException("Bu istek parça onaylanamaz (onay beklemiyor ya da yayın saati geçti).");
+        SongRequestStatus = SongRequestStatus.Approved;
+        SongRequestNote = Shorten($"Onaylayan: {approvedBy}");
+        Touch();
+    }
+
+    /// <summary>İstek uygun bulunmadı: radyoya iletilmez; müşteri sipariş geçmişinde görür.</summary>
+    public void RejectSongRequest(string reason, string rejectedBy, DateTime nowUtc)
+    {
+        if (!CanReviewSongRequest(nowUtc))
+            throw new DomainException("Bu istek parça reddedilemez (zaten işlendi ya da yayın saati geçti).");
+        reason = Guard.Required(reason, "Ret sebebi", 200);
+        SongRequestStatus = SongRequestStatus.Rejected;
+        SongRequestProcessedAt = DateTime.UtcNow;
+        SongRequestNote = Shorten($"{reason} (reddeden: {rejectedBy})");
+        AddHistory(Status, $"📻 İstek parçanız radyoya iletilmedi: {reason}");
+        Touch();
+    }
+
+    public void MarkSongRequestForwarded(string note)
+    {
+        if (SongRequest is not { } r || SongRequestStatus != SongRequestStatus.Approved)
+            throw new DomainException("İletilecek bir istek parça yok.");
+        SongRequestStatus = SongRequestStatus.Forwarded;
+        SongRequestProcessedAt = DateTime.UtcNow;
+        SongRequestNote = Shorten(note);
+        var program = r.ProgramName is null ? "" : $"{r.ProgramName} programı, ";
+        AddHistory(Status, $"📻 İstek parçanız {r.RadioName} radyosuna iletildi ({program}yayın: {TurkeyTime.FromUtc(r.AirAt):dd.MM.yyyy HH:mm}).");
+        Touch();
+    }
+
+    public void MarkSongRequestFailed(string reason)
+    {
+        if (SongRequest is null || SongRequestStatus is not (SongRequestStatus.Pending or SongRequestStatus.Approved))
+            throw new DomainException("İletilecek bir istek parça yok.");
+        SongRequestStatus = SongRequestStatus.Failed;
+        SongRequestProcessedAt = DateTime.UtcNow;
+        SongRequestNote = Shorten(reason);
+        Touch();
+    }
+
+    /// <summary>Geçici bir gönderim hatası: istek beklemeye devam eder, not güncellenir (bir sonraki denemede yeniden gönderilir).</summary>
+    public void NoteSongRequestRetry(string error)
+    {
+        if (SongRequestStatus != SongRequestStatus.Approved) return;
+        SongRequestNote = Shorten(error);
+        Touch();
+    }
+
+    private static string? Shorten(string? s)
+    {
+        s = s?.Trim();
+        return string.IsNullOrEmpty(s) ? null : s.Length > SongRequestNoteMax ? s[..SongRequestNoteMax] : s;
+    }
+
     /// <summary>Takvimin "en az N ek" ücretsizlik kuralında sayılan ekler: fotoğraf + belge + kartpostal.</summary>
     public int ExtraItemCount => Photos.Count + Documents.Count + Postcards.Count;
 

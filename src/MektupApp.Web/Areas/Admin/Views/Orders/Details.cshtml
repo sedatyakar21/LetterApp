@@ -1,4 +1,4 @@
-@model OrderDetailsViewModel
+﻿@model OrderDetailsViewModel
 @inject MektupApp.Application.Letters.LetterColorService LetterColors
 @{
     var palette = await LetterColors.CatalogAsync();
@@ -224,6 +224,24 @@
                     }
                     Kartpostal@(l.Postcards.Count > 1 ? $" ({l.Postcards.Count})" : ""): <partial name="_PostcardList" model="l.Postcards" />
                 </li>
+                @if (l.SongRequest is { } song)
+                {
+                    <li class="list-group-item">
+                        <div class="text-muted">📻 Radyo istek parça</div>
+                        <strong>@song.SongText</strong> · @song.RadioText<br />
+                        Yayın: @TurkeyTime.FromUtc(song.AirAtUtc).ToString("dd.MM.yyyy HH:mm") · İletim: @TurkeyTime.FromUtc(song.ForwardAtUtc).ToString("dd.MM.yyyy HH:mm")<br />
+                        @if (song.Message is not null) { <span>Mesaj: “@song.Message”</span><br /> }
+                        <span class="badge @(song.Status switch { SongRequestStatus.Forwarded => "bg-success", SongRequestStatus.Approved => "bg-primary", SongRequestStatus.Failed or SongRequestStatus.Rejected => "bg-danger", SongRequestStatus.Pending => "bg-warning text-dark", _ => "bg-secondary" })">@song.Status.DisplayName()</span>
+                        @if (song.ProcessedAt is { } done) { <span class="small text-muted">@TurkeyTime.FromUtc(done).ToString("dd.MM.yyyy HH:mm")</span> }
+                        @if (song.Note is not null) { <div class="small text-muted">@song.Note</div> }
+                        @if (l.Status is LetterStatus.Paid or LetterStatus.InProduction or LetterStatus.Shipped or LetterStatus.Delivered
+                             && song.Status is SongRequestStatus.Pending or SongRequestStatus.Approved && song.AirAtUtc > DateTime.UtcNow)
+                        {
+                            var reviewModel = (l.Id, song.Status, Url.Action("Details", new { id = l.Id })!);
+                            <div class="mt-2"><partial name="~/Areas/Admin/Views/SongRequests/_ReviewButtons.cshtml" model="reviewModel" /></div>
+                        }
+                    </li>
+                }
                 <li class="list-group-item">
                     <div class="text-muted">Ödeme</div>
                     @(l.PaidAmount is { } amt ? $"{new Money(amt)} · {l.PaymentMethod?.DisplayName()}" : "Ödenmedi")

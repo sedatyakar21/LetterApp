@@ -38,7 +38,9 @@ public enum NotificationType
     /// <summary>Yöneticiye: kayıt formunu dolduran kişi 2 dakika içinde onay kodunu girmedi (kişi başına bir e-posta).</summary>
     [Display(Name = "Onaylanmamış üyelik")] AdminUnconfirmedRegistration = 8192,
     /// <summary>Yöneticiye: ertesi gün doğum günü olan üyeler (günde bir e-posta, doğum günü olan yoksa gönderilmez).</summary>
-    [Display(Name = "Yarın doğum günü olan üyeler")] AdminBirthdayReminder = 16384
+    [Display(Name = "Yarın doğum günü olan üyeler")] AdminBirthdayReminder = 16384,
+    /// <summary>Yöneticiye: zamanı gelen radyo istek parçası (radyoya iletilince bir kopya; iletilemezse uyarı).</summary>
+    [Display(Name = "Radyo istek parça")] AdminSongRequest = 32768
 }
 
 public enum NotificationStatus
@@ -176,7 +178,7 @@ public sealed class NotificationSettings : AggregateRoot
 
     public const NotificationType AdminTypeMask =
         NotificationType.AdminNewCustomer | NotificationType.AdminNewOrder | NotificationType.AdminUnconfirmedRegistration |
-        NotificationType.AdminBirthdayReminder;
+        NotificationType.AdminBirthdayReminder | NotificationType.AdminSongRequest;
     public const string DefaultAdminEmails = "info@bimektubum.com";
     public const int MaxAdminEmails = 5;
 

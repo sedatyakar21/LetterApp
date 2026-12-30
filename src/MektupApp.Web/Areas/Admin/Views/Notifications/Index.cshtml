@@ -141,6 +141,11 @@
                 listelenir (ad, yaş, telefon, e-posta). Günde bir kez gönderilir; o gün gönderildiyse saat değişse de tekrar gitmez.
                 Doğum günü olan yoksa e-posta gönderilmez; doğum tarihini girmeyen üyeler listede olmaz.
             </div>
+            <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" name="types" value="@((int)NotificationType.AdminSongRequest)" id="adminSongRequest"
+                       @(s.AdminTypes.HasFlag(NotificationType.AdminSongRequest) ? "checked" : "") />
+                <label class="form-check-label" for="adminSongRequest">Radyo istek parça 📻 <span class="text-muted small">(iletildiğinde kopya / iletilemediğinde uyarı; WhatsApp şablonu yokken istek bu e-postayla gelir)</span></label>
+            </div>
             <button class="btn btn-primary btn-sm">Kaydet</button>
         </form>
 

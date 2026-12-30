@@ -38,7 +38,21 @@ public interface IWhatsAppSender
     string ProviderName { get; }
     /// <param name="phoneNumber">5XXXXXXXXX biçiminde cep telefonu.</param>
     Task<SendResult> SendCodeAsync(string phoneNumber, string code, CancellationToken ct = default);
+
+    /// <summary>
+    /// Radyo istek parçası gönderilebilir mi: Meta bilgileri ve onaylı istek parça şablonu (utility) tanımlı.
+    /// Değilse istekler yalnızca yöneticilere e-postayla iletilir.
+    /// </summary>
+    bool CanSendSongRequests => false;
+
+    /// <param name="phoneNumber">Radyonun WhatsApp numarası (5XXXXXXXXX).</param>
+    Task<SendResult> SendSongRequestAsync(string phoneNumber, SongRequestMessage message, CancellationToken ct = default) =>
+        Task.FromResult(SendResult.Fail("WhatsApp istek parça şablonu tanımlı değil.", permanent: true));
 }
+
+/// <summary>Radyoya iletilen istek parça: şarkı, kimden / kime, ithaf mesajı ve yayın saati.</summary>
+public sealed record SongRequestMessage(string RadioName, string SongText, string From, string To, string? Message, DateTime AirAtUtc,
+    string? ProgramName = null);
 
 public interface IEmailSender
 {

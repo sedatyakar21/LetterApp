@@ -65,6 +65,9 @@ public static class DependencyInjection
         services.AddScoped<Notifications.NotificationAdminService>();
         services.AddScoped<Notifications.UnconfirmedRegistrationAlert>();
         services.AddScoped<Notifications.BirthdayReminder>();
+        services.AddScoped<Radio.RadioService>();
+        services.AddScoped<Radio.SongRequestForwarder>();
+        services.AddScoped<Radio.SongRequestReviewService>();
         services.AddScoped<Notifications.EmailTemplateService>();
         services.AddScoped<IDomainEventHandler<MektupApp.Domain.Customers.CustomerRegistered>, Notifications.NotificationEventHandlers>();
         services.AddScoped<IDomainEventHandler<LetterPaid>, Notifications.NotificationEventHandlers>();

@@ -1,8 +1,10 @@
 ﻿@inject MektupApp.Application.Reviews.ReviewService ReviewService
 @inject MektupApp.Application.Reviews.BlogCommentService BlogCommentService
 @inject MektupApp.Application.Support.ContactMessageService ContactMessageService
+@inject MektupApp.Application.Radio.SongRequestReviewService SongRequestReviews
 @{
     var openMessages = await ContactMessageService.CountOpenAsync();
+    var awaitingSongRequests = await SongRequestReviews.CountAwaitingApprovalAsync();
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     string Active(string name) => controller == name ? "active" : "";
     var pendingComments = await ReviewService.CountPendingAsync() + await BlogCommentService.CountPendingAsync();
@@ -13,7 +15,7 @@
         ("finance", "Finans", [("Reports", "📈 Raporlar"), ("Expenses", "🧾 Giderler"), ("PaymentProviders", "💳 Ödeme Altyapısı"),
             ("BankTransfer", "🏦 Havale / EFT")]),
         ("product", "Ürün ve Fiyat", [("Pricing", "💰 Fiyatlar"), ("Weights", "⚖️ Ağırlıklar"), ("Postcards", "🖼️ Kartpostallar"),
-            ("Scents", "🌸 Kokular"), ("LetterColors", "🎨 Renkler"), ("Calendar", "📅 Takvim")]),
+            ("Scents", "🌸 Kokular"), ("LetterColors", "🎨 Renkler"), ("Calendar", "📅 Takvim"), ("Radios", "📻 Radyolar")]),
         ("marketing", "Pazarlama", [("Campaigns", "🎉 Kampanyalar"), ("Loyalty", "🎁 MektupPuan"),
             ("AcquisitionChannels", "📣 Bizi Nereden Duydunuz"), ("Blog", "📝 Blog"), ("Seo", "🔎 SEO")]),
         ("settings", "Ayarlar", [("Notifications", "🔔 Bildirimler"), ("EmailTemplates", "✉️ E-posta Şablonları"),
@@ -49,6 +51,9 @@
                 <a class="admin-link @Active("Dashboard")" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">📊 Genel Bakış</a>
                 <a class="admin-link @Active("Orders")" asp-area="Admin" asp-controller="Orders" asp-action="Index">📬 Siparişler</a>
                 <a class="admin-link @Active("Shipments")" asp-area="Admin" asp-controller="Shipments" asp-action="Index">🚚 Kargo Takibi</a>
+                <a class="admin-link @Active("SongRequests")" asp-area="Admin" asp-controller="SongRequests" asp-action="Index">
+                    📻 İstek Parçalar @if (awaitingSongRequests > 0) { <span class="badge rounded-pill bg-warning text-dark ms-1" title="Onay bekleyen">@awaitingSongRequests</span> }
+                </a>
                 <a class="admin-link @Active("Customers")" asp-area="Admin" asp-controller="Customers" asp-action="Index">👥 Müşteriler</a>
                 <a class="admin-link @Active("Comments")" asp-area="Admin" asp-controller="Comments" asp-action="Index">
                     💬 Yorumlar @if (pendingComments > 0) { <span class="badge rounded-pill bg-warning text-dark ms-1" title="Onay bekleyen">@pendingComments</span> }

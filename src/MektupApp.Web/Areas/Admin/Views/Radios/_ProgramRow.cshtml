@@ -1,0 +1,34 @@
+@model (string Index, MektupApp.Web.Areas.Admin.Controllers.RadioProgramForm Program)
+@using MektupApp.Application.Radio
+@{
+    var i = Model.Index;
+    var p = Model.Program;
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+<div class="border rounded p-2 mb-2 program-row" data-program>
+    <div class="row g-2 align-items-center mb-2">
+        <div class="col-sm-6">
+            <input name="Programs[@i].Name" value="@p.Name" class="form-control form-control-sm fw-semibold" maxlength="@MektupApp.Domain.Radio.RadioProgram.NameMax"
+                   placeholder="Program adı (ör. Gece Kuşu)" aria-label="Program adı" />
+        </div>
+        <div class="col-sm-4">
+            <select name="Programs[@i].AcceptsRequests" class="form-select form-select-sm" aria-label="İstek alır mı">
+                <option value="true" selected="@p.AcceptsRequests">📻 İstek alır</option>
+                <option value="false" selected="@(!p.AcceptsRequests)">İstek almaz</option>
+            </select>
+        </div>
+        <div class="col-sm-2 text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger" data-remove-program title="Programı kaldır">Kaldır</button>
+        </div>
+    </div>
+    <div class="row g-1">
+        @for (var d = 0; d < RadioService.WeekDays.Count; d++)
+        {
+            <div class="col-6 col-md-3 d-flex align-items-center gap-1">
+                <span class="small text-muted" style="width:2.6rem">@tr.DateTimeFormat.GetAbbreviatedDayName(RadioService.WeekDays[d])</span>
+                <input name="Programs[@i].Times[@d]" value="@(d < p.Times.Length ? p.Times[d] : null)" class="form-control form-control-sm"
+                       placeholder="—" aria-label="@tr.DateTimeFormat.GetDayName(RadioService.WeekDays[d]) saatleri" />
+            </div>
+        }
+    </div>
+</div>

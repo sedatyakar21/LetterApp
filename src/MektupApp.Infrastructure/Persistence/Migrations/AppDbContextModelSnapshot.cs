@@ -984,6 +984,18 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("SongRequestNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("SongRequestProcessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SongRequestStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1102,6 +1114,48 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                                 .HasColumnName("SenderPostalCode");
                         });
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "SongRequest", "MektupApp.Domain.Letters.Letter.SongRequest#LetterSongRequest", b1 =>
+                        {
+                            b1.Property<DateTime>("AirAt")
+                                .HasColumnType("datetime2")
+                                .HasColumnName("SongAirAt");
+
+                            b1.Property<string>("Artist")
+                                .HasMaxLength(80)
+                                .HasColumnType("nvarchar(80)")
+                                .HasColumnName("SongArtist");
+
+                            b1.Property<DateTime>("ForwardAt")
+                                .HasColumnType("datetime2")
+                                .HasColumnName("SongForwardAt");
+
+                            b1.Property<string>("Message")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("SongMessage");
+
+                            b1.Property<string>("ProgramName")
+                                .HasMaxLength(80)
+                                .HasColumnType("nvarchar(80)")
+                                .HasColumnName("SongProgramName");
+
+                            b1.Property<Guid>("RadioId")
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("SongRadioId");
+
+                            b1.Property<string>("RadioName")
+                                .IsRequired()
+                                .HasMaxLength(80)
+                                .HasColumnType("nvarchar(80)")
+                                .HasColumnName("SongRadioName");
+
+                            b1.Property<string>("Song")
+                                .IsRequired()
+                                .HasMaxLength(80)
+                                .HasColumnType("nvarchar(80)")
+                                .HasColumnName("SongTitle");
+                        });
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Style", "MektupApp.Domain.Letters.Letter.Style#LetterStyle", b1 =>
                         {
                             b1.IsRequired();
@@ -1145,6 +1199,8 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.HasIndex("PaidAt");
 
                     b.HasIndex("ReferrerCustomerId");
+
+                    b.HasIndex("SongRequestStatus");
 
                     b.HasIndex("TrackingCode");
 
@@ -1576,6 +1632,15 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                                 .HasPrecision(10, 2)
                                 .HasColumnType("decimal(10,2)")
                                 .HasColumnName("Scent");
+
+                            b1.Property<decimal>("SongRequest")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("decimal(10,2)")
+                                .HasColumnName("SongRequest");
+
+                            b1.Property<bool>("SongRequestEnabled")
+                                .HasColumnType("bit")
+                                .HasColumnName("SongRequestEnabled");
 
                             b1.Property<decimal>("VatRate")
                                 .HasPrecision(5, 4)
@@ -2275,6 +2340,52 @@ namespace MektupApp.Infrastructure.Persistence.Migrations
                     b.HasIndex("City", "IsActive", "Name");
 
                     b.ToTable("Prisons", (string)null);
+                });
+
+            modelBuilder.Entity("MektupApp.Domain.Radio.RadioStation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ForwardLeadMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Schedule")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WhatsAppPhone")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("RadioStations", (string)null);
                 });
 
             modelBuilder.Entity("MektupApp.Domain.Reviews.BlogComment", b =>

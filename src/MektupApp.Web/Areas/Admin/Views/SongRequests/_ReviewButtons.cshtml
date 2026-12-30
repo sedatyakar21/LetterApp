@@ -1,0 +1,19 @@
+@model (Guid LetterId, MektupApp.Domain.Letters.SongRequestStatus Status, string ReturnUrl)
+@using MektupApp.Domain.Letters
+@* Onay bekleyen istek: Onayla / Reddet; onaylanmış istek iletilene kadar yine reddedilebilir. *@
+<div class="d-flex flex-wrap gap-1 align-items-start">
+    @if (Model.Status == SongRequestStatus.Pending)
+    {
+        <form asp-controller="SongRequests" asp-action="Approve" asp-route-id="@Model.LetterId" method="post">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <button class="btn btn-sm btn-success">Onayla</button>
+        </form>
+    }
+    <form asp-controller="SongRequests" asp-action="Reject" asp-route-id="@Model.LetterId" method="post" class="d-flex gap-1"
+          onsubmit="return confirm('İstek reddedilecek ve radyoya iletilmeyecek. Emin misiniz?');">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <input name="reason" class="form-control form-control-sm" style="width:12rem" maxlength="200" required
+               placeholder="Ret sebebi" aria-label="Ret sebebi" />
+        <button class="btn btn-sm btn-outline-danger">Reddet</button>
+    </form>
+</div>

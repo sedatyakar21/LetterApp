@@ -129,6 +129,10 @@ public sealed class PricingFormViewModel
     [Display(Name = "Koku")]
     public decimal Scent { get; set; }
 
+    [Range(0, 100000, ErrorMessage = "Geçerli bir tutar girin.")]
+    [Display(Name = "Radyo istek parça")]
+    public decimal SongRequest { get; set; }
+
     [Display(Name = "Kart ile ödeme")]
     public bool CardPaymentEnabled { get; set; } = true;
 
@@ -154,6 +158,7 @@ public sealed class PricingFormViewModel
         ColoredPaper = ColoredPaper,
         ColoredEnvelope = ColoredEnvelope,
         Scent = Scent,
+        SongRequest = SongRequest,
         CardPaymentEnabled = CardPaymentEnabled,
         MobilePaymentSurchargeRate = MobileSurchargePercent / 100m,
         VatRate = VatPercent / 100m
@@ -169,6 +174,7 @@ public sealed class PricingFormViewModel
         ColoredPaper = p.ColoredPaper,
         ColoredEnvelope = p.ColoredEnvelope,
         Scent = p.Scent,
+        SongRequest = p.SongRequest,
         CardPaymentEnabled = p.CardPaymentEnabled,
         MobileSurchargePercent = p.MobilePaymentSurchargeRate * 100m,
         VatPercent = p.VatRate * 100m,

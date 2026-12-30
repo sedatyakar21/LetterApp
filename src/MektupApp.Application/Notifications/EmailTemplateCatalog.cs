@@ -210,6 +210,26 @@ public static class EmailTemplateCatalog
                 "Kutlama mesajı ya da doğum günü kampanyası için hatırlatmadır.",
                 "Müşterileri Görüntüle")),
 
+        new(EmailTemplateKey.AdminSongRequestForwarded, AdminGroup, "Radyo istek parça",
+            "Zamanı gelen istek parça radyoya iletilirken yöneticilere bir kopya (WhatsApp gönderimi kapalıysa radyoya buradan iletin).",
+            SongRequestPlaceholders(),
+            new("İstek parça – {Radyo} – {Yayin}", "Radyo istek parça 📻",
+                "**{Durum}**\n\n" +
+                "Radyo: **{Radyo}** ({RadyoTelefon})\nYayın: **{Yayin}**\n\n" +
+                "Şarkı: **{Sarki}**\nKimden: {Kimden}\nKime: {Kime}\nMesaj: {Mesaj}\n\n" +
+                "Sipariş no: {SiparisNo}",
+                "Siparişi Görüntüle")),
+
+        new(EmailTemplateKey.AdminSongRequestFailed, AdminGroup, "Radyo istek parça iletilemedi",
+            "İstek parça radyoya iletilemezse (WhatsApp hatası ya da ödeme yayın saatinden sonra onaylandı) yöneticilere.",
+            [.. SongRequestPlaceholders(withStatus: false), new("Neden", "İletilemeyiş nedeni", "Yayın saati geçti.")],
+            new("İstek parça iletilemedi – {SiparisNo}", "İstek parça iletilemedi ⚠️",
+                "Aşağıdaki istek parça radyoya iletilemedi: **{Neden}**\n\n" +
+                "Radyo: **{Radyo}** ({RadyoTelefon})\nYayın: **{Yayin}**\n\n" +
+                "Şarkı: **{Sarki}**\nKimden: {Kimden}\nKime: {Kime}\nMesaj: {Mesaj}\n\n" +
+                "Sipariş no: {SiparisNo}. Radyoya elle iletebilir ya da müşteriyle iletişime geçebilirsiniz.",
+                "Siparişi Görüntüle")),
+
         new(EmailTemplateKey.Test, AdminGroup, "Test e-postası",
             "Yönetim → Bildirimler'deki \"test gönder\" ile.",
             [],
@@ -223,6 +243,17 @@ public static class EmailTemplateCatalog
         new("SiparisNo", "Sipariş numarası", "MK-102345"), new("Musteri", "Müşterinin adı soyadı", "Ayşe Demir"),
         Alici, new("Sehir", "Alıcının şehri (parantez içinde, yoksa boş)", "(Ankara)"),
         new("Tutar", "Sipariş tutarı", "305,00 ₺"), new("OdemeYontemi", "Ödeme yöntemi", "Kredi / banka kartı"), Tarih
+    ];
+
+    private static IReadOnlyList<EmailPlaceholder> SongRequestPlaceholders(bool withStatus = true) =>
+    [
+        .. (withStatus ? new[] { new EmailPlaceholder("Durum", "Nasıl iletildiği", "WhatsApp ile radyoya iletildi.") } : Array.Empty<EmailPlaceholder>()),
+        new("Radyo", "Radyonun adı", "Örnek FM"), new("RadyoTelefon", "Radyonun WhatsApp numarası", "0555 123 45 67"),
+        new("Yayin", "Seçilen yayın saati", "30.12.2026 Çarşamba 21:00"),
+        new("Sarki", "Şarkı ve sanatçı", "Gesi Bağları – Neşet Ertaş"),
+        new("Kimden", "Gönderenin adı", "Ayşe Demir"), new("Kime", "Alıcının adı", "Mehmet Demir"),
+        new("Mesaj", "İthaf mesajı (yoksa \"—\")", "Seni çok özledik, yolunu gözlüyoruz."),
+        new("SiparisNo", "Sipariş numarası", "AD123456")
     ];
 
     public static EmailTemplateDefinition Get(EmailTemplateKey key) =>

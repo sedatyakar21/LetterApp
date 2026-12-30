@@ -1,0 +1,94 @@
+@model MektupApp.Web.Areas.Admin.Controllers.RadiosIndexViewModel
+@using MektupApp.Domain.Radio
+@{
+    ViewData["Title"] = "Radyolar";
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div>
+        <h1 class="h4 mb-0">📻 Radyolar</h1>
+        <div class="small text-muted">
+            Müşteriler mektup yazarken Ekstralar adımında radyo, yayın saati ve şarkı seçerek istek parça ekleyebilir.
+            İstek, ödeme alındıktan sonra yayından belirlediğiniz süre önce radyonun WhatsApp hattına iletilir.
+            Ücret: <strong>@Model.Price.ToString("N2", tr) ₺</strong> (<a asp-controller="Pricing" asp-action="Index">Fiyatlar</a>).
+        </div>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">+ Radyo ekle</a>
+</div>
+
+<div class="admin-card p-3 mb-3">
+    <form asp-action="Feature" method="post" class="d-flex flex-wrap align-items-center gap-3">
+        <input type="hidden" name="enabled" value="@(Model.FeatureEnabled ? "false" : "true")" />
+        <div>
+            <strong>İstek parça özelliği:</strong>
+            @if (Model.FeatureEnabled) { <span class="badge bg-success">Açık</span> } else { <span class="badge bg-secondary">Kapalı</span> }
+            <div class="small text-muted">Kapalıyken seçenek müşterilere görünmez; ödemesi alınmış siparişlerdeki istekler yine iletilir.</div>
+        </div>
+        <button class="btn btn-sm @(Model.FeatureEnabled ? "btn-outline-warning" : "btn-outline-success") ms-auto">
+            @(Model.FeatureEnabled ? "Kapat" : "Aç")
+        </button>
+    </form>
+    @if (!Model.WhatsAppReady)
+    {
+        <div class="alert alert-warning small mt-3 mb-0">
+            WhatsApp istek parça şablonu henüz tanımlı değil: istekler iletim zamanında yöneticilere e-postayla gelir
+            (<a asp-controller="Notifications" asp-action="Index">Bildirimler</a> → "Radyo istek parça"), radyoya elle iletmeniz gerekir.
+            Meta'da onaylı şablonun adı <code>Notifications:WhatsApp:SongRequestTemplateName</code> ayarına yazılınca otomatik gönderilir.
+        </div>
+    }
+</div>
+
+<div class="admin-card">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th style="width:4rem">Sıra</th><th>Radyo</th><th>WhatsApp</th><th>Programlar ve saatleri</th><th>İletim</th><th>Durum</th><th class="text-end">İşlem</th></tr></thead>
+        <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="7" class="text-muted small p-3">Henüz radyo yok. "+ Radyo ekle" ile başlayın.</td></tr>
+            }
+            @foreach (var r in Model.Items)
+            {
+                <tr class="@(r.IsActive ? "" : "text-muted")">
+                    <td>@r.SortOrder</td>
+                    <td>
+                        <a asp-action="Edit" asp-route-id="@r.Id">@r.Name</a>
+                        @if (r.IsUsed) { <span class="small" title="Siparişlerde seçildi; silinemez"> 🎵</span> }
+                    </td>
+                    <td class="small text-nowrap">0@(r.WhatsAppPhone)</td>
+                    <td class="small">
+                        @foreach (var p in r.Programs)
+                        {
+                            <div class="@(p.AcceptsRequests ? "" : "text-muted")">
+                                <span class="fw-semibold">@p.Name</span>
+                                @if (p.AcceptsRequests) { <span title="İstek alır">📻</span> } else { <span>(istek almaz)</span> }
+                                @foreach (var w in MektupApp.Application.Radio.RadioDto.Week(p).Where(w => w.Times.Count > 0))
+                                {
+                                    <span class="text-nowrap ms-1"><span class="text-muted">@tr.DateTimeFormat.GetAbbreviatedDayName(w.Day)</span> @RadioSlot.FormatTimes(w.Times)</span>
+                                }
+                            </div>
+                        }
+                        @if (r.Programs.Count == 0) { <span class="text-muted">—</span> }
+                    </td>
+                    <td class="small text-nowrap">@(r.ForwardLeadMinutes) dk önce</td>
+                    <td>@if (r.IsActive) { <span class="badge bg-success">Açık</span> } else { <span class="badge bg-secondary">Kapalı</span> }</td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                            <form asp-action="Toggle" asp-route-id="@r.Id" method="post">
+                                <input type="hidden" name="active" value="@(r.IsActive ? "false" : "true")" />
+                                <button class="btn btn-sm @(r.IsActive ? "btn-outline-warning" : "btn-outline-success")">@(r.IsActive ? "Kapat" : "Aç")</button>
+                            </form>
+                            @if (!r.IsUsed)
+                            {
+                                <form asp-action="Delete" asp-route-id="@r.Id" method="post" data-confirm="&quot;@r.Name&quot; silinecek. Emin misiniz?" onsubmit="return confirm(this.dataset.confirm);">
+                                    <button class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
