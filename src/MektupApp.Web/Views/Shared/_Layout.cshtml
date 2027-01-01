@@ -211,7 +211,10 @@
     </footer>
 
     <partial name="_CookieConsent" />
-    <partial name="_AppPrompt" model="footerSeo" />
+    @if (ViewData["HideAppPrompt"] is not true)
+    {
+        <partial name="_AppPrompt" model="footerSeo" />
+    }
 
     <partial name="_WhatsAppHelp" />
     <button type="button" id="toTop" class="to-top" aria-label="Sayfanın başına dön" title="Başa dön">↑</button>

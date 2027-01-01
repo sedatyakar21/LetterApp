@@ -983,6 +983,30 @@ a.app-badge:hover, a.app-badge:focus-visible { color: #fff; transform: translate
 body.app-prompt-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .app-prompt, .app-prompt-sheet { transition: none; } }
 .app-badge.is-soon .app-badge-name { font-size: .95rem; }
+/* /indir: Instagram / TikTok reklam sayfası (telefon ekranı öncelikli) */
+.download-hero { background:
+        radial-gradient(ellipse at 85% 20%, rgba(142, 34, 53, .08), transparent 55%),
+        radial-gradient(ellipse at 10% 90%, rgba(38, 48, 78, .08), transparent 50%), var(--paper);
+    border-bottom: 1px solid var(--line); }
+.download-title { font-size: clamp(1.9rem, 4.2vw, 2.9rem); line-height: 1.15; }
+.download-title em { color: var(--burgundy); }
+.download-hero .lead { color: var(--ink); }
+.download-art { width: 100%; max-width: 400px; height: auto; }
+@media (max-width: 991.98px) { .download-art { max-width: 200px; } .download-hero .row { flex-direction: column-reverse; } }
+.download-offer { display: inline-block; padding: .4rem .9rem; border-radius: .7rem; font-weight: 600;
+    background: rgba(139, 30, 52, .09); color: var(--burgundy); }
+.download-badges .app-badges { justify-content: center; gap: .75rem; }
+@media (min-width: 992px) { .download-badges .app-badges { justify-content: flex-start; } }
+.download-badges .app-badge { min-width: 190px; padding: .6rem 1.2rem; }
+.download-badges .app-badge-name { font-size: 1.25rem; }
+.download-qr { align-items: center; gap: 1rem; padding: .75rem; border: 1px dashed var(--line); border-radius: .9rem; max-width: 360px; }
+.download-qr img { background: #fff; border-radius: .4rem; padding: .25rem; }
+.download-steps { list-style: none; counter-reset: step; padding: 0; margin: 0; display: grid; gap: 1rem; }
+@media (min-width: 768px) { .download-steps { grid-template-columns: repeat(3, 1fr); } }
+.download-steps li { counter-increment: step; display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+.download-steps li::before { content: counter(step); width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center;
+    background: var(--burgundy); color: #fff; font-weight: 700; margin-bottom: .35rem; }
+.download-steps span { color: var(--muted, #6c757d); font-size: .92rem; }
 .app-promo { background: var(--surface-2); border: 1px solid var(--line); border-radius: 1rem; }
 
 /* Özlem sayacı (/sayac, counter.js): fotoğraf veya marka renkleri üzerinde el yazısıyla gün / saat / dakika / saniye. */

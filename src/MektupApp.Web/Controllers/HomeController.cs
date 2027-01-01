@@ -132,6 +132,13 @@ public class HomeController(PricingService pricing, MektupApp.Application.Blog.B
             ? Redirect(store)
             : RedirectToAction(nameof(Index));
 
+    /// <summary>
+    /// Uygulamayı indir sayfası (Instagram / TikTok profil bağlantısı ve reklamlar için): App Store ve Google Play düğmeleri,
+    /// ziyaretçinin telefonuna uyan mağaza önde. utm_source / utm_campaign Google Play'e kaynak olarak taşınır.
+    /// </summary>
+    [HttpGet("indir")]
+    public IActionResult Download() => View(AppStoreLink.PlatformOf(Request.Headers.UserAgent.ToString()));
+
     /// <summary>Eski adres (kayıt formu, mobil uygulama): yönetim panelinden girilen üyelik sözleşmesine yönlendirir.</summary>
     [HttpGet("uyelik-sozlesmesi")]
     public IActionResult Terms() =>

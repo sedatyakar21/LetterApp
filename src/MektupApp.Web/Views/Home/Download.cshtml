@@ -1,0 +1,111 @@
+@model MektupApp.Web.Infrastructure.MobilePlatform
+@using MektupApp.Web.Infrastructure
+@inject MektupApp.Application.Seo.SeoService SeoService
+@inject MektupApp.Application.Campaigns.CampaignService Campaigns
+@{
+    ViewData["Title"] = "Uygulamayı İndir";
+    ViewData["Description"] = "BiMektubum uygulamasını App Store ve Google Play'den ücretsiz indirin. Cezaevindeki, askerdeki ya da uzaktaki yakınınıza mektubunuzu telefonunuzdan yazın, biz basıp kayıtlı posta ile gönderelim.";
+    ViewData["HideAppPrompt"] = true; // sayfanın kendisi zaten indirme sayfası
+    var seo = await SeoService.GetAsync();
+    var offer = seo.HasApps ? await Campaigns.GetMobileAppOfferAsync() : null;
+    // Reklam kaynağı (Instagram / TikTok profil bağlantısı: /indir?utm_source=instagram) Google Play'e taşınır.
+    var apps = seo with
+    {
+        PlayStoreUrl = AppStoreLink.WithCampaign(seo.PlayStoreUrl, Context.Request.Query["utm_source"], Context.Request.Query["utm_campaign"])
+    };
+    var badgeData = new ViewDataDictionary(ViewData) { ["AndroidFirst"] = Model == MobilePlatform.Android };
+    var phone = Model != MobilePlatform.Other;
+    var features = new (string Icon, string Title, string Text)[]
+    {
+        ("✍️", "Dakikalar içinde yazın", "Mektubunuzu telefonunuzdan yazın; kağıt, zarf, pul ve postane kuyruğu yok."),
+        ("📷", "Fotoğraf ekleyin", "Sevdiklerinizin fotoğraflarını mektubunuzla birlikte bastırıp gönderin."),
+        ("📦", "Takip edin", "Mektubunuz postaya verildiğinde takip kodunuz gelir, teslim edilince haber veririz."),
+        ("⏳", "Özlem Sayacı", "Kavuşacağınız güne kalan gün, saat ve dakikayı her an görün.")
+    };
+}
+
+<section class="download-hero">
+    <div class="container py-5" style="max-width: 1040px">
+        <div class="row align-items-center g-4 g-lg-5">
+            <div class="col-lg-7 text-center text-lg-start">
+                <h1 class="download-title">Sevdiğinize giden mektup<br /><em>artık cebinizde.</em></h1>
+                <p class="lead mt-3">
+                    Cezaevindeki, askerdeki ya da uzaktaki yakınınıza mektubunuzu telefonunuzdan yazın;
+                    biz basıp zarflayalım, kayıtlı posta ile gönderelim.
+                </p>
+
+                @if (offer is not null)
+                {
+                    <p class="download-offer">
+                        🎁 Uygulamadan mektup yazana <strong>@offer.Headline</strong>
+                        <a class="small ms-1" asp-controller="Campaigns" asp-action="Detail" asp-route-slug="@offer.Slug">Koşullar</a>
+                    </p>
+                }
+
+                @if (seo.HasApps)
+                {
+                    <div class="download-badges mt-4">
+                        <partial name="_AppBadges" model="apps" view-data="badgeData" />
+                    </div>
+                    <p class="text-muted small mt-2 mb-0">Ücretsiz indirin · Üyelik ücretsiz</p>
+                }
+                else
+                {
+                    <p class="mt-4">Uygulamamız çok yakında mağazalarda. O zamana kadar mektubunuzu web sitemizden yazabilirsiniz.</p>
+                }
+
+                @if (!phone && seo.HasApps)
+                {
+                    <div class="download-qr mt-4 d-none d-md-flex">
+                        <img src="~/img/qr-uygulama.svg" alt="Uygulamayı indirmek için telefonunuzun kamerasıyla okutun" width="112" height="112" />
+                        <p class="small mb-0">
+                            Telefonunuzun kamerasıyla okutun,<br />uygulama mağazası açılsın.
+                        </p>
+                    </div>
+                }
+
+                <p class="small mt-4 mb-0">
+                    Uygulama indirmeden devam etmek mi istiyorsunuz?
+                    <a asp-controller="Letters" asp-action="Write">Web'den mektup yazın</a>
+                </p>
+            </div>
+            <div class="col-lg-5 text-center">
+                <img src="~/img/bimektubum-logo.png" alt="BiMektubum — kalpli zarf ve dolma kalem" class="img-fluid download-art" width="640" height="525" />
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="features-band">
+    <div class="container py-5" style="max-width: 1040px">
+        <div class="row g-3">
+            @foreach (var f in features)
+            {
+                <div class="col-sm-6 col-lg-3">
+                    <div class="feature">
+                        <div class="feature-icon" aria-hidden="true">@f.Icon</div>
+                        <h2 class="h5 mt-2">@f.Title</h2>
+                        <p class="small text-muted mb-0">@f.Text</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section>
+    <div class="container py-5 text-center" style="max-width: 820px">
+        <h2 class="h4 mb-4">Üç adımda ilk mektubunuz yolda</h2>
+        <ol class="download-steps">
+            <li><strong>İndirin</strong><span>Uygulamayı mağazadan ücretsiz indirin.</span></li>
+            <li><strong>Üye olun</strong><span>Telefon numaranızla bir dakikada kaydolun.</span></li>
+            <li><strong>Yazın, gönderin</strong><span>Mektubunuzu yazın; gerisini bize bırakın.</span></li>
+        </ol>
+        @if (seo.HasApps)
+        {
+            <div class="d-flex justify-content-center mt-4">
+                <partial name="_AppBadges" model="apps" view-data="badgeData" />
+            </div>
+        }
+    </div>
+</section>

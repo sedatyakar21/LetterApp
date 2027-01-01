@@ -30,4 +30,33 @@ public class AppStoreLinkTests
         Assert.Null(AppStoreLink.For(Android, Seo with { AppStoreUrl = Ios, PlayStoreUrl = null }));
         Assert.Null(AppStoreLink.For(IPhone, Seo with { AppStoreUrl = null, PlayStoreUrl = Play }));
     }
+
+    [Theory]
+    [InlineData(IPhone, MobilePlatform.Ios)]
+    [InlineData(Android, MobilePlatform.Android)]
+    [InlineData(Desktop, MobilePlatform.Other)]
+    [InlineData(null, MobilePlatform.Other)]
+    public void Platform_tanimlanir(string? userAgent, MobilePlatform expected) =>
+        Assert.Equal(expected, AppStoreLink.PlatformOf(userAgent));
+
+    [Fact]
+    public void Reklam_kaynagi_Google_Playe_referrer_olarak_eklenir()
+    {
+        Assert.Equal(Play + "&referrer=utm_source%3Dinstagram%26utm_medium%3Dsocial%26utm_campaign%3Dyilbasi",
+            AppStoreLink.WithCampaign(Play, "Instagram", "yilbasi"));
+        Assert.Equal("https://play.google.com/store/apps/details?id=x&referrer=utm_source%3Dtiktok%26utm_medium%3Dsocial",
+            AppStoreLink.WithCampaign(Play, "tiktok", null));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("<>\"")]
+    public void Kaynak_yoksa_ya_da_gecersizse_adres_degismez(string? source) =>
+        Assert.Equal(Play, AppStoreLink.WithCampaign(Play, source, "x"));
+
+    [Fact]
+    public void Kaynaktaki_guvensiz_karakterler_atilir() =>
+        Assert.Equal(Play + "&referrer=utm_source%3Dinsta%26utm_medium%3Dsocial",
+            AppStoreLink.WithCampaign(Play, "in&sta=", null));
 }

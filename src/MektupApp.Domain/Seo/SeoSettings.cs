@@ -65,6 +65,7 @@ public sealed class SeoSettings : AggregateRoot
         new("Reviews/Index", "Müşteri Yorumları", "/yorumlar"),
         new("Tracking/Index", "Gönderi Takibi", "/takip", InSitemap: false), // giriş gerektirir
         new("Home/Counter", "Özlem Sayacı", "/sayac"),
+        new("Home/Download", "Uygulamayı İndir", "/indir"),
         new("Legal/Index", "Sözleşmeler", "/sozlesmeler"),
         new("Account/Register", "Kayıt Ol", "/kayit"),
         new("Account/Login", "Giriş Yap", "/giris", InSitemap: false)
